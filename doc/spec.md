@@ -635,7 +635,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: Jeder der 20 Dialoge ist eine Datei mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 28 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,
@@ -647,6 +647,18 @@ Dialogtests: Jeder der 20 Dialoge ist eine Datei mit den Äußerungen der Person
 Messbedingungen (Vorschlag): Gemma 4 12B über eine OpenAI-kompatible Schnittstelle, Adresse und Modellname in der Konfiguration, Temperatur 0,7, fünf Läufe je Dialog mit festen Startwerten. Ein Dialog gilt als fehlerfrei, wenn mindestens vier von fünf Läufen fehlerfrei sind. Das Protokoll nennt Modell, Quantisierung und Serverversion.
 
 Die Dialoge decken ab: einfache Auskunft, zweiter Hund im laufenden Jahr, Welpe, Ende der Haltung, Kampfhund nach Rasse, mehrdeutige Rasse, Frage nach Gefährlichkeit, Befreiung, Zwinger, ungenaues Datum, Nebenrechnung mit `calculate`, Entwurf mit und ohne Schlüssel, Abbruch und Wiederaufnahme mit `case_id`.
+
+Messung vom 25.12.2026 unter diesen Bedingungen, 28 Dialoge mit je fünf Läufen, Regelsätze `calw.hundesteuer@2026-01-01` und `calw.verwaltungsgebuehren@2025-08-01`, Server auf dem Stand kurz vor Commit `914e028` (noch ohne Auswahl des Fachverfahrens):
+
+| Modell | fehlerfreie Läufe | bestandene Dialoge | nicht bestanden |
+| --- | --- | --- | --- |
+| Gemma 4 12B (`gemma-4-12b-qat`) | 134 von 140 | 27 von 28 | `wiederaufnahme` 1 von 5 |
+| Muse Glimmer 1.5 30B (Q4_K_XL) | 128 von 140 | 25 von 28 | `gewerbe` 1 von 5, `kopien` 1 von 5, `welpe` 3 von 5 |
+
+- `wiederaufnahme`: Alle Läufe teilen sich den einen Bürgercode. Gemma fand deshalb viele Fälle vor und fragte, welcher gemeint ist; die simulierte Person antwortet nur „Ja, genau diesen Fall“. Der Aufbau des Tests ist hier falsch, über das Modell sagt das Ergebnis wenig.
+- `gewerbe` und `kopien`: Muse schickte den Satz der Person, etwa „Ich möchte ein Gewerbe anmelden“ oder „sieben Kopien“, statt nach der Leistung zu fragen. `match_text` vergleicht den ganzen Text, also ging der Fall unnötig an die Sachbearbeitung. Das ist eine Lücke des Servers, siehe „Offene Erweiterungen des Kerns“.
+- `welpe`: Muse schloss in zwei Läufen aus „einen Welpen“ auf einen Hund, ohne nachzufragen. Der Betrag stimmte.
+- Einzelne Fehler in bestandenen Dialogen: bei Gemma je einer in `sachbearbeitung` und `befreiung`, bei Muse je einer in `haltungsende` und `begruendung`.
 
 Läuft ein Dialog falsch, wird zuerst Feldname, Frage, Beispiel oder Serverantwort verbessert. Ein Zusatz im Prompt ist das letzte Mittel.
 
@@ -673,7 +685,7 @@ Aus dem zweiten Regelsatz. Nichts davon ist umgesetzt; der Regelsatz kommt mit d
 | Der Gesetzestext kennt keine Anlagen mit Nummern wie `4.3.1` und keine Aufzählung mit Buchstaben. Fundstellen im Gebührenverzeichnis lassen sich weder prüfen noch im Wortlaut zeigen | `legal_ref` nennt § 4 Abs. 1. Die Nummer kommt aus einer Tabelle in den Antworttext |
 | Eine Angabe lässt sich nicht gegen Werte aus einer Tabelle prüfen, etwa eine festgesetzte Gebühr gegen ihren Rahmen | eine offene Frage ohne Annahme verhindert das Ergebnis |
 | `human_decides` nennt dem Bürger keine Zwischenwerte. Er erfährt nicht, dass die Gebühr zwischen 42 und 250 Euro liegt | keine |
-| Mehrdeutiger Wortlaut geht immer an die Sachbearbeitung. Besser wäre eine Rückfrage mit den passenden Möglichkeiten | Eingabe `erweitert` bei der Meldebescheinigung |
+| Wortlaut, der nicht in der Liste steht, geht immer an die Sachbearbeitung, auch ganze Sätze wie „Ich möchte ein Gewerbe anmelden“. Besser wäre eine Rückfrage mit den passenden Möglichkeiten | Eingabe `erweitert` bei der Meldebescheinigung |
 | Der Antworttext kennt keine Bedingungen, etwa für „zuzüglich Fischereiabgabe“ | Leistung weggelassen |
 
 ## 12 Offene Entscheidungen
