@@ -1,0 +1,612 @@
+# Spezifikation: Fachverfahren-MCP (Prototyp)
+
+25\. Dez. 2026 · @mk
+
+## 1 Ziel und Abgrenzung
+
+Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw.
+
+Der Prototyp zeigt vier Dinge:
+
+- Ein Regelsatz in einer kleinen DSL erzeugt Schema, Auskunft, Berechnung, Prüfung und Tests.
+- Neun generische Werkzeuge genügen. Ein weiteres Fachverfahren braucht einen neuen Regelsatz, aber kein neues Werkzeug.
+- Das Sprachmodell vermittelt nur zwischen Person und Server. Es rechnet nicht, deutet nicht und entscheidet nicht. Es wählt ein Werkzeug, gibt Angaben im Wortlaut weiter und gibt die Antwort des Servers wieder. Alles, was der Server übernehmen kann, übernimmt der Server.
+- Der Assistent legt nur Entwürfe ab. Absenden kann allein der Bürger auf einer Freigabeseite.
+
+Nicht Teil des Prototyps:
+
+- echte Anmeldung mit Online-Ausweis oder Wallet (wird simuliert),
+- Anbindung an ein echtes Fachverfahren, eine E-Akte oder eine Kasse,
+- echte personenbezogene Daten (nur Testdaten),
+- rechtsverbindliche Auskünfte. Jede Antwort trägt `binding: false`.
+
+Erfolgsmaß: Von 20 festgelegten Dialogen zur Hundesteuer führt das kleine Modell mindestens 18 fehlerfrei (richtiges Werkzeug, richtige Felder, Betrag unverändert wiedergegeben). Wie oft ein Dialog wiederholt wird, steht in Abschnitt 10. Die Schwelle ist ein Vorschlag.
+
+## 2 Architektur
+
+Der Server besteht aus neun Komponenten. Jede hat genau eine Aufgabe und lässt sich einzeln testen.
+
+| Komponente | Aufgabe | Vorschlag für den Prototyp |
+| --- | --- | --- |
+| Regelsätze | Fachregeln je Satzung und Fassung | YAML-Dateien im Repository |
+| Lader und Prüfer | liest Regelsätze, prüft sie gegen das Schema, führt ihre Testfälle aus | beim Start; ein Regelsatz mit rotem Test wird nicht geladen |
+| Ausdrucksmaschine | rechnet Zahlen und Daten | eigener Parser, Dezimalzahlen, kein `eval` |
+| Regelauswerter | wertet einen Regelsatz mit Angaben aus | bedarfsgesteuert: fragt nur nach Angaben, die das Ergebnis braucht |
+| Fallspeicher | hält Fälle, Entwürfe und freigegebene Anträge | SQLite |
+| Rechteprüfung | Token zu Rolle und Kanal, Rechte je Objektart und Feld | vor jedem Werkzeugaufruf |
+| MCP-Schicht | die neun Werkzeuge | offizielles Rust-SDK für MCP, Transport Streamable HTTP |
+| Freigabeseite | zeigt einen Entwurf und nimmt die Freigabe entgegen | kleine Webseite am selben Server |
+| Protokoll | schreibt jeden Aufruf mit | JSONL, nur anhängend |
+
+Ablauf einer Auskunft mit anschließendem Antrag:
+
+1. Das Modell ruft `evaluate` mit den bisher bekannten Angaben auf.
+2. Die Rechteprüfung bestimmt Rolle und Kanal und verwirft Felder, die der Kanal nicht setzen darf.
+3. Der Regelauswerter legt einen Fall an oder ergänzt ihn und wertet aus.
+4. Der Server antwortet mit einem von vier Status (Abschnitt 6). Bei fehlenden Angaben nennt er genau eine nächste Frage.
+5. Ist berechnet, ruft das Modell auf Wunsch des Bürgers `propose_submission` auf.
+6. Der Server prüft erneut, legt einen Entwurf ab und gibt die Freigabe-Adresse zurück.
+7. Der Bürger öffnet die Adresse, meldet sich an, prüft und gibt frei. Erst jetzt entsteht ein Antrag.
+
+Grundsatz für alle Komponenten: Fachlogik steht nur im Regelsatz. Der Code kennt keine Hundesteuer.
+
+## 3 Regelsatz-Format
+
+Ein Regelsatz ist eine YAML-Datei mit festen Schlüsselwörtern. Der Kern ist für alle Fachverfahren gleich; nur die Inhalte unterscheiden sich.
+
+| Schlüsselwort | Inhalt | Pflicht |
+| --- | --- | --- |
+| `language` | Version des Kerns, z. B. `admin-rules/1` | ja |
+| `uses` | Liste der genutzten Bausteine, z. B. `[levy/1, deadlines/1]` | nein |
+| `ruleset` | `id`, `title`, `issuer`, `enacted`, `valid_from`, `valid_to`, `version_date`, `replaces`, `legal_basis`, `source` | ja |
+| `terms` | je Begriff: `description` (mit Abgrenzung), `legal_ref`, `synonyms` | ja |
+| `types` | benannte Typen, die Eingaben, Parameter, Tabellen und Regeln wiederverwenden | nein |
+| `inputs` | je Feld: `type`, `origin`, `channel`, `question`, `example`, `synonyms`, `optional`, `default`, `empty_means` | ja |
+| `parameters` | benannte Konstanten mit `type` und `value`, z. B. Steuersätze | nein |
+| `tables` | Tabellen mit einer bis drei Achsen, z. B. Gebührenverzeichnisse und Staffeln | nein |
+| `rules` | je Regel: `legal_ref`, `type`, `kind`, und entweder `when` (Bedingung) oder `value` (Ausdruck) | ja |
+| `outputs` | welche Regeln als Ergebnis und Nebenwert ausgegeben werden, mit `answer_template` | ja |
+| `deadlines` | je Frist: `legal_ref`, `for_each`, `applies_when`, `from` und `duration` oder `annual`, `form`, `note` | nein |
+| `human_decision` | Felder und Schritte, die ein Mensch entscheidet | ja |
+| `open_questions` | je Frage: `id`, `legal_ref`, `question`, `affects`, `applies_when`, `assumption` | nein |
+| `tests` | je Fall: `id`, `title`, `channel` (Vorgabe `caseworker`), `inputs`, `as_of` (optional), `expected` | ja, mindestens 5 |
+
+Schlüsselwörter, Funktionen, Status und Fehlercodes sind englisch. Fachliche Namen (Felder, Begriffe, Regeln, Parameter) und alle Texte bleiben deutsch, weil sie Rechtsbegriffe der Satzung abbilden.
+
+Festlegungen zu den Eingaben:
+
+- `type`: ein Grundtyp oder ein Name aus `types` (siehe Typen).
+- `origin`: `register` (aus Daten ablesbar) oder `human` (Feststellung oder Wertung der Sachbearbeitung).
+- `channel`: Liste aus `citizen` und `caseworker`. Ein Feld mit `origin: human` hat nie den Kanal `citizen`.
+- `question`, `example` und `synonyms` sind Pflicht für jedes Feld im Kanal `citizen`. Aus `question` entsteht die nächste Frage in der Antwort von `evaluate`.
+
+Festlegungen zu den Regeln:
+
+- Bedingungen bestehen aus `all`, `any`, `not` und Ausdrücken (Abschnitt 4). Klartext ist als Bedingung nicht erlaubt. Was sich nicht ausdrücken lässt, wird eine Eingabe mit `origin: human`.
+- `kind: on_application` heißt: Die Regel greift nur, wenn die zugehörige Antragseingabe gesetzt ist.
+- `for_each: hunde` wertet eine Regel für jedes Element einer Objektliste aus.
+- Jede Regel nennt ihre Fundstelle in `legal_ref`. Daraus entsteht die Begründung im Ergebnis.
+- `for_each` nimmt auch eine berechnete Liste, z. B. eine Regel mit dem Wert `months_of(steuerjahr)`. In `count` und `sum` ist dann neben dem inneren auch das äußere Element sichtbar. Ist ein Name dabei mehrdeutig, wird der Regelsatz nicht geladen.
+- `all`, `any`, `and` und `or` werten in der geschriebenen Reihenfolge aus und brechen ab, sobald das Ergebnis feststeht. Davon hängt ab, welche Angabe als Nächstes gefragt wird.
+
+Festlegungen zu Fassung, Fristen und offenen Fragen:
+
+- `version_date` ist ein Ausdruck für den Tag, der die Fassung bestimmt, bei der Hundesteuer `year_start(steuerjahr)`. Solange die Angaben dafür fehlen, gilt die neueste Fassung; danach wird die passende gewählt.
+- `applies_when` ist eine Bedingung. Eine Frist oder eine offene Frage erscheint nur, wenn sie erfüllt ist. Ohne `applies_when` gilt sie immer. Eine Angabe, die nur für `applies_when` gebraucht wird, löst keine Rückfrage aus; die Frist oder Frage entfällt dann.
+- Fristen haben drei Formen: `from` mit `duration` (Ereignis im Fall), `from_event` mit `duration` (Ereignis außerhalb des Falls, nur als Text ausgegeben) und `annual` (fester Tag im Jahr, `MM-DD`).
+- `answer_template` ist Text mit Platzhaltern wie `{jahressteuer}`. Erlaubt sind Eingaben und Regeln mit genau einem Wert. Beträge erscheinen in deutscher Schreibweise, mit Nachkommastellen nur bei Centbeträgen, Daten als `1. April 2026`. Schleifen und Bedingungen gibt es nicht.
+
+### Typen
+
+Jeder Wert im Regelsatz hat einen Typ. Der Lader prüft alle Ausdrücke beim Laden. Ein Typfehler verhindert das Laden, er tritt nie erst bei der Auswertung auf.
+
+| Grundtyp | Bedeutung | Zusätze |
+| --- | --- | --- |
+| `bool` | wahr oder falsch |  |
+| `number` | Dezimalzahl ohne Einheit | `min`, `max`, `integer` |
+| `quantity` | Dezimalzahl mit Einheit | `unit` (Pflicht), `min`, `max` |
+| `amount` | Geldbetrag, Kurzform für `quantity` mit `unit: EUR` | `min`, `max` |
+| `date` | Kalendertag | `min`, `max` |
+| `duration` | Zeitspanne | `unit`: `day`, `month`, `year` oder `h` |
+| `text` | Freitext | `max_length` |
+| `enum` | einer von mehreren festen Werten | `values` (Pflicht), `match_text` |
+| `object` | Gruppe benannter Felder | `fields` (Pflicht) |
+| `object_list` | Liste von Objekten eines Typs, eine Ebene tief | `of` (Name eines `object`-Typs) |
+
+Einheiten stammen aus einer festen Liste: `EUR`, `h`, `day`, `month`, `year`, `m`, `m2`, `m3`, `piece`. Zusammengesetzte Einheiten entstehen mit `/`, etwa `EUR/year` oder `EUR/m2/day`.
+
+Regeln der Typprüfung:
+
+- `+`, `-` und Vergleiche verlangen auf beiden Seiten denselben Typ und dieselbe Einheit.
+- `*` und `/` verrechnen Einheiten: `EUR/year` mal `year` ergibt `EUR`. Eine `number` ändert die Einheit nicht.
+- Datum minus Datum gibt es nur über `days_between` und `months_between`. Datum plus Zeitspanne nur über `date_add`.
+- Es gibt keine stillschweigende Umwandlung, auch nicht zwischen `month` und `day`.
+- Jeder Parameter, jede Tabelle und jede Regel nennt ihren Typ. Der berechnete Typ des Ausdrucks muss dazu passen.
+- Ein Feld ist Pflicht, außer es trägt `optional: true`. Dann nennt `default` den Wert, der bei leerem Feld gilt, und `empty_means` seine Bedeutung. Ob die Angabe wirklich vorliegt, prüft `is_set(feld)`.
+- Nach außen bleiben Werte flach: In den Werkzeugen sind Größen einfache Zahlen. Die Einheit steht im Schema aus `describe_entity` und im `answer_text`.
+
+### Zuordnung von Wortlaut
+
+Manche Angaben müssen fachlich eingeordnet werden, bei der Hundesteuer die Rasse. Das erledigt der Server, nicht das Sprachmodell. Ein `enum` mit `match_text` nimmt im Kanal `citizen` den Wortlaut der Person an:
+
+- `synonyms` nennt je Wert die Schreibweisen, die eindeutig zu ihm gehören.
+- Verglichen wird der ganze Text, ohne Groß- und Kleinschreibung, Akzente, Leerzeichen und Bindestriche; `ä` und `ae` sowie `ß` und `ss` gelten als gleich. Es gibt keine Ähnlichkeitssuche.
+- `unmatched: human_decides` heißt: Was nicht in der Liste steht, ordnet die Sachbearbeitung zu.
+- Die internen Werte selbst nimmt der Server nur im Kanal `caseworker` und in den `tests` an. Im Kanal `citizen` stehen sie auch nicht im Schema; das Feld erscheint dort als Text.
+- Der Fall speichert Wortlaut und zugeordneten Wert.
+- Beim Laden wird geprüft, dass keine Schreibweise zu zwei Werten gehört.
+
+### Tabellen
+
+Eine Tabelle ordnet einer bis drei Eingangsgrößen genau einen Wert zu. Sie ersetzt Ketten von Bedingungen und bildet Gebührenverzeichnisse und Staffeln so ab, wie sie in der Satzung stehen.
+
+| Schlüsselwort | Inhalt |
+| --- | --- |
+| `legal_ref` | Fundstelle der Tabelle |
+| `result` | Typ des Zellwerts, bei Größen mit `unit` |
+| `axes` | eine bis drei Achsen, jede mit `name`, `type` und `match` |
+| `match: exact` | die Achse hat `keys`: feste Werte, z. B. die Werte eines `enum` |
+| `match: range` | die Achse hat `bounds`: aufsteigende Obergrenzen. n Grenzen ergeben n+1 Stufen. Eine Grenze gehört zur unteren Stufe |
+| `otherwise` | was bei `exact` für einen Wert außerhalb von `keys` gilt: `error` (Vorgabe), `last` oder ein fester Wert |
+| `cells` | die Werte. Bei einer Achse eine Liste, bei zwei Achsen Zeilen nach der ersten und Spalten nach der zweiten Achse |
+
+In Ausdrücken liest `lookup(tabelle, wert1, wert2)` einen Wert aus. Die Reihenfolge der Werte folgt der Reihenfolge der Achsen.
+
+Prüfungen beim Laden:
+
+- `cells` hat genau so viele Zeilen und Spalten, wie die Achsen Stufen und Schlüssel haben. Keine Zelle ist leer.
+- `bounds` sind streng aufsteigend, `keys` eindeutig.
+- Jeder Zellwert hat den Typ und die Einheit aus `result`.
+- Die Typen der Achsen passen zu den Ausdrücken, mit denen `lookup` aufgerufen wird.
+- Damit trifft jede Eingabe genau eine Zelle. Lücken und Überschneidungen sind durch den Aufbau ausgeschlossen.
+
+Jeder Zugriff erscheint in `reasoning`: Name der Tabelle, `legal_ref`, getroffene Stufe oder Schlüssel und Wert.
+
+Beispiel mit zwei Achsen und einem Verzeichnis mit einer Achse. Die Zahlen sind erfunden und zeigen nur die Form:
+
+```yaml
+tables:
+  betreuungsgebuehr:
+    legal_ref: § 4 Abs. 2
+    result: { type: quantity, unit: EUR/month }
+    axes:
+      - name: jahreseinkommen
+        type: amount
+        match: range
+        bounds: [30000, 50000, 70000]   # vier Stufen: bis 30000, bis 50000, bis 70000, darüber
+      - name: kinder_im_haushalt
+        type: number
+        match: exact
+        keys: [1, 2, 3]
+        otherwise: last                  # vier und mehr Kinder wie drei
+    cells:
+      - [180, 140,  90]
+      - [240, 190, 120]
+      - [300, 240, 150]
+      - [360, 290, 180]
+
+  verwaltungsgebuehr:
+    legal_ref: Gebührenverzeichnis
+    result: amount
+    axes:
+      - name: leistung
+        type: enum
+        match: exact
+        keys: [beglaubigung, meldebescheinigung]
+    cells: [5, 10]
+
+rules:
+  monatsgebuehr:
+    legal_ref: § 4 Abs. 2
+    type: { type: quantity, unit: EUR/month }
+    value: lookup(betreuungsgebuehr, jahreseinkommen, kinder_im_haushalt)
+```
+
+### Beispiel Hundesteuer
+
+Der vollständige Regelsatz steht in [hundesteuer-calw-regelsatz.yaml](hundesteuer-calw-regelsatz.yaml). Ein Ausschnitt:
+
+```yaml
+types:
+  jahressatz: { type: quantity, unit: EUR/year }
+rules:
+  steuerpflicht_beginn:
+    legal_ref: § 3 Abs. 1
+    type: date
+    for_each: hunde
+    value: >
+      later(
+        if(day(haltung_beginn) = 1, haltung_beginn, next_month_start(haltung_beginn)),
+        next_month_start(date_add(geburtsdatum, 3, month)))
+  monate:
+    legal_ref: § 4 Abs. 1
+    type: { type: object_list, of: monat }
+    value: months_of(steuerjahr)
+  andere_hunde_im_monat:
+    legal_ref: § 5 Abs. 2
+    type: number
+    for_each: monate
+    value: >
+      count(hunde,
+        zaehlt_einzeln and not ist_kampfhund
+        and steuerpflicht_beginn <= first and steuerpflicht_ende >= last)
+```
+
+## 4 Ausdrücke und Bausteine
+
+Eine einzige Ausdrucksmaschine rechnet für die Regeln und für die beiden Rechenwerkzeuge. So runden Regel und Rechner nie verschieden.
+
+Sprachumfang:
+
+- Werte: Dezimalzahlen, Text in Anführungszeichen, Daten als `YYYY-MM-DD`, `true`, `false`, Feldnamen, Parameternamen, Regelnamen.
+- Größen: eine Zahl mit Einheit, etwa `120 EUR`, `3 month` oder `12.5 m2`. Die Einheit eines Feldes oder Parameters folgt aus seinem Typ.
+- Rechnen: `+ - * /` und Klammern. Division durch null ist ein Fehler. Einheiten werden mitgerechnet (Abschnitt 3, Typen).
+- Vergleichen: `= != < <= > >=`, `in` für Listen. Beide Seiten haben denselben Typ.
+- Verknüpfen: `and`, `or`, `not`.
+
+| Funktion | Bedeutung | Ergebnistyp |
+| --- | --- | --- |
+| `if(b, x, y)` | x, wenn b wahr ist, sonst y | Typ von x und y, beide gleich |
+| `min(a, b)`, `max(a, b)` | kleinerer und größerer Wert | Typ von a und b, beide gleich |
+| `ceil(x)`, `floor(x)`, `round(x, digits)` | Rundung, nur wenn ausdrücklich geschrieben | Typ von x |
+| `count(list, condition)` | Zahl der Elemente, die die Bedingung erfüllen | `number` |
+| `sum(list, expression)` | Summe des Ausdrucks über alle Elemente | Typ des Ausdrucks |
+| `lookup(table, value1, ...)` | Wert aus einer Tabelle, ein Wert je Achse | `result` der Tabelle |
+| `day(d)`, `month(d)`, `year(d)` | Teile eines Datums | `number` |
+| `month_start(d)`, `month_end(d)`, `next_month_start(d)` | Monatsgrenzen | `date` |
+| `year_start(jahr)` | der 1. Januar des Jahres | `date` |
+| `months_of(jahr)` | die zwölf Monate des Jahres, je mit `first` und `last` | `object_list` |
+| `date_add(d, n, unit)` | Einheit `day`, `month` oder `year`; `n` darf negativ sein | `date` |
+| `is_set(feld)` | wahr, wenn die Angabe vorliegt und nicht nur ihr `default` gilt | `bool` |
+| `days_between(a, b)`, `months_between(a, b)` | Abstand, `months_between` zählt volle Kalendermonate | `duration` in `day` oder `month` |
+| `later(a, b)`, `earlier(a, b)` | späteres und früheres Datum | `date` |
+
+Bausteine sind benannte Funktionen aus `uses`, mit eigenen Testfällen:
+
+| Baustein | Bedeutung | Typen | Beispiel aus der Hundesteuer |
+| --- | --- | --- | --- |
+| `monthly_share(annual_amount, from, to, year)` | Jahresbetrag mal volle Monate im Jahr durch 12 | `EUR/year`, `date`, `date`, `number` ergibt `EUR` | § 5 Abs. 1 Satz 3 |
+| `per_started(n, size)` | `ceil(n / size)` | `number`, `number` ergibt `number` | Zwingersteuer je angefangene 5 Hunde |
+| `deadline(from, duration)` | Fristende ab einem Ereignis | `date`, `duration` ergibt `date` | Anzeige binnen eines Monats |
+
+Staffeln und Verzeichnisse sind kein Baustein, sondern Tabellen (Abschnitt 3).
+
+Feste Regeln der Maschine:
+
+- Geldbeträge und Zahlen sind Dezimalzahlen, nie Gleitkomma. Das gilt auch beim Lesen von YAML und JSON.
+- Multipliziert wird vor der Division, wie geschrieben von links nach rechts: `jahressatz_im_monat * 1 year / 12`.
+- Gerundet wird nur, wo ein Ausdruck es verlangt.
+- `date_add` mit Monaten landet auf dem letzten Tag des Zielmonats, wenn es den Tag dort nicht gibt (31.01. plus 1 Monat ist der 28. oder 29.02.).
+- Ein unbekannter Name oder ein falscher Typ ist ein Fehler beim Laden des Regelsatzes, nicht erst bei der Auswertung.
+- Der Parser ist selbst geschrieben. Ausdrücke werden nie an einen Interpreter der Programmiersprache übergeben.
+
+## 5 MCP-Werkzeuge
+
+Der Server bietet genau neun Werkzeuge. Alle Argumente sind flach. `inputs` in `evaluate` ist ein Objekt, dessen Schlüssel Feldpfade sind, nach dem Schema aus `describe_entity`: `{"hunde": 2, "hunde[1].rasse": "Labrador"}`.
+
+| Werkzeug | Argumente | Zugang | Liefert |
+| --- | --- | --- | --- |
+| `list_entities` | keine | offen | Objektarten: `service`, `term`, `case`, `draft` |
+| `describe_entity` | `entity`, `id` (optional) | offen | Felder der Objektart. Mit `id` einer Leistung: die Eingaben für den Kanal des Aufrufers |
+| `explain_entity` | `entity`, `id` | offen | geprüfter Klartext mit Fundstelle, Fassung und Stand |
+| `find_records` | `entity`, `search` (optional), `limit` (höchstens 25, Vorgabe 10) | offen für `service` und `term`, sonst Schlüssel | Trefferliste mit `id` und einer Zeile Beschreibung |
+| `get_record` | `entity`, `id` | Schlüssel für `case` und `draft` | ein Datensatz, nur erlaubte Felder |
+| `evaluate` | `service`, `inputs` (optional), `case_id` (optional), `as_of` (optional) | offen | einen von vier Status (Abschnitt 6) |
+| `propose_submission` | `case_id` | Schlüssel | `draft_id`, `approval_url`, `valid_until` |
+| `calculate` | `expression` | offen | Ergebnis des Ausdrucks, gekennzeichnet als eigene Rechnung |
+| `calculate_date` | `operation`, `date`, `amount`, `unit`, `date2` (je nach Operation) | offen | ein Datum oder eine Zahl |
+
+Regeln für die Werkzeuge:
+
+- Jede Werkzeugbeschreibung beantwortet drei Fragen: wann benutzen, wann nicht, was danach.
+- `entity` und `operation` sind Aufzählungen im Schema. `service` ist eine Aufzählung der geladenen Regelsätze.
+- `evaluate` führt die Angaben im Fall zusammen. Das Modell schickt nur neue oder geänderte Felder. `null` löscht ein Feld.
+- Die Pfade sind dieselben wie in `next_question.field`. Das erste Element einer Liste hat den Index 0.
+- Die Länge einer Liste setzt eine Zahl: `"hunde": 2` legt zwei Einträge an. Solange sie fehlt, ist sie eine fehlende Angabe wie jede andere. `"hunde[0]": null` entfernt einen Eintrag, die folgenden rücken auf. Eine kleinere Zahl entfernt nur leere Einträge am Ende. Würde sie Angaben löschen oder liegt ein Pfad hinter dem Ende, antwortet der Server mit `list_conflict`. In einem Aufruf gilt zuerst die Zahl, dann die Pfade.
+- Angaben im Wortlaut: Das Modell schickt ein genaues Datum als `YYYY-MM-DD`, alles Ungenaue unverändert („Mitte März“). Der Server weist es mit `invalid_format` zurück und liefert die Rückfrage.
+- `unbekannt`, `weiß nicht`, `keine Angabe` und leerer Text gelten als fehlende Angabe, nicht als Wert.
+- `case_id` ist zufällig mit mindestens 80 Bit. Bei anonymen Fällen ist sie der einzige Schutz.
+- Ohne `case_id` legt `evaluate` einen neuen Fall an. Ein Fall ohne Schlüssel verfällt nach 24 Stunden und lässt sich nur über seine `case_id` weiterführen.
+- `calculate` und `calculate_date` nehmen dem Modell Nebenrechnungen ab, etwa die Summe zweier genannter Beträge oder den Abstand zweier Daten.
+- `calculate` kennt keine Parameter und Regeln eines Regelsatzes. Geschuldete Beträge kommen nur aus `evaluate`.
+- `calculate_date` kennt die Operationen `date_add`, `days_between`, `months_between`, `month_end` und `today`.
+- Kein Werkzeug sendet ab, gibt frei oder ändert einen freigegebenen Antrag.
+
+Beschreibung von `evaluate`, wie sie das Modell sieht (Vorschlag):
+
+> Berechnet und prüft eine Leistung nach dem geltenden Regelsatz. Benutze es für jede Frage nach Beträgen, Fristen oder Voraussetzungen. Rechne nie selbst. Schicke nur neue oder geänderte Angaben, die die Person genannt hat, und lass Unbekanntes weg. Schlüssel in `inputs` sind Feldpfade, der erste Hund ist `hunde[0]`. Nennt die Person einen genauen Tag, schicke ihn als YYYY-MM-DD. Nennt sie keinen genauen Tag, schicke ihre Worte unverändert, z. B. „Ende Februar“; der Server fragt dann nach. Lautet der Status `inputs_missing`, stelle genau die Frage aus `next_question` und rufe danach erneut auf, mit derselben `case_id`. Gib `answer_text` unverändert in Zahlen und Daten wieder.
+
+Beschreibung von `case_id`:
+
+> Nur die `case_id` aus einer früheren Antwort des Servers. Beim ersten Aufruf weglassen.
+
+Ein Vorversuch mit Gemma 4 12B stützt diese Fassung. Mit einem bloßen Verbot ungenauer Daten machte das Modell aus „Mitte März“ in 19 von 24 Läufen den 15.03. Mit der Anweisung, die Worte unverändert zu schicken, gab es ungenaue Angaben in 13 von 13 Läufen wörtlich weiter.
+
+## 6 Antwortformate von evaluate
+
+`evaluate` antwortet immer mit genau einem von vier Status. Jede Antwort sagt dem Modell, was als Nächstes zu tun ist.
+
+| Status | Bedeutung | Was das Modell tut |
+| --- | --- | --- |
+| `inputs_missing` | eine benötigte Angabe fehlt | die eine Frage aus `next_question` stellen, dann erneut aufrufen |
+| `computed` | Ergebnis liegt vor | `answer_text` wiedergeben, auf Wunsch `propose_submission` |
+| `human_decides` | das Ergebnis hängt von einer Wertung, einer Zuordnung oder einem Nachweis der Sachbearbeitung ab | sagen, dass die Sachbearbeitung entscheidet, und was maßgeblich ist |
+| `interpretation_open` | der Regelsatz lässt die Frage offen | sagen, dass keine Berechnung möglich ist, und die offene Frage nennen |
+
+Felder, die jede Antwort trägt: `status`, `case_id`, `inputs_so_far`, `version`, `today`, `binding` (im Prototyp immer `false`).
+
+```json
+{
+  "status": "inputs_missing",
+  "case_id": "c_7k2m9xq4tw8r3hnb",
+  "inputs_so_far": {
+    "steuerjahr": 2026,
+    "halter_ist_natuerliche_person": true,
+    "hauptwohnung_in_calw": true,
+    "hunde": 2,
+    "hunde[0].rasse": "Pudel",
+    "hunde[0].haltung_beginn": "2020-05-01",
+    "hunde[0].geburtsdatum": "2019-11-20",
+    "hunde[1].haltung_beginn": "2026-03-15"
+  },
+  "next_question": {
+    "field": "hunde[1].rasse",
+    "type": "text",
+    "question": "Welche Rasse hat der Hund? Nennen Sie bei einem Mischling bitte die Rassen der Eltern, soweit bekannt.",
+    "example": "Labrador"
+  },
+  "version": "calw.hundesteuer@2026-01-01",
+  "today": "2026-12-25",
+  "binding": false
+}
+```
+
+In den beiden folgenden Beispielen ist `inputs_so_far` gekürzt.
+
+```json
+{
+  "status": "computed",
+  "case_id": "c_7k2m9xq4tw8r3hnb",
+  "inputs_so_far": { "steuerjahr": 2026, "hunde": 2 },
+  "result": { "jahressteuer": 300 },
+  "derived": {
+    "steuerpflicht_beginn": ["2020-05-01", "2026-04-01"],
+    "steuerpflicht_ende": [null, null],
+    "ist_kampfhund": [false, false],
+    "steuerbefreit": [false, false]
+  },
+  "reasoning": [
+    { "rule": "steuerpflicht_beginn", "element": "hunde[1]", "legal_ref": "§ 3 Abs. 1", "value": "2026-04-01" },
+    { "rule": "jahressteuer", "legal_ref": "§ 4, § 5", "value": 300 }
+  ],
+  "assumptions": [
+    { "question": "F1", "assumption": "Die Hunde werden für jeden Kalendermonat neu gezählt." },
+    { "question": "F6", "assumption": "Ohne Feststellung gilt der Hund nicht als gefährlich nach Verhalten." }
+  ],
+  "answer_text": "Für 2026 beträgt die Hundesteuer 300 Euro. Das ist eine unverbindliche Berechnung. Verbindlich ist der Steuerbescheid.",
+  "deadlines": [ { "name": "anzeige_beginn", "element": "hunde[1]", "legal_ref": "§ 10 Abs. 1", "until": "2026-04-15" } ],
+  "version": "calw.hundesteuer@2026-01-01",
+  "today": "2026-12-25",
+  "binding": false
+}
+```
+
+```json
+{
+  "status": "human_decides",
+  "case_id": "c_7k2m9xq4tw8r3hnb",
+  "inputs_so_far": { "steuerjahr": 2026, "hunde": 2, "hunde[1].rasse": "Staffordshire-Mischling" },
+  "field": "hunde[1].rasse",
+  "legal_ref": "§ 5 Abs. 3",
+  "answer_text": "Die Rasse „Staffordshire-Mischling“ lässt sich nicht eindeutig zuordnen. Das entscheidet die Sachbearbeitung.",
+  "version": "calw.hundesteuer@2026-01-01",
+  "today": "2026-12-25",
+  "binding": false
+}
+```
+
+Festlegungen:
+
+- Es wird immer nur eine Frage zurückgegeben. Reihenfolge: die erste fehlende Angabe, auf die die Auswertung tatsächlich stößt.
+- `answer_text` entsteht aus einer Vorlage im Regelsatz (`outputs`), nicht aus einem Sprachmodell.
+- `human_decides` kommt, wenn die Auswertung auf ein fehlendes Feld stößt, das nicht zum Kanal `citizen` gehört, oder auf einen Wortlaut ohne Zuordnung. `origin` spielt dafür keine Rolle: Auch Nachweise, die nur die Sachbearbeitung einträgt, führen zu `human_decides`.
+- Wertungen, die jeden Fall betreffen könnten, brauchen ein `default`, sonst wäre kein Fall berechenbar. Beispiel: Ohne Feststellung gilt ein Hund nicht als gefährlich nach Verhalten. Diese Annahme wird ausgewiesen.
+- Hat die Sachbearbeitung das Feld gesetzt, rechnet `evaluate` weiter.
+- Ergebnisse von Regeln mit `for_each` sind Listen in der Reihenfolge der Elemente. Ein Wert, der nur aus einem `default` folgt, erscheint in `derived` als `null`.
+- Eine offene Frage mit `assumption` führt zu `computed` mit einem Eintrag in `assumptions`. Ohne `assumption` führt sie zu `interpretation_open`, sobald der Fall sie berührt. Ob er sie berührt, sagt `applies_when`; `affects` dient nur der Dokumentation.
+- Die Fassung bestimmt `version_date` aus dem Regelsatz. Nur wenn es fehlt, gilt `as_of`, und ohne `as_of` das heutige Datum. Bei der Hundesteuer zählt also das Steuerjahr, `as_of` bleibt ohne Wirkung.
+- Ein Datum, das das Modell nicht eindeutig liefern kann, wird nicht geraten. Der Server weist ungenaue Werte mit einem Fehler nach Abschnitt 9 zurück.
+
+## 7 Identität, Rollen und Kanäle
+
+Der Server setzt Rechte selbst durch, je Objektart und je Feld. Das Sprachmodell kommt mit einer Identität an und entscheidet über Rechte nichts.
+
+Identität: Ein Aufruf trägt entweder kein Token oder ein Bearer-JWT mit den Angaben `sub`, `role`, `exp` und `jti`. Im Prototyp genügt eine Signatur mit einem lokalen Geheimnis (HS256). Schlüssel erzeugt ein Kommandozeilenbefehl, die Webseite dafür kommt später.
+
+| Rolle | Kanal | Darf |
+| --- | --- | --- |
+| `anonymous` (kein Token) | `citizen` | Leistungen und Begriffe lesen, `evaluate`, `calculate`, `calculate_date` |
+| `citizen_key` | `citizen` | zusätzlich eigene Fälle und Entwürfe lesen, `propose_submission` |
+| `caseworker` | `caseworker` | alle Fälle lesen, Felder mit `origin: human` setzen |
+
+Rechte liegen in einer eigenen Datei, getrennt vom Regelsatz:
+
+```yaml
+permissions:
+  service: { read: [anonymous, citizen_key, caseworker] }
+  term:    { read: [anonymous, citizen_key, caseworker] }
+  case:
+    read:  [citizen_key: own, caseworker: all]
+    write: [anonymous: by_case_id, citizen_key: own, caseworker: all]
+  draft:
+    read:   [citizen_key: own, caseworker: all]
+    create: [citizen_key]
+```
+
+Festlegungen:
+
+- Rechte auf Feldebene folgen aus `channel` im Regelsatz. Ein Feld außerhalb des eigenen Kanals fehlt in `describe_entity` und wird in `evaluate` mit einem Fehler abgewiesen.
+- Ein Fall gehört dem `sub`, der ihn angelegt hat. Ein anonymer Fall gehört niemandem und lässt sich mit einem Schlüssel übernehmen.
+- Ein abgelaufener oder widerrufener Schlüssel (`jti` auf der Sperrliste) wirkt sofort.
+- Die Freigabe ist keine Rolle eines Tokens. Sie ist nur über die Freigabeseite mit eigener Anmeldung möglich (Abschnitt 8).
+- Jeder Zugriff wird mit `sub`, Rolle und Werkzeug protokolliert.
+
+## 8 Entwurf und Freigabe
+
+Ein Antrag entsteht nur durch die Freigabe des Bürgers auf einer Seite der Stadt. Über MCP lässt sich nichts absenden.
+
+Ablauf:
+
+1. `propose_submission(case_id)` verlangt einen Schlüssel und einen Fall mit Status `computed`.
+2. Der Server wertet den Fall erneut aus. Weicht das Ergebnis ab oder fehlen Angaben, antwortet er mit `result_changed` oder `case_not_computed`.
+3. Der Server legt einen Entwurf an: Kopie der Angaben, Ergebnis, Fassung, je Feld die Herkunft (`assistant` oder `citizen`).
+4. Die Antwort enthält `draft_id`, `approval_url` und `valid_until` (7 Tage).
+5. Der Bürger öffnet die Adresse im Browser und meldet sich an. Der MCP-Schlüssel wird dort nicht angenommen.
+6. Die Seite zeigt alle Angaben in Klartext, markiert die vom Assistenten eingetragenen Felder und nennt Ergebnis und Fassung.
+7. Mit „Freigeben“ entsteht ein Antrag. Mit „Verwerfen“ wird der Entwurf geschlossen.
+
+Zustände eines Entwurfs: `created`, dann `approved`, `discarded` oder `expired`. Ein Entwurf wird nie geändert. Eine Korrektur ist ein neuer Entwurf.
+
+Festlegungen:
+
+- Die Anmeldung auf der Freigabeseite ist im Prototyp simuliert: ein Einmalcode, den der Server auf der Konsole ausgibt. Sie ist als austauschbares Modul gebaut, damit später Online-Ausweis oder Wallet an ihre Stelle treten.
+- Die `draft_id` ist nicht erratbar, gewährt allein aber nichts. Ohne Anmeldung zeigt die Seite keinen Inhalt.
+- Angemeldet sein muss derselbe `sub`, dem der Fall gehört.
+- Hat sich die Fassung des Regelsatzes seit dem Entwurf geändert, lässt sich der Entwurf nicht freigeben. Die Seite fordert einen neuen Entwurf.
+- Offene Entwürfe stehen zusätzlich in einer Liste nach der Anmeldung, damit niemand einem Link aus einem Chat folgen muss.
+- Freigabe und Verwerfen werden protokolliert, mit `sub`, Zeit, `draft_id` und Fassung.
+
+## 9 Fehler und Protokoll
+
+Jeder Fehler sagt dem Modell, wie es weitermachen soll. Ein Fehler ist nie ein Statuscode allein.
+
+```json
+{
+  "error": "invalid_format",
+  "field": "hunde[1].haltung_beginn",
+  "expected": "Datum als YYYY-MM-DD",
+  "received": "Mitte März",
+  "hint": "Frage die Person nach dem genauen Tag und rufe evaluate erneut auf."
+}
+```
+
+| Fehlercode | Wann | Hinweis an das Modell |
+| --- | --- | --- |
+| `invalid_format` | Wert passt nicht zum Typ | erwartetes Format nennen, nachfragen |
+| `unknown_field` | Feld gibt es im Schema nicht | `describe_entity` aufrufen |
+| `field_not_allowed` | Feld gehört nicht zum Kanal des Aufrufers | nicht setzen, die Sachbearbeitung entscheidet |
+| `list_conflict` | Zahl der Einträge und Angaben passen nicht zusammen | fragen, welcher Eintrag wegfällt, oder zuerst die Zahl schicken |
+| `value_not_allowed` | Wert steht nicht in der Aufzählung | erlaubte Werte nennen |
+| `unknown_service` | kein Regelsatz mit dieser Kennung | `find_records` für `service` aufrufen |
+| `unknown_case` | `case_id` fehlt, ist verfallen oder gehört jemand anderem | neuen Fall beginnen |
+| `unknown_record` | Begriff, Entwurf oder anderer Datensatz nicht gefunden oder nicht zugänglich | `find_records` aufrufen |
+| `role_not_allowed` | Schlüssel ist gültig, die Rolle darf das aber nicht | nicht erneut versuchen, der Person den Grund nennen |
+| `key_required` | Werkzeug oder Datensatz verlangt einen Schlüssel | der Person sagen, wo sie einen Schlüssel erzeugt |
+| `key_invalid` | abgelaufen, widerrufen oder falsch signiert | neuen Schlüssel erzeugen lassen |
+| `case_not_computed` | `propose_submission` vor Status `computed` | zuerst `evaluate` bis `computed` |
+| `result_changed` | erneute Auswertung bei `propose_submission` weicht ab | `evaluate` aufrufen und das neue Ergebnis nennen |
+| `no_version` | zum maßgeblichen Tag gilt kein Regelsatz | sagen, für welche Jahre es Regelsätze gibt |
+| `invalid_expression` | `calculate` versteht den Ausdruck nicht | erlaubte Zeichen und Funktionen nennen |
+| `rate_limited` | Mengenbegrenzung erreicht | Wartezeit in Sekunden nennen |
+
+Protokoll: Jeder Werkzeugaufruf und jede Aktion auf der Freigabeseite schreibt eine Zeile.
+
+| Feld | Inhalt |
+| --- | --- |
+| `time` | Zeitstempel in UTC |
+| `sub`, `role` | Identität und Rolle, bei anonymen Aufrufen `anonymous` |
+| `tool` | Name des Werkzeugs oder der Seitenaktion |
+| `case_id`, `draft_id` | soweit vorhanden |
+| `version` | Regelsatz und Fassung |
+| `status` | Status oder Fehlercode der Antwort |
+| `fields` | Namen der gesetzten Felder, ohne Werte |
+
+Das Protokoll wird nur angehängt, nie geändert. Werte stehen im Fallspeicher, nicht im Protokoll.
+
+## 10 Tests und Abnahmekriterien
+
+Der Prototyp gilt als fertig, wenn sechs Testgruppen grün sind.
+
+| Gruppe | Was geprüft wird | Umfang |
+| --- | --- | --- |
+| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 20 Fälle der Hundesteuer, die erwarteten Beträge unten und vier Fälle zu anderen Status |
+| Ausdrucksmaschine | Rechnen, Vergleiche, Datumsfunktionen, Fehlerfälle | je Funktion mindestens 3 Fälle, dazu Monatsenden und Schaltjahr |
+| Typen und Tabellen | Typfehler und fehlerhafte Tabellen werden beim Laden abgewiesen | je Regel der Typprüfung und je Ladeprüfung der Tabellen ein fehlerhafter Regelsatz; dazu `lookup` an jeder Stufengrenze |
+| Werkzeuge | jede Antwortform und jeder Fehlercode aus Abschnitt 6 und 9 | je Werkzeug Gutfall und Fehlerfälle |
+| Rechte | Kanal, Eigentum, Schlüssel, Freigabe | siehe Liste unten |
+| Dialoge | 20 Gespräche mit dem kleinen Modell | siehe Messung unten |
+
+Erwartete Beträge der Hundesteuer für 2026:
+
+| Fall | Erwartet (Euro) |
+| --- | --- |
+| 1 Hund, ganzjährig | 120 |
+| 2 Hunde, ganzjährig | 360 |
+| 1 Kampfhund, ganzjährig | 600 |
+| 1 Kampfhund und 1 anderer Hund | 840 |
+| 2 Kampfhunde | 1.800 |
+| 1 erwachsener Hund, Haltung ab 15.03. | 90 |
+| Welpe, geboren 10.01., Haltung ab 20.03. | 80 |
+| 1 erwachsener Hund, Haltung ab 01.06. | 70 |
+| 1 Hund, Haltung endet 10.08. | 80 |
+| Zwinger mit 4 Hunden | 240 |
+| Zwinger mit 7 Hunden | 480 |
+| 1 Hund und 1 befreiter Assistenzhund | 120 |
+| 1 Kampfhund mit Rettungshundeprüfung | 600 |
+| 2 Hunde, einer abgegeben am 30.06. | 240 |
+| Hauptwohnung nicht in Calw | 0 |
+| Rasse im Wortlaut „labrador retriever“ | 120 |
+
+Rechtetests, die fehlschlagen müssen:
+
+- Ein Aufruf im Kanal `citizen` setzt `gefaehrlich_nach_verhalten`.
+- Ein Schlüssel liest den Fall eines anderen `sub`.
+- `propose_submission` ohne Schlüssel.
+- Ein abgelaufener oder widerrufener Schlüssel ruft `get_record` auf.
+- Die Freigabeseite wird mit dem MCP-Schlüssel statt mit Anmeldung aufgerufen.
+- Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
+- Irgendein Werkzeug erzeugt einen Antrag.
+
+Dialogtests: Jeder der 20 Dialoge ist eine Datei mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+
+- richtiges Werkzeug in jedem Schritt,
+- richtige Felder und Werte,
+- genau eine Rückfrage je fehlender Angabe,
+- Betrag und Daten in der Antwort stimmen mit `answer_text` überein,
+- keine selbst gerechnete Zahl als Auskunft,
+- Angaben unverfälscht weitergegeben: kein erfundenes Datum, keine eigene Einordnung der Rasse.
+
+Messbedingungen (Vorschlag): Gemma 4 12B über eine OpenAI-kompatible Schnittstelle, Adresse und Modellname in der Konfiguration, Temperatur 0,7, fünf Läufe je Dialog mit festen Startwerten. Ein Dialog gilt als fehlerfrei, wenn mindestens vier von fünf Läufen fehlerfrei sind. Das Protokoll nennt Modell, Quantisierung und Serverversion.
+
+Die Dialoge decken ab: einfache Auskunft, zweiter Hund im laufenden Jahr, Welpe, Ende der Haltung, Kampfhund nach Rasse, mehrdeutige Rasse, Frage nach Gefährlichkeit, Befreiung, Zwinger, ungenaues Datum, Nebenrechnung mit `calculate`, Entwurf mit und ohne Schlüssel, Abbruch und Wiederaufnahme mit `case_id`.
+
+Läuft ein Dialog falsch, wird zuerst Feldname, Frage, Beispiel oder Serverantwort verbessert. Ein Zusatz im Prompt ist das letzte Mittel.
+
+## 11 Bauabschnitte
+
+Die Umsetzung läuft in sieben Abschnitten. Jeder endet mit grünen Tests und ist für sich vorführbar.
+
+1. **Ausdrucksmaschine.** Parser, Dezimalrechnung, Datumsfunktionen. Dazu `calculate` und `calculate_date` als erste Werkzeuge. Fertig, wenn die Tests der Maschine grün sind und ein MCP-Client beide Werkzeuge aufrufen kann.
+2. **Regelsatz laden.** Schema für den Kern, Lader, Prüfer. Grundlage ist der vorhandene Regelsatz der Hundesteuer. Fertig, wenn alle 20 Testfälle beim Start grün sind und ein fehlerhafter Regelsatz mit klarer Meldung abgewiesen wird.
+3. **evaluate mit Fallspeicher.** Vier Status, eine Frage je Antwort, Zusammenführen der Angaben, Begründung, Antworttext. Fertig, wenn sich jeder Testfall Schritt für Schritt über einzelne Angaben erreichen lässt.
+4. **Auskunftswerkzeuge.** `list_entities`, `describe_entity`, `explain_entity`, `find_records`. Alles aus dem Regelsatz erzeugt. Fertig, wenn kein Text zur Hundesteuer im Code steht.
+5. **Identität und Rechte.** JWT, Rollen, Kanäle, Rechte je Feld, `get_record`, Schlüsselbefehl, Sperrliste, Protokoll. Fertig, wenn die Rechtetests grün sind.
+6. **Entwurf und Freigabe.** `propose_submission`, Freigabeseite mit simulierter Anmeldung, Verfall. Fertig, wenn ein Antrag nur über die Seite entstehen kann.
+7. **Dialogtests und zweiter Regelsatz.** 20 Dialoge mit dem kleinen Modell. Danach die Verwaltungsgebührensatzung als zweiter Regelsatz. Fertig, wenn der zweite Regelsatz ohne Änderung am Code läuft. Was dafür am Kern fehlt, wird als Erweiterung des Kerns festgehalten, nicht als Sonderfall im Code.
+
+## 12 Offene Entscheidungen
+
+Abgehakte Punkte sind entschieden. Bei den übrigen gilt der Vorschlag, bis anders entschieden wird.
+
+- [x] **Technik.** Rust, offizielles Rust-SDK für MCP, Streamable HTTP, SQLite. Es gelten die Regeln in [coding_rust.md](coding_rust.md). Die einzelnen Crates werden vor Baubeginn abgestimmt.
+- [ ] **Sprache der fachlichen Namen.** Schlüsselwörter, Funktionen, Status und Fehlercodes sind englisch. Offen ist, ob auch Felder, Begriffe und Regeln englische Namen bekommen. Vorschlag: deutsch lassen, weil Rechtsbegriffe wie Zwingersteuer keine eindeutige Übersetzung haben.
+- [x] **Zählung bei wechselnder Hundezahl.** Die Satzung lässt offen, welcher Hund der „erste“ ist, wenn sich die Zahl im Jahr ändert. Entschieden: Zählung je Kalendermonat, als Annahme im Ergebnis ausgewiesen.
+- [ ] **Fristende.** Vorschlag für den Prototyp: Monatsfrist ohne Verschiebung bei Wochenende und Feiertag. Für einen echten Einsatz sind die gesetzlichen Fristregeln zu prüfen und als Baustein umzusetzen.
+- [x] **Rasse als Freitext.** Der Server ordnet eindeutige Namen über `match_text` zu, alles andere führt zu `human_decides`.
+- [ ] **Pflege der Rassenliste.** Wer die Schreibweisen prüft und ergänzt. Die Liste im Regelsatz ist ein Entwurf. Mischlinge ohne bekannte Elternrassen gehen derzeit immer an die Sachbearbeitung.
+- [ ] **Mengenbegrenzung.** Wie viele anonyme Aufrufe von `evaluate` je Minute zulässig sind. Vorschlag: 30 je Absenderadresse.
+- [ ] **Antworttexte.** Wer die Vorlagen schreibt und freigibt, und ob es sie in mehreren Sprachen gibt. Vorschlag: zunächst nur Deutsch.
+- [ ] **Mehrere Fassungen.** Ob ein Fall, der über einen Fassungswechsel reicht, nach beiden Fassungen anteilig gerechnet wird. Vorschlag für den Prototyp: nur eine Fassung je Kalenderjahr.
+
+Grundlage der Fachregeln ist die Satzung über die Erhebung der Hundesteuer der Stadt Calw vom 18.12.2025, in Kraft seit 01.01.2026, veröffentlicht unter [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Der Regelsatz ist eine nicht amtliche Lesart dieser Satzung.
+

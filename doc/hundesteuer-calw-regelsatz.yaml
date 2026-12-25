@@ -1,0 +1,962 @@
+# Hundesteuersatzung der Stadt Calw als ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Satzung vom 18.12.2025, kein Ersatz für
+# ihren Text. Bei Abweichung gilt die Satzung. Keine Rechtsberatung.
+#
+# Form: Spezifikation "Fachverfahren-MCP (Prototyp)", Abschnitte 3 und 4.
+# Schlüsselwörter englisch, fachliche Namen und Texte deutsch.
+#
+# Genutzte Teile des Kerns, die über einfache Ausdrücke hinausgehen
+# (alle in Abschnitt 3 und 4 der Spezifikation festgelegt):
+#   - `default` an optionalen Feldern, is_set(feld) prüft auf echte Angabe
+#   - `match_text` an einem enum: der Server ordnet den Wortlaut der Person
+#     zu, nicht das Sprachmodell
+#   - months_of(jahr), year_start(jahr), date_add mit negativer Zahl
+#   - `for_each` über eine berechnete Liste
+#   - `all`, `any`, `and`, `or` brechen ab, sobald das Ergebnis feststeht
+#   - `applies_when` an Fristen und offenen Fragen
+#   - `version_date`: welcher Tag die Fassung bestimmt
+#   - answer_template mit Platzhaltern in geschweiften Klammern
+
+language: admin-rules/1
+uses: [levy/1, deadlines/1]
+
+ruleset:
+  id: calw.hundesteuer
+  title: Satzung über die Erhebung der Hundesteuer
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2025-12-18
+  valid_from: 2026-01-01
+  valid_to: null
+  version_date: year_start(steuerjahr)   # das Steuerjahr bestimmt die Fassung
+  replaces: Hundesteuersatzung vom 1996-11-20 in der Fassung vom 2003-03-28
+  legal_basis:
+    - GemO BW § 4
+    - KAG BW §§ 2, 8 Abs. 2, 9 Abs. 3
+  source: https://rathauscalw.de/stadtrecht/
+
+# ---------------------------------------------------------------------------
+terms:
+  hund:
+    description: Ein einzelnes Tier mit Geburtsdatum und Rasse.
+    synonyms: [Tier, Vierbeiner]
+  hundehaltung:
+    legal_ref: § 1 Abs. 2
+    description: >
+      Zeitraum, in dem ein Halter einen Hund im Stadtgebiet hält. Hat Beginn
+      und Ende. Nicht dasselbe wie Eigentum am Hund.
+  halter:
+    legal_ref: § 2 Abs. 2
+    description: >
+      Wer einen Hund in seinem Haushalt oder Wirtschaftsbetrieb für Zwecke
+      der persönlichen Lebensführung aufgenommen hat. Nicht zwingend der
+      Eigentümer. Ist kein Halter zu ermitteln, gilt als Halter, wer den Hund
+      mindestens drei Monate gepflegt, untergebracht, auf Probe oder zum
+      Anlernen gehalten hat.
+    synonyms: [Hundehalter, Besitzer]
+  haushalt:
+    legal_ref: § 2 Abs. 3
+    description: >
+      Alle Hunde eines Haushalts gelten als von den Haushaltsmitgliedern
+      gemeinsam gehalten. Der Haushalt ist die Einheit, für die gezählt wird.
+  steuerschuldner:
+    legal_ref: § 2 Abs. 1, 4, 5
+    description: >
+      Der Halter. Mehrere Halter sind Gesamtschuldner. Der Eigentümer, der
+      nicht Halter ist, haftet daneben als Gesamtschuldner.
+  kampfhund:
+    legal_ref: § 5 Abs. 3
+    description: >
+      Hund, bei dem nach seinem Verhalten eine Gefahr für Leben und Gesundheit
+      von Menschen und Tieren anzunehmen ist. Die Satzung nennt zwölf Rassen
+      und bestimmte Kreuzungen als Beispiele. Kein Rechtsbegriff aus dem
+      Polizeirecht, sondern eine eigene Einstufung für die Steuer.
+    synonyms: [Listenhund, gefährlicher Hund]
+  zwinger:
+    legal_ref: § 7
+    description: >
+      Anerkannte Zucht: mindestens zwei rassereine Hunde derselben Rasse,
+      darunter eine Hündin im zuchtfähigen Alter, zu Zuchtzwecken gehalten
+      und im Zuchtbuch eingetragen. Kein Zwinger im baulichen Sinn.
+    synonyms: [Zucht, Hundezucht]
+  steuerverguenstigung:
+    legal_ref: § 8 Abs. 1
+    description: Oberbegriff für Steuerbefreiung (§ 6) und Zwingersteuer (§ 7).
+
+# ---------------------------------------------------------------------------
+types:
+  jahressatz: { type: quantity, unit: EUR/year }
+
+  rasse:
+    type: enum
+    values:
+      - bullterrier
+      - pit_bull_terrier
+      - american_staffordshire_terrier
+      - bullmastiff
+      - mastino_napoletano
+      - fila_brasileiro
+      - bordeaux_dogge
+      - mastin_espanol
+      - staffordshire_bullterrier
+      - dogo_argentino
+      - mastiff
+      - tosa_inu
+      - kreuzung_bull_pitbull_amstaff      # Kreuzung mit Bullterrier, Pit Bull Terrier oder American Staffordshire Terrier
+      - kreuzung_andere_listenrasse        # Kreuzung mit einer der übrigen neun Rassen
+      - andere                             # jede andere Rasse und jeder andere Mischling
+    # Zuordnung des Wortlauts durch den Server. Verglichen wird der ganze Text,
+    # ohne Groß- und Kleinschreibung, Akzente, Leerzeichen und Bindestriche.
+    # Mehrdeutiges ("Staffordshire", "Mischling") steht absichtlich nicht hier.
+    # Die Liste ist ein Entwurf und fachlich zu prüfen.
+    match_text:
+      unmatched: human_decides
+      synonyms:
+        bullterrier: [Bullterrier, English Bull Terrier]
+        pit_bull_terrier: [Pitbull, Pitbull Terrier, American Pit Bull Terrier]
+        american_staffordshire_terrier: [American Staffordshire Terrier, American Staffordshire, Amstaff]
+        bullmastiff: [Bullmastiff]
+        mastino_napoletano: [Mastino Napoletano, Mastino]
+        fila_brasileiro: [Fila Brasileiro]
+        bordeaux_dogge: [Bordeauxdogge, Dogue de Bordeaux]
+        mastin_espanol: [Mastín Español, Spanischer Mastiff]
+        staffordshire_bullterrier: [Staffordshire Bullterrier, Staffbull]
+        dogo_argentino: [Dogo Argentino, Argentinische Dogge]
+        mastiff: [Mastiff, English Mastiff, Old English Mastiff]
+        tosa_inu: [Tosa Inu, Tosa]
+        kreuzung_bull_pitbull_amstaff:
+          - Bullterrier-Mischling
+          - Pitbull-Mischling
+          - Amstaff-Mischling
+          - American-Staffordshire-Mischling
+          - American-Staffordshire-Terrier-Mischling
+        kreuzung_andere_listenrasse:
+          - Bullmastiff-Mischling
+          - Mastino-Mischling
+          - Fila-Brasileiro-Mischling
+          - Bordeauxdoggen-Mischling
+          - Staffordshire-Bullterrier-Mischling
+          - Dogo-Argentino-Mischling
+          - Mastiff-Mischling
+          - Tosa-Inu-Mischling
+        andere:
+          - Labrador
+          - Labrador Retriever
+          - Golden Retriever
+          - Schäferhund
+          - Deutscher Schäferhund
+          - Australian Shepherd
+          - Border Collie
+          - Collie
+          - Pudel
+          - Dackel
+          - Teckel
+          - Beagle
+          - Boxer
+          - Rottweiler
+          - Dobermann
+          - Husky
+          - Siberian Husky
+          - Berner Sennenhund
+          - Cocker Spaniel
+          - Jack Russell Terrier
+          - Yorkshire Terrier
+          - Chihuahua
+          - Malteser
+          - Havaneser
+          - Mops
+          - Shih Tzu
+          - Zwergspitz
+          - Französische Bulldogge
+          - Labradoodle
+          - Deutsch Drahthaar
+          - Deutsch Kurzhaar
+          - Weimaraner
+
+  befreiungsgrund:
+    type: enum
+    values: [keine, assistenzhund, rettungshund, jagdhund]
+
+  hundeart: { type: enum, values: [hund, kampfhund] }
+  rang:     { type: enum, values: [erster, weiterer] }
+
+  monat:                       # Element von months_of(jahr)
+    type: object
+    fields:
+      first: { type: date }
+      last:  { type: date }
+
+  hund:
+    type: object
+    fields:
+      geburtsdatum:
+        type: date
+        origin: register
+        channel: [citizen, caseworker]
+        question: Wann wurde der Hund geboren?
+        example: 2025-11-02
+        synonyms: [Wurfdatum, geboren am, Alter]
+      haltung_beginn:
+        type: date
+        origin: register
+        channel: [citizen, caseworker]
+        question: Seit wann halten Sie den Hund?
+        example: 2026-03-15
+        synonyms: [angeschafft, bekommen, zugelaufen, übernommen]
+      haltung_ende:
+        type: date
+        optional: true
+        default: 9999-12-31
+        empty_means: Die Haltung dauert an.
+        origin: register
+        channel: [citizen, caseworker]
+        question: Wann hat die Haltung geendet?
+        example: 2026-08-10
+        synonyms: [abgegeben, verkauft, gestorben, weggezogen]
+      rasse:
+        type: rasse
+        origin: register
+        channel: [citizen, caseworker]
+        question: Welche Rasse hat der Hund? Nennen Sie bei einem Mischling bitte die Rassen der Eltern, soweit bekannt.
+        example: Labrador
+        synonyms: [Hunderasse, Mischling, Kreuzung]
+      befreiung_beantragt:
+        type: befreiungsgrund
+        optional: true
+        default: keine
+        empty_means: Es ist keine Steuerbefreiung beantragt.
+        origin: register
+        channel: [citizen, caseworker]
+        question: Beantragen Sie eine Steuerbefreiung, und wenn ja, als Assistenzhund, Rettungshund oder Jagdhund?
+        example: keine
+        synonyms: [Befreiung, Blindenhund, Begleithund]
+      im_zwinger:
+        type: bool                # ohne Vorgabewert: wird gefragt, sobald die Zwingersteuer beantragt ist
+        origin: register
+        channel: [citizen, caseworker]
+        question: Gehört der Hund zu Ihrer eingetragenen Zucht?
+        example: false
+        synonyms: [Zuchthund, Zuchthündin]
+      person_blind_oder_taub:
+        type: bool
+        origin: register
+        channel: [citizen, caseworker]
+        question: Ist die Person, der der Hund hilft, blind oder taub?
+        example: true
+        synonyms: [sehbehindert, gehörlos]
+      merkzeichen_b_bl_ag_h:
+        type: bool
+        origin: register
+        channel: [citizen, caseworker]
+        question: Hat die Person einen Schwerbehindertenausweis mit dem Merkzeichen B, BL, aG oder H?
+        example: false
+        synonyms: [Schwerbehindertenausweis, Merkzeichen]
+      rettungshundepruefung_datum:
+        type: date
+        origin: register
+        channel: [citizen, caseworker]
+        question: Wann hat der Hund die Rettungshundeprüfung oder die Wiederholungsprüfung zuletzt bestanden?
+        example: 2025-09-01
+        synonyms: [Prüfung, Wiederholungsprüfung]
+      jagdausuebung_nachgewiesen:
+        type: bool
+        origin: register
+        channel: [citizen, caseworker]
+        question: Sind Sie in Calw jagdausübungsberechtigt, oder führen Sie den Hund nachweislich für einen Jagdausübungsberechtigten?
+        example: true
+        synonyms: [Jagdschein, Jagdpächter, Revier]
+      brauchbarkeitspruefung_gueltig:
+        type: bool
+        origin: register
+        channel: [citizen, caseworker]
+        question: Liegt für den Hund eine gültige Brauchbarkeitsprüfung vor?
+        example: true
+        synonyms: [Brauchbarkeit, Jagdgebrauchshund]
+      # --- Feststellungen und Wertungen der Sachbearbeitung -----------------
+      dient_ausschliesslich_einnahmen:
+        type: bool
+        optional: true
+        default: false
+        empty_means: Der Hund dient nicht ausschließlich der Erzielung von Einnahmen.
+        origin: human
+        channel: [caseworker]
+      gefaehrlich_nach_verhalten:
+        type: bool
+        optional: true
+        default: false
+        empty_means: Es liegt keine Feststellung zum Verhalten vor.
+        origin: human
+        channel: [caseworker]
+      kampfhund_nach_abstammung:
+        type: bool
+        origin: human
+        channel: [caseworker]
+      dient_ausschliesslich_schutz_und_hilfe:
+        type: bool
+        origin: human
+        channel: [caseworker]
+      steht_zivilschutz_zur_verfuegung:
+        type: bool
+        origin: human
+        channel: [caseworker]
+      ueberwiegend_private_zwecke:
+        type: bool
+        origin: human
+        channel: [caseworker]
+      fuer_zweck_geeignet:
+        type: bool
+        origin: human
+        channel: [caseworker]
+
+# ---------------------------------------------------------------------------
+inputs:
+  steuerjahr:
+    type: number
+    integer: true
+    min: 2026
+    origin: register
+    channel: [citizen, caseworker]
+    question: Für welches Kalenderjahr soll die Steuer berechnet werden?
+    example: 2026
+    synonyms: [Jahr, dieses Jahr, nächstes Jahr]
+  halter_ist_natuerliche_person:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Halten Sie den Hund als Privatperson?
+    example: true
+    synonyms: [privat, Firma, Verein]
+  hauptwohnung_in_calw:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Haben Sie Ihre Hauptwohnung in Calw?
+    example: true
+    synonyms: [Wohnsitz, gemeldet, Zweitwohnung]
+  hunde:
+    type: object_list
+    of: hund
+    channel: [citizen, caseworker]
+    question: Wie viele Hunde halten Sie?     # Antwort als Zahl, legt so viele leere Einträge an
+    example: 1
+    synonyms: [Hund, Tiere, Vierbeiner]
+  zwinger_beantragt:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Es ist keine Zwingersteuer beantragt.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Beantragen Sie die Zwingersteuer für eine eingetragene Zucht?
+    example: false
+    synonyms: [Zucht, Züchter]
+  # Nachweise zur Zucht: nur Kanal caseworker. Fehlen sie, antwortet der
+  # Server mit human_decides.
+  zucht_mindestbestand:
+    type: bool
+    origin: register
+    channel: [caseworker]
+  zuchtbuch_eintrag:
+    type: bool
+    origin: register
+    channel: [caseworker]
+  gezuechtet_in_letzten_3_kalenderjahren:
+    type: bool
+    origin: register
+    channel: [caseworker]
+  zuchtbuecher_vorgelegt:
+    type: bool
+    origin: register
+    channel: [caseworker]
+
+# ---------------------------------------------------------------------------
+parameters:
+  zwinger_gruppengroesse: { type: number, value: 5, legal_ref: § 5 Abs. 4 }
+  gebuehr_ersatzmarke:    { type: amount, value: 10, legal_ref: § 11 Abs. 6 }
+
+tables:
+  steuersatz:
+    legal_ref: § 5 Abs. 1, 2
+    result: jahressatz
+    axes:
+      - { name: art,  type: hundeart, match: exact, keys: [hund, kampfhund] }
+      - { name: rang, type: rang,     match: exact, keys: [erster, weiterer] }
+    cells:
+      - [120,  240]
+      - [600, 1200]
+
+# ---------------------------------------------------------------------------
+rules:
+
+  # --- Jahr ---------------------------------------------------------------
+  jahresanfang:
+    legal_ref: § 4 Abs. 1
+    type: date
+    value: year_start(steuerjahr)
+
+  monate:
+    legal_ref: § 4 Abs. 1
+    type: { type: object_list, of: monat }
+    value: months_of(steuerjahr)
+
+  zwingersatz:
+    legal_ref: § 5 Abs. 4
+    type: jahressatz
+    value: 2 * lookup(steuersatz, "hund", "erster")
+
+  # --- je Hund ------------------------------------------------------------
+  steuerbar:
+    legal_ref: § 1 Abs. 2, 3
+    type: bool
+    for_each: hunde
+    when:
+      all:
+        - halter_ist_natuerliche_person
+        - hauptwohnung_in_calw
+        - not dient_ausschliesslich_einnahmen
+
+  ist_listenhund:
+    legal_ref: § 5 Abs. 3 Satz 2
+    type: bool
+    for_each: hunde
+    when:
+      all:
+        - rasse != "andere"
+        - rasse != "kreuzung_andere_listenrasse"
+
+  ist_kampfhund:
+    legal_ref: § 5 Abs. 3
+    type: bool
+    for_each: hunde
+    when:
+      any:
+        - gefaehrlich_nach_verhalten
+        - ist_listenhund
+        - all:
+            - rasse = "kreuzung_andere_listenrasse"
+            - kampfhund_nach_abstammung
+
+  steuerpflicht_beginn:
+    legal_ref: § 3 Abs. 1
+    type: date
+    for_each: hunde
+    value: >
+      later(
+        if(day(haltung_beginn) = 1, haltung_beginn, next_month_start(haltung_beginn)),
+        next_month_start(date_add(geburtsdatum, 3, month)))
+
+  steuerpflicht_ende:
+    legal_ref: § 3 Abs. 2
+    type: date
+    for_each: hunde
+    value: month_end(haltung_ende)
+
+  stichtag_verguenstigung:
+    legal_ref: § 8 Abs. 1
+    type: date
+    for_each: hunde
+    value: later(steuerpflicht_beginn, jahresanfang)
+
+  befreit_assistenzhund:
+    legal_ref: § 6 Nr. 1
+    type: bool
+    for_each: hunde
+    when:
+      all:
+        - befreiung_beantragt = "assistenzhund"
+        - any:
+            - person_blind_oder_taub
+            - merkzeichen_b_bl_ag_h
+        - dient_ausschliesslich_schutz_und_hilfe
+
+  befreit_rettungshund:
+    legal_ref: § 6 Nr. 2, § 8 Abs. 2 Nr. 3
+    type: bool
+    for_each: hunde
+    when:
+      all:
+        - befreiung_beantragt = "rettungshund"
+        - rettungshundepruefung_datum <= stichtag_verguenstigung
+        - rettungshundepruefung_datum >= date_add(stichtag_verguenstigung, -12, month)
+        - steht_zivilschutz_zur_verfuegung
+
+  befreit_jagdhund:
+    legal_ref: § 6 Nr. 3
+    type: bool
+    for_each: hunde
+    when:
+      all:
+        - befreiung_beantragt = "jagdhund"
+        - jagdausuebung_nachgewiesen
+        - brauchbarkeitspruefung_gueltig
+        - not ueberwiegend_private_zwecke
+
+  steuerbefreit:
+    legal_ref: § 6, § 8 Abs. 2 Nr. 1, § 8 Abs. 3
+    type: bool
+    kind: on_application
+    for_each: hunde
+    when:
+      all:
+        - befreiung_beantragt != "keine"
+        - not ist_kampfhund
+        - any:
+            - befreit_assistenzhund
+            - befreit_rettungshund
+            - befreit_jagdhund
+        - fuer_zweck_geeignet
+
+  # --- Zwinger --------------------------------------------------------------
+  zwinger_anerkannt:
+    legal_ref: § 7, § 8 Abs. 2 Nr. 2
+    type: bool
+    kind: on_application
+    when:
+      all:
+        - zwinger_beantragt
+        - zucht_mindestbestand
+        - zuchtbuch_eintrag
+        - gezuechtet_in_letzten_3_kalenderjahren
+        - zuchtbuecher_vorgelegt
+
+  zaehlt_im_zwinger:
+    legal_ref: § 7 Abs. 1, 2, § 8 Abs. 3
+    type: bool
+    for_each: hunde
+    when:
+      all:
+        - zwinger_beantragt
+        - im_zwinger
+        - steuerbar
+        - not ist_kampfhund
+        - zwinger_anerkannt
+
+  zaehlt_einzeln:
+    legal_ref: § 5 Abs. 2 Satz 3
+    type: bool
+    for_each: hunde
+    when:
+      all:
+        - steuerbar
+        - not zaehlt_im_zwinger
+        - not steuerbefreit
+
+  # --- je Kalendermonat -----------------------------------------------------
+  kampfhunde_im_monat:
+    legal_ref: § 5 Abs. 2
+    type: number
+    for_each: monate
+    value: >
+      count(hunde,
+        zaehlt_einzeln and ist_kampfhund
+        and steuerpflicht_beginn <= first and steuerpflicht_ende >= last)
+
+  andere_hunde_im_monat:
+    legal_ref: § 5 Abs. 2
+    type: number
+    for_each: monate
+    value: >
+      count(hunde,
+        zaehlt_einzeln and not ist_kampfhund
+        and steuerpflicht_beginn <= first and steuerpflicht_ende >= last)
+
+  zwingerhunde_im_monat:
+    legal_ref: § 5 Abs. 4
+    type: number
+    for_each: monate
+    value: >
+      count(hunde,
+        zaehlt_im_zwinger
+        and steuerpflicht_beginn <= first and steuerpflicht_ende >= last)
+
+  jahressatz_im_monat:
+    legal_ref: § 5 Abs. 1, 2, 4
+    type: jahressatz
+    for_each: monate
+    value: >
+      if(kampfhunde_im_monat > 0,
+         lookup(steuersatz, "kampfhund", "erster")
+           + (kampfhunde_im_monat - 1) * lookup(steuersatz, "kampfhund", "weiterer")
+           + andere_hunde_im_monat * lookup(steuersatz, "hund", "weiterer"),
+         if(andere_hunde_im_monat > 0,
+            lookup(steuersatz, "hund", "erster")
+              + (andere_hunde_im_monat - 1) * lookup(steuersatz, "hund", "weiterer"),
+            0 EUR/year))
+      + per_started(zwingerhunde_im_monat, zwinger_gruppengroesse) * zwingersatz
+
+  monatsbetrag:
+    legal_ref: § 5 Abs. 1 Satz 3, § 9 Abs. 2
+    type: amount
+    for_each: monate
+    value: jahressatz_im_monat * 1 year / 12
+
+  # --- Ergebnis ---------------------------------------------------------------
+  jahressteuer:
+    legal_ref: § 4, § 5
+    type: amount
+    value: sum(monate, monatsbetrag)
+
+# ---------------------------------------------------------------------------
+outputs:
+  result:
+    - jahressteuer
+  derived:
+    - steuerpflicht_beginn        # je Hund
+    - steuerpflicht_ende          # je Hund
+    - ist_kampfhund               # je Hund
+    - steuerbefreit               # je Hund
+  answer_template: >
+    Für {steuerjahr} beträgt die Hundesteuer {jahressteuer} Euro.
+    Das ist eine unverbindliche Berechnung. Verbindlich ist der Steuerbescheid.
+
+# ---------------------------------------------------------------------------
+deadlines:
+  anzeige_beginn:
+    legal_ref: § 10 Abs. 1
+    for_each: hunde
+    applies_when: year(later(haltung_beginn, date_add(geburtsdatum, 3, month))) = steuerjahr
+    from: later(haltung_beginn, date_add(geburtsdatum, 3, month))
+    duration: 1 month
+    form: schriftlich
+    note: Bei Kampfhunden mit Rasse, bei Kreuzungen mit Rasse von Vater- und Muttertier.
+  anzeige_ende:
+    legal_ref: § 10 Abs. 2, 4
+    for_each: hunde
+    applies_when: is_set(haltung_ende)
+    from: haltung_ende
+    duration: 1 month
+    form: schriftlich
+    note: Bei Veräußerung mit Name und Anschrift des Erwerbers. Gilt auch beim Wegfall einer Vergünstigung.
+  rueckgabe_steuermarke:
+    legal_ref: § 11 Abs. 5
+    for_each: hunde
+    applies_when: is_set(haltung_ende)
+    from: haltung_ende
+    duration: 1 month
+  faelligkeit:
+    legal_ref: § 9 Abs. 1
+    from_event: bekanntgabe_steuerbescheid
+    duration: 1 month
+  zuchtbuecher:
+    legal_ref: § 8 Abs. 2 Nr. 2
+    annual: 03-31
+
+# ---------------------------------------------------------------------------
+human_decision:
+  fields:
+    - hunde.dient_ausschliesslich_einnahmen
+    - hunde.gefaehrlich_nach_verhalten
+    - hunde.kampfhund_nach_abstammung
+    - hunde.dient_ausschliesslich_schutz_und_hilfe
+    - hunde.steht_zivilschutz_zur_verfuegung
+    - hunde.ueberwiegend_private_zwecke
+    - hunde.fuer_zweck_geeignet
+  steps:
+    - Wer Halter ist, wenn kein Halter zu ermitteln ist (§ 2 Abs. 2 Satz 2)
+    - Prüfung der Nachweise zu Zwinger und Befreiung
+    - Jeder Steuerbescheid und Änderungsbescheid (§ 9)
+
+# ---------------------------------------------------------------------------
+open_questions:
+  - id: F1
+    legal_ref: § 5 Abs. 2
+    question: >
+      Ändert sich die Zahl der Hunde im Jahr, welcher Hund ist dann der
+      "erste"? Die Satzung sagt dazu nichts.
+    affects: [jahressatz_im_monat, jahressteuer]
+    applies_when: >
+      count(monate, kampfhunde_im_monat + andere_hunde_im_monat >= 2) > 0
+      and count(monate, kampfhunde_im_monat + andere_hunde_im_monat >= 2) < 12
+    assumption: Die Hunde werden für jeden Kalendermonat neu gezählt.
+  - id: F2
+    legal_ref: § 5 Abs. 3
+    question: >
+      Beziehen sich die Kreuzungen nur auf die ersten drei Rassen der Liste
+      oder auf alle zwölf?
+    affects: [ist_listenhund, ist_kampfhund]
+    applies_when: count(hunde, rasse = "kreuzung_andere_listenrasse") > 0
+    assumption: >
+      Nur auf die ersten drei. Kreuzungen mit den übrigen neun Rassen stellt
+      die Sachbearbeitung im Einzelfall fest (kampfhund_nach_abstammung).
+  - id: F3
+    legal_ref: § 5 Abs. 3
+    question: >
+      Kann ein Halter die Einstufung über die Rasseliste widerlegen, etwa
+      durch eine Verhaltensprüfung? Die Satzung nennt keinen Weg.
+    affects: [ist_kampfhund]
+    applies_when: count(hunde, ist_listenhund) > 0
+    assumption: Nein. Ein Hund einer Listenrasse gilt als Kampfhund.
+  - id: F4
+    legal_ref: § 5 Abs. 2, 4
+    question: >
+      Zählen Zwingerhunde mit, wenn derselbe Haushalt weitere Hunde außerhalb
+      des Zwingers hält?
+    affects: [zaehlt_einzeln, jahressatz_im_monat]
+    applies_when: count(hunde, zaehlt_im_zwinger) > 0 and count(hunde, zaehlt_einzeln) > 0
+    assumption: Nein. Zwinger und übrige Hunde werden getrennt gerechnet.
+  - id: F5
+    legal_ref: § 6 Nr. 1
+    question: >
+      Taube Personen sind genannt, ein Merkzeichen für Gehörlosigkeit steht
+      aber nicht in der Liste. Welcher Nachweis genügt?
+    affects: [befreit_assistenzhund]
+    applies_when: count(hunde, befreiung_beantragt = "assistenzhund" and person_blind_oder_taub) > 0
+    assumption: >
+      Blindheit oder Taubheit genügt auch ohne eines der vier Merkzeichen.
+      Den Nachweis prüft die Sachbearbeitung.
+  - id: F6
+    legal_ref: § 5 Abs. 3 Satz 1
+    question: >
+      Wie wird das Verhalten eines Hundes berücksichtigt, zu dem keine
+      Feststellung vorliegt?
+    affects: [ist_kampfhund]
+    applies_when: count(hunde, not ist_kampfhund and not is_set(gefaehrlich_nach_verhalten)) > 0
+    assumption: Ohne Feststellung gilt der Hund nicht als gefährlich nach Verhalten.
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: T01
+    title: 1 Hund, ganzjährig
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
+    expected: { status: computed, jahressteuer: 120 }
+
+  - id: T02
+    title: 2 Hunde, ganzjährig
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
+        - { geburtsdatum: 2023-02-01, haltung_beginn: 2023-06-01, rasse: andere }
+    expected: { status: computed, jahressteuer: 360 }
+
+  - id: T03
+    title: 1 Kampfhund, ganzjährig
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2021-05-05, haltung_beginn: 2021-09-01, rasse: bullterrier }
+    expected: { status: computed, jahressteuer: 600 }
+
+  - id: T04
+    title: 1 Kampfhund und 1 anderer Hund, ganzjährig
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2021-05-05, haltung_beginn: 2021-09-01, rasse: bullterrier }
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
+    expected: { status: computed, jahressteuer: 840 }
+
+  - id: T05
+    title: 2 Kampfhunde, ganzjährig
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2021-05-05, haltung_beginn: 2021-09-01, rasse: bullterrier }
+        - { geburtsdatum: 2021-08-12, haltung_beginn: 2022-01-01, rasse: tosa_inu }
+    expected: { status: computed, jahressteuer: 1800 }
+
+  - id: T06
+    title: 1 erwachsener Hund, Haltung ab 15.03.2026
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2023-01-20, haltung_beginn: 2026-03-15, rasse: andere }
+    expected: { status: computed, jahressteuer: 90, steuerpflicht_beginn: [2026-04-01] }
+
+  - id: T07
+    title: Welpe, geboren 10.01.2026, Haltung ab 20.03.2026
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2026-01-10, haltung_beginn: 2026-03-20, rasse: andere }
+    expected: { status: computed, jahressteuer: 80, steuerpflicht_beginn: [2026-05-01] }
+
+  - id: T08
+    title: 1 erwachsener Hund, Haltung ab 01.06.2026
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2023-01-20, haltung_beginn: 2026-06-01, rasse: andere }
+    expected: { status: computed, jahressteuer: 70, steuerpflicht_beginn: [2026-06-01] }
+
+  - id: T09
+    title: 1 Hund seit Vorjahren, Haltung endet 10.08.2026
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, haltung_ende: 2026-08-10, rasse: andere }
+    expected: { status: computed, jahressteuer: 80, steuerpflicht_ende: [2026-08-31] }
+
+  - id: T10
+    title: Zwinger mit 4 Hunden, ganzjährig
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      zwinger_beantragt: true
+      zucht_mindestbestand: true
+      zuchtbuch_eintrag: true
+      gezuechtet_in_letzten_3_kalenderjahren: true
+      zuchtbuecher_vorgelegt: true
+      hunde:
+        - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: andere, im_zwinger: true }
+        - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: andere, im_zwinger: true }
+        - { geburtsdatum: 2021-03-01, haltung_beginn: 2021-06-01, rasse: andere, im_zwinger: true }
+        - { geburtsdatum: 2022-03-01, haltung_beginn: 2022-06-01, rasse: andere, im_zwinger: true }
+    expected: { status: computed, jahressteuer: 240 }
+
+  - id: T11
+    title: Zwinger mit 7 Hunden, ganzjährig
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      zwinger_beantragt: true
+      zucht_mindestbestand: true
+      zuchtbuch_eintrag: true
+      gezuechtet_in_letzten_3_kalenderjahren: true
+      zuchtbuecher_vorgelegt: true
+      hunde:
+        - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: andere, im_zwinger: true }
+        - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: andere, im_zwinger: true }
+        - { geburtsdatum: 2021-03-01, haltung_beginn: 2021-06-01, rasse: andere, im_zwinger: true }
+        - { geburtsdatum: 2021-03-01, haltung_beginn: 2021-06-01, rasse: andere, im_zwinger: true }
+        - { geburtsdatum: 2022-03-01, haltung_beginn: 2022-06-01, rasse: andere, im_zwinger: true }
+        - { geburtsdatum: 2022-03-01, haltung_beginn: 2022-06-01, rasse: andere, im_zwinger: true }
+        - { geburtsdatum: 2023-03-01, haltung_beginn: 2023-06-01, rasse: andere, im_zwinger: true }
+    expected: { status: computed, jahressteuer: 480 }
+
+  - id: T12
+    title: 1 Hund und 1 befreiter Assistenzhund, ganzjährig
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
+        - geburtsdatum: 2021-02-01
+          haltung_beginn: 2021-06-01
+          rasse: andere
+          befreiung_beantragt: assistenzhund
+          person_blind_oder_taub: true
+          dient_ausschliesslich_schutz_und_hilfe: true
+          fuer_zweck_geeignet: true
+    expected: { status: computed, jahressteuer: 120 }
+
+  - id: T13
+    title: 1 Kampfhund mit bestandener Rettungshundeprüfung, ganzjährig
+    note: § 8 Abs. 3, keine Vergünstigung für Kampfhunde. Die Wertungsfelder werden nicht berührt.
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - geburtsdatum: 2021-05-05
+          haltung_beginn: 2021-09-01
+          rasse: bullterrier
+          befreiung_beantragt: rettungshund
+          rettungshundepruefung_datum: 2025-09-01
+    expected: { status: computed, jahressteuer: 600 }
+
+  - id: T14
+    title: 2 Hunde, der erste wird am 30.06.2026 abgegeben
+    note: Prüft die Annahme zu F1. Januar bis Juni zwei Hunde, Juli bis Dezember einer.
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, haltung_ende: 2026-06-30, rasse: andere }
+        - { geburtsdatum: 2023-02-01, haltung_beginn: 2023-06-01, rasse: andere }
+    expected: { status: computed, jahressteuer: 240 }
+
+  - id: T15
+    title: Kreuzung mit einer der übrigen Listenrassen, ohne Feststellung
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: kreuzung_andere_listenrasse }
+    expected: { status: human_decides, field: "hunde[0].kampfhund_nach_abstammung" }
+
+  - id: T16
+    title: Hauptwohnung nicht in Calw
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: false
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
+    expected: { status: computed, jahressteuer: 0 }
+
+  # Ohne `channel` laufen Testfälle im Kanal caseworker. Im Kanal citizen
+  # ordnet der Server den Wortlaut der Rasse über match_text zu.
+  - id: T17
+    title: Rasse im Wortlaut, eindeutig zugeordnet
+    channel: citizen
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: labrador retriever }
+    expected: { status: computed, jahressteuer: 120 }
+
+  - id: T18
+    title: Rasse im Wortlaut, mehrdeutig
+    channel: citizen
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: Staffordshire-Mischling }
+    expected: { status: human_decides, field: "hunde[0].rasse" }
+
+  - id: T19
+    title: Zwingersteuer beantragt, Zugehörigkeit des Hundes nicht genannt
+    channel: citizen
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      zwinger_beantragt: true
+      hunde:
+        - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: Pudel }
+        - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: Pudel }
+    expected: { status: inputs_missing, field: "hunde[0].im_zwinger" }
+
+  - id: T20
+    title: Zwingersteuer beantragt, Nachweise noch nicht geprüft
+    channel: citizen
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      hauptwohnung_in_calw: true
+      zwinger_beantragt: true
+      hunde:
+        - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: Pudel, im_zwinger: true }
+        - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: Pudel, im_zwinger: true }
+    expected: { status: human_decides, field: zucht_mindestbestand }
