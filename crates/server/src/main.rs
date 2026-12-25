@@ -6,11 +6,15 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 
+use fachverfahren_rules::Catalog;
 use fachverfahren_server::{MCP_PATH, Script, ScriptedEvaluator, Services, app};
 
 /// Address to listen on, e.g. `127.0.0.1:8750`.
 const LISTEN_VARIABLE: &str = "FACHVERFAHREN_LISTEN";
 const DEFAULT_LISTEN: &str = "127.0.0.1:8750";
+/// Directory whose `*.yaml` files are the rulesets.
+const RULESETS_VARIABLE: &str = "FACHVERFAHREN_RULESETS";
+const DEFAULT_RULESETS: &str = "doc";
 /// Optional path of a script with fixed answers for `evaluate`.
 const SCRIPT_VARIABLE: &str = "FACHVERFAHREN_EVALUATE_SCRIPT";
 
@@ -20,6 +24,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let address: SocketAddr = listen
         .parse()
         .map_err(|error| format!("{LISTEN_VARIABLE}={listen}: {error}"))?;
+    let rulesets = env::var_os(RULESETS_VARIABLE).unwrap_or_else(|| DEFAULT_RULESETS.into());
+    report_rulesets(Path::new(&rulesets))?;
     let evaluator = match env::var_os(SCRIPT_VARIABLE) {
         Some(path) => Some(Arc::new(ScriptedEvaluator::new(Script::load(Path::new(
             &path,
@@ -36,6 +42,24 @@ async fn main() -> Result<(), Box<dyn Error>> {
     axum::serve(listener, app(services))
         .with_graceful_shutdown(shutdown_requested())
         .await?;
+    Ok(())
+}
+
+/// Loads and tests all rulesets. A faulty one is reported and left out;
+/// without any usable one, the server does not start.
+fn report_rulesets(directory: &Path) -> Result<(), Box<dyn Error>> {
+    let place = format!("{RULESETS_VARIABLE}={}", directory.display());
+    let catalog = Catalog::load(directory).map_err(|error| format!("{place}: {error}"))?;
+    for (path, error) in &catalog.refused {
+        eprintln!("refused {}: {error}", path.display());
+    }
+    for ruleset in &catalog.rulesets {
+        let tests = ruleset.passed_tests;
+        eprintln!("loaded {}, {tests} test cases passed", ruleset.version());
+    }
+    if catalog.rulesets.is_empty() {
+        return Err(format!("{place}: no usable ruleset").into());
+    }
     Ok(())
 }
 

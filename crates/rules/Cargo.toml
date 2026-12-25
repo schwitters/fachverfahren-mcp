@@ -1,0 +1,18 @@
+[package]
+name = "fachverfahren-rules"
+description = "Loads, checks, and evaluates rulesets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono.workspace = true
+fachverfahren-expr = { path = "../expr" }
+rust_decimal.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+yaml_serde.workspace = true
+
+[lints]
+workspace = true

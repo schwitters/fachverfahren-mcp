@@ -86,9 +86,21 @@ Festlegungen zu den Regeln:
 - Bedingungen bestehen aus `all`, `any`, `not` und Ausdrücken (Abschnitt 4). Klartext ist als Bedingung nicht erlaubt. Was sich nicht ausdrücken lässt, wird eine Eingabe mit `origin: human`.
 - `kind: on_application` heißt: Die Regel greift nur, wenn die zugehörige Antragseingabe gesetzt ist.
 - `for_each: hunde` wertet eine Regel für jedes Element einer Objektliste aus.
+- Eine berechnete Liste gibt es nur als `months_of(jahr)`. Ihr Elementtyp hat genau die Felder `first` und `last`, beide `date`.
+- Regeln dürfen nicht von sich selbst abhängen. Eine Kette aufeinander aufbauender Regeln hat höchstens 32 Glieder, `all`, `any` und `not` sind höchstens acht Ebenen tief.
+- Grenzen wie `min`, `max` und `integer` gelten nur für Eingaben, Parameter und Zellwerte. Am Typ einer Regel weist der Lader sie ab.
 - Jede Regel nennt ihre Fundstelle in `legal_ref`. Daraus entsteht die Begründung im Ergebnis.
 - `for_each` nimmt auch eine berechnete Liste, z. B. eine Regel mit dem Wert `months_of(steuerjahr)`. In `count` und `sum` ist dann neben dem inneren auch das äußere Element sichtbar. Ist ein Name dabei mehrdeutig, wird der Regelsatz nicht geladen.
 - `all`, `any`, `and` und `or` werten in der geschriebenen Reihenfolge aus und brechen ab, sobald das Ergebnis feststeht. Davon hängt ab, welche Angabe als Nächstes gefragt wird.
+
+Festlegungen zum Laden:
+
+- Unbekannte, fehlende und doppelte Schlüssel sind Fehler. Der Lader meldet alle inhaltlichen Fehler auf einmal, jeweils mit ihrer Stelle, etwa `rules.steuerbar.when`.
+- Eingaben, Parameter und Regeln haben eindeutige Namen. Nur Felder verschiedener Listen dürfen gleich heißen.
+- Zahlen mit Nachkommastellen stehen in `cells` und in `tests` in Anführungszeichen (`"2.50"`), sonst würde YAML sie als Gleitkommazahl lesen. Der Lader weist sie ohne Anführungszeichen ab. An allen anderen Stellen sind sie auch ohne genau.
+- `human_decision.fields` nennt genau die Eingaben mit `origin: human`.
+- Zwei Fassungen desselben Regelsatzes gelten nie am selben Tag. Die zweite wird sonst abgewiesen.
+- Der Server lädt beim Start alle `*.yaml` aus dem Verzeichnis `FACHVERFAHREN_RULESETS` (Vorgabe `doc`). Einen fehlerhaften Regelsatz meldet er und lässt ihn weg. Bleibt keiner übrig, startet er nicht.
 
 Festlegungen zu Fassung, Fristen und offenen Fragen:
 

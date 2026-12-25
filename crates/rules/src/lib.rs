@@ -1,0 +1,31 @@
+//! Loads, checks, and evaluates rulesets.
+//!
+//! A [`Ruleset`] exists only if its file is well-formed, all names and types
+//! fit together, and all of its own test cases pass.
+
+mod catalog;
+mod compile;
+mod error;
+mod evaluate;
+mod field_type;
+mod input;
+mod match_text;
+mod ruleset;
+mod scope;
+mod self_test;
+mod source;
+mod table;
+mod template;
+
+pub use catalog::Catalog;
+pub use error::{LoadError, Problem};
+pub use evaluate::{Computed, Evaluation, Outcome, RuleValue};
+pub use field_type::{EnumType, FieldType};
+pub use input::{Field, Given, Input, InputError, Inputs, ListInput, Question};
+pub use match_text::MatchText;
+pub use ruleset::{
+    Deadline, DeadlineTime, Header, OpenQuestion, Outputs, Parameter, Rule, RuleType, Ruleset, Term,
+};
+pub use source::{Channel, Origin, RuleKind};
+pub use table::Table;
+pub use template::Segment;

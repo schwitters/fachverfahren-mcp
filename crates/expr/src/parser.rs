@@ -4,6 +4,7 @@
 //! `* /`, unary minus. Comparisons do not chain.
 
 use std::iter::Peekable;
+use std::sync::OnceLock;
 use std::vec::IntoIter;
 
 use rust_decimal::Decimal;
@@ -37,6 +38,9 @@ const PRODUCTS: [(&str, BinaryOperator); 2] = [
     ("*", BinaryOperator::Multiply),
     ("/", BinaryOperator::Divide),
 ];
+
+/// Words with a fixed meaning, which cannot be used as names.
+pub(crate) const RESERVED_WORDS: [&str; 6] = ["and", "or", "not", "in", "true", "false"];
 
 pub(crate) fn parse(tokens: Vec<Token>) -> Result<Expr, ExprError> {
     let mut parser = Parser {
@@ -96,11 +100,32 @@ impl Parser {
 
     fn comparison(&mut self) -> Result<Expr, ExprError> {
         let left = self.sum()?;
+        if let Some(position) = self.take_word("in") {
+            return self.membership(&left, position);
+        }
         let Some((operator, position)) = self.take_operator(&COMPARISONS) else {
             return Ok(left);
         };
         let right = self.sum()?;
         self.binary(operator, position, left, right)
+    }
+
+    /// Reads the options of `x in (a, b)` and turns it into `x = a or x = b`.
+    fn membership(&mut self, left: &Expr, position: usize) -> Result<Expr, ExprError> {
+        self.expect_symbol("(")?;
+        let options = self.nested(Self::arguments)?;
+        let mut result: Option<Expr> = None;
+        for option in options {
+            let equal = self.binary(BinaryOperator::Equal, position, left.clone(), option)?;
+            result = Some(match result {
+                Some(previous) => self.binary(BinaryOperator::Or, position, previous, equal)?,
+                None => equal,
+            });
+        }
+        result.ok_or(ExprError::UnexpectedToken {
+            found: ")".to_owned(),
+            position,
+        })
     }
 
     fn sum(&mut self) -> Result<Expr, ExprError> {
@@ -189,16 +214,88 @@ impl Parser {
             _ => {}
         }
         if self.take_symbol("(").is_none() {
-            return Err(ExprError::UnknownName {
-                name: word,
-                position,
-            });
+            if RESERVED_WORDS.contains(&word.as_str()) {
+                return Err(ExprError::UnexpectedToken {
+                    found: word,
+                    position,
+                });
+            }
+            return Ok(ExprKind::Name(word));
         }
         match word.as_str() {
+            "is_set" => {
+                let name = self.name()?;
+                self.expect_symbol(")")?;
+                Ok(ExprKind::IsSet(name))
+            }
+            "count" => self.nested(Self::count_arguments),
+            "sum" => self.nested(Self::sum_arguments),
+            "lookup" => self.nested(Self::lookup_arguments),
+            "months_of" => {
+                let [year] = self.exactly("months_of")?;
+                Ok(ExprKind::MonthsOf(Box::new(year)))
+            }
+            "monthly_share" => {
+                let arguments = self.exactly("monthly_share")?;
+                Ok(ExprKind::MonthlyShare(Box::new(arguments)))
+            }
             "if" => self.nested(Self::if_arguments),
             "date_add" => self.nested(Self::date_add_arguments),
             _ => self.call(word, position),
         }
+    }
+
+    /// Reads a plain name, as `count` and `lookup` take in first place.
+    fn name(&mut self) -> Result<String, ExprError> {
+        let token = self.tokens.next().ok_or(ExprError::UnexpectedEnd)?;
+        match token.kind {
+            TokenKind::Word(word) if !RESERVED_WORDS.contains(&word.as_str()) => Ok(word),
+            TokenKind::Word(_)
+            | TokenKind::Number(_)
+            | TokenKind::Date(_)
+            | TokenKind::Text(_)
+            | TokenKind::Symbol(_) => Err(unexpected(&token)),
+        }
+    }
+
+    fn list_and_body(&mut self) -> Result<(String, Box<Expr>), ExprError> {
+        let list = self.name()?;
+        self.expect_symbol(",")?;
+        let body = self.disjunction()?;
+        self.expect_symbol(")")?;
+        Ok((list, Box::new(body)))
+    }
+
+    fn count_arguments(&mut self) -> Result<ExprKind, ExprError> {
+        let (list, condition) = self.list_and_body()?;
+        Ok(ExprKind::Count { list, condition })
+    }
+
+    fn sum_arguments(&mut self) -> Result<ExprKind, ExprError> {
+        let (list, term) = self.list_and_body()?;
+        Ok(ExprKind::Sum {
+            list,
+            term,
+            unit: OnceLock::new(),
+        })
+    }
+
+    fn lookup_arguments(&mut self) -> Result<ExprKind, ExprError> {
+        let table = self.name()?;
+        self.expect_symbol(",")?;
+        let keys = self.arguments()?;
+        Ok(ExprKind::Lookup { table, keys })
+    }
+
+    /// Reads exactly `N` arguments.
+    fn exactly<const N: usize>(&mut self, function: &str) -> Result<[Expr; N], ExprError> {
+        let arguments = self.nested(Self::arguments)?;
+        let found = arguments.len();
+        <[Expr; N]>::try_from(arguments).map_err(|_| ExprError::ArgumentCount {
+            function: function.to_owned(),
+            expected: N,
+            found,
+        })
     }
 
     fn if_arguments(&mut self) -> Result<ExprKind, ExprError> {
@@ -244,24 +341,16 @@ impl Parser {
                 position,
             });
         };
-        let arguments = self.nested(Self::arguments)?;
-        let found = arguments.len();
-        let wrong_count = |expected| ExprError::ArgumentCount {
-            function: name,
-            expected,
-            found,
-        };
         match function {
             Function::Unary(function) => {
-                let [operand] = <[Expr; 1]>::try_from(arguments).map_err(|_| wrong_count(1))?;
+                let [operand] = self.exactly(name)?;
                 Ok(ExprKind::CallUnary {
                     function,
                     operand: Box::new(operand),
                 })
             }
             Function::Binary(function) => {
-                let [first, second] =
-                    <[Expr; 2]>::try_from(arguments).map_err(|_| wrong_count(2))?;
+                let [first, second] = self.exactly(name)?;
                 Ok(ExprKind::CallBinary {
                     function,
                     first: Box::new(first),

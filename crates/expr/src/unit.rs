@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use crate::dates::DateUnit;
+
 /// A unit that is not composed of others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BaseUnit {
@@ -82,6 +84,35 @@ impl Unit {
             _ => return None,
         };
         Some(unit)
+    }
+
+    /// Reads a unit such as `EUR`, `m2`, or `EUR/m2/day`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let mut symbols = text.split('/').map(str::trim);
+        let first = Self::from_symbol(symbols.next()?)?;
+        symbols.try_fold(first, |unit, symbol| {
+            unit.divide(&Self::from_symbol(symbol)?)
+        })
+    }
+
+    pub(crate) fn euro_per_year() -> Self {
+        Self {
+            exponents: BTreeMap::from([(BaseUnit::Euro, 1), (BaseUnit::Year, -1)]),
+        }
+    }
+
+    /// The step width for dates this unit stands for, if any.
+    #[must_use]
+    pub fn as_date_unit(&self) -> Option<DateUnit> {
+        [
+            (BaseUnit::Day, DateUnit::Day),
+            (BaseUnit::Month, DateUnit::Month),
+            (BaseUnit::Year, DateUnit::Year),
+        ]
+        .into_iter()
+        .find(|(base, _)| *self == Self::base(*base))
+        .map(|(_, step)| step)
     }
 
     /// Whether this is the unit of plain numbers.

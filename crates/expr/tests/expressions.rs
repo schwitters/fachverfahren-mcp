@@ -12,6 +12,7 @@ fn result(text: &str) -> String {
         Ok(Value::Date(value)) => value.to_string(),
         Ok(Value::Quantity(number, unit)) if unit.is_none() => number.normalize().to_string(),
         Ok(Value::Quantity(number, unit)) => format!("{} {unit}", number.normalize()),
+        Ok(Value::Months(year)) => format!("months of {year}"),
         Err(error) => format!("error: {error}"),
     }
 }

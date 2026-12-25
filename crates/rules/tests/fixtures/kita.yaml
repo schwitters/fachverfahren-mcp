@@ -1,0 +1,176 @@
+# Erfundener Regelsatz für die Tests des Laders. Kein geltendes Recht.
+language: admin-rules/1
+uses: [levy/1, deadlines/1]
+
+ruleset:
+  id: test.kita
+  title: Erfundene Satzung über Betreuungsgebühren
+  issuer: Teststadt
+  enacted: 2025-12-01
+  valid_from: 2026-01-01
+  valid_to: 2026-12-31
+  legal_basis: [KAG]
+  source: https://example.org/
+
+terms:
+  kind:
+    description: Ein betreutes Kind.
+
+types:
+  monatssatz: { type: quantity, unit: EUR/month }
+  gruppe: { type: enum, values: [krippe, kindergarten] }
+  kind:
+    type: object
+    fields:
+      gruppe:
+        type: gruppe
+        origin: register
+        channel: [citizen, caseworker]
+        question: In welche Gruppe geht das Kind?
+        example: krippe
+        synonyms: [Einrichtung]
+      beginn:
+        type: date
+        origin: register
+        channel: [citizen, caseworker]
+        question: Seit wann wird das Kind betreut?
+        example: 2026-02-01
+        synonyms: [Aufnahme]
+      haertefall:
+        type: bool
+        origin: human
+        channel: [caseworker]
+
+inputs:
+  einkommen:
+    type: amount
+    min: 0
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie hoch ist Ihr Jahreseinkommen?
+    example: 41000.50
+    synonyms: [Gehalt]
+  geschwister:
+    type: number
+    integer: true
+    min: 0
+    max: 12
+    optional: true
+    default: 0
+    empty_means: Es gibt keine Geschwister.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Geschwister gibt es?
+    example: 1
+    synonyms: [Bruder]
+  ermaessigung:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Es ist keine Ermäßigung beantragt.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Beantragen Sie eine Ermäßigung?
+    example: false
+    synonyms: [Nachlass]
+  kinder:
+    type: object_list
+    of: kind
+    item_label: Kind
+    channel: [citizen, caseworker]
+    question: Wie viele Kinder werden betreut?
+    example: 1
+    synonyms: [Kind]
+
+parameters:
+  zuschlag: { type: monatssatz, value: 12.50, legal_ref: § 4 }
+
+tables:
+  gebuehr:
+    legal_ref: § 3
+    result: monatssatz
+    axes:
+      - { name: einkommen, type: amount, match: range, bounds: [30000, 50000] }
+      - { name: kinderzahl, type: number, match: exact, keys: [1, 2], otherwise: last }
+    cells:
+      - [100, 90]
+      - [200, 180]
+      - ["300.10", 270]
+  gruppenzuschlag:
+    legal_ref: § 4
+    result: monatssatz
+    axes:
+      - { name: gruppe, type: gruppe, match: exact, keys: [krippe], otherwise: 0 }
+    cells: [50]
+
+rules:
+  kinderzahl:
+    legal_ref: § 2
+    type: number
+    value: geschwister + count(kinder, true)
+  ermaessigt:
+    legal_ref: § 5
+    type: bool
+    for_each: kinder
+    when:
+      all:
+        - ermaessigung
+        - haertefall
+  satz:
+    legal_ref: § 3
+    type: monatssatz
+    for_each: kinder
+    value: if(ermaessigt, 0 EUR/month, lookup(gebuehr, einkommen, kinderzahl) + lookup(gruppenzuschlag, gruppe))
+  gesamt:
+    legal_ref: § 3
+    type: monatssatz
+    value: sum(kinder, satz)
+
+outputs:
+  result: [gesamt]
+  derived: [satz]
+  answer_template: Die Gebühr beträgt {gesamt}.
+
+deadlines:
+  abmeldung:
+    legal_ref: § 6
+    for_each: kinder
+    from: beginn
+    duration: 1 month
+  zahlung:
+    legal_ref: § 7
+    from_event: bekanntgabe
+    duration: 14 day
+  nachweis:
+    legal_ref: § 8
+    annual: 03-31
+
+human_decision:
+  fields: [kinder.haertefall]
+
+open_questions:
+  - id: Q1
+    legal_ref: § 9
+    question: Was gilt bei mehr als zehn Geschwistern?
+    affects: [gesamt]
+    applies_when: geschwister > 10
+
+tests:
+  - id: A
+    inputs: { einkommen: 30000, kinder: [{ gruppe: kindergarten }] }
+    expected: { status: computed, gesamt: 100, satz: [100] }
+  - id: B
+    inputs: { einkommen: "30000.01", kinder: [{ gruppe: krippe }, { gruppe: kindergarten }] }
+    expected: { status: computed, gesamt: 410, satz: [230, 180] }
+  - id: C
+    inputs: { kinder: [{ gruppe: krippe }] }
+    expected: { status: inputs_missing, field: einkommen }
+  - id: D
+    inputs: { ermaessigung: true, kinder: [{ gruppe: krippe }] }
+    expected: { status: human_decides, field: "kinder[0].haertefall" }
+  - id: E
+    inputs: { geschwister: 11 }
+    expected: { status: interpretation_open }
+  - id: F
+    inputs: { einkommen: 1 }
+    expected: { status: inputs_missing, field: kinder }

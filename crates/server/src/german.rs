@@ -32,6 +32,7 @@ pub(crate) fn value(value: &Value) -> String {
         Value::Text(text) => text.clone(),
         Value::Date(day) => date(*day),
         Value::Quantity(number, unit) => quantity(*number, unit),
+        Value::Months(year) => format!("die Monate des Jahres {year}"),
     }
 }
 

@@ -1,0 +1,236 @@
+//! A checked ruleset.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use chrono::NaiveDate;
+use fachverfahren_expr::{Expression, Value};
+
+use crate::error::LoadError;
+use crate::field_type::FieldType;
+use crate::input::Input;
+use crate::source::{RuleKind, Source};
+use crate::table::Table;
+use crate::template::Segment;
+use crate::{compile, self_test};
+
+/// What a ruleset is and when it applies.
+#[derive(Debug, Clone)]
+pub struct Header {
+    /// Stable identifier, the same for all versions.
+    pub id: String,
+    /// Official title.
+    pub title: String,
+    /// Who enacted the rules.
+    pub issuer: String,
+    /// Day of the resolution.
+    pub enacted: Option<NaiveDate>,
+    /// First day on which this version applies.
+    pub valid_from: NaiveDate,
+    /// Last day on which this version applies.
+    pub valid_to: Option<NaiveDate>,
+    /// What this version replaces.
+    pub replaces: Option<String>,
+    /// Higher-ranking law the rules rest on.
+    pub legal_basis: Vec<String>,
+    /// Where the text of the rules is published.
+    pub source: String,
+}
+
+/// A legal term.
+#[derive(Debug, Clone)]
+pub struct Term {
+    /// The term.
+    pub name: String,
+    /// What it means and what it does not mean.
+    pub description: String,
+    /// Where it is defined.
+    pub legal_ref: Option<String>,
+    /// Other words for it.
+    pub synonyms: Vec<String>,
+}
+
+/// A constant.
+#[derive(Debug, Clone)]
+pub struct Parameter {
+    /// Its value.
+    pub value: Value,
+    /// Where it is found in the law.
+    pub legal_ref: Option<String>,
+}
+
+/// What a rule yields.
+#[derive(Debug, Clone)]
+pub enum RuleType {
+    /// A single value.
+    Value(FieldType),
+    /// The months of a year, for use with `for_each`, `count`, and `sum`.
+    Months,
+}
+
+/// A rule: a condition or a calculation.
+#[derive(Debug, Clone)]
+pub struct Rule {
+    /// The rule's name.
+    pub name: String,
+    /// Where it is found in the law.
+    pub legal_ref: String,
+    /// What it yields.
+    pub result: RuleType,
+    /// When it applies at all.
+    pub kind: Option<RuleKind>,
+    /// The list for whose elements it is evaluated.
+    pub for_each: Option<String>,
+    pub(crate) expression: Expression,
+}
+
+/// What an answer contains.
+#[derive(Debug, Clone)]
+pub struct Outputs {
+    /// Rules that are the result.
+    pub result: Vec<String>,
+    /// Rules that are shown in addition.
+    pub derived: Vec<String>,
+    /// The wording of the answer.
+    pub answer_template: Vec<Segment>,
+}
+
+/// When a deadline ends.
+#[derive(Debug, Clone)]
+pub enum DeadlineTime {
+    /// A duration after a day of the case.
+    AfterDay {
+        /// The day.
+        from: Expression,
+        /// The duration.
+        duration: Expression,
+    },
+    /// A duration after an event outside the case.
+    AfterEvent {
+        /// The event.
+        event: String,
+        /// The duration.
+        duration: Expression,
+    },
+    /// The same day every year.
+    Annual {
+        /// 1 to 12.
+        month: u32,
+        /// 1 to 31.
+        day: u32,
+    },
+}
+
+/// A deadline.
+#[derive(Debug, Clone)]
+pub struct Deadline {
+    /// The deadline's name.
+    pub name: String,
+    /// Where it is found in the law.
+    pub legal_ref: String,
+    /// The list for whose elements it applies.
+    pub for_each: Option<String>,
+    /// Applies only if this is true.
+    pub applies_when: Option<Expression>,
+    /// When it ends.
+    pub time: DeadlineTime,
+    /// Required form.
+    pub form: Option<String>,
+    /// Further remarks.
+    pub note: Option<String>,
+}
+
+/// A question the law leaves open.
+#[derive(Debug, Clone)]
+pub struct OpenQuestion {
+    /// Short identifier.
+    pub id: String,
+    /// Where the question arises.
+    pub legal_ref: String,
+    /// The question.
+    pub question: String,
+    /// The rules it concerns.
+    pub affects: Vec<String>,
+    /// The case touches the question only if this is true.
+    pub applies_when: Option<Expression>,
+    /// How this ruleset answers it; without, no result can be computed.
+    pub assumption: Option<String>,
+}
+
+/// A checked ruleset whose own test cases pass.
+#[derive(Debug, Clone)]
+pub struct Ruleset {
+    /// What the ruleset is and when it applies.
+    pub header: Header,
+    /// Legal terms.
+    pub terms: Vec<Term>,
+    /// Inputs in the order of the file.
+    pub inputs: Vec<Input>,
+    /// Constants.
+    pub parameters: BTreeMap<String, Parameter>,
+    /// Tables by name.
+    pub tables: BTreeMap<String, Table>,
+    /// Rules by name.
+    pub rules: BTreeMap<String, Rule>,
+    /// What an answer contains.
+    pub outputs: Outputs,
+    /// Deadlines in the order of the file.
+    pub deadlines: Vec<Deadline>,
+    /// Steps a human always decides.
+    pub human_steps: Vec<String>,
+    /// Questions the law leaves open.
+    pub open_questions: Vec<OpenQuestion>,
+    /// How many test cases the ruleset has passed.
+    pub passed_tests: usize,
+    pub(crate) version_date: Option<Expression>,
+}
+
+impl Ruleset {
+    /// Reads, checks, and tests a ruleset file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoadError`] that lists all defects found.
+    pub fn load(path: &Path) -> Result<Self, LoadError> {
+        let text = fs::read_to_string(path).map_err(|source| LoadError::Read {
+            path: path.to_owned(),
+            source,
+        })?;
+        Self::parse(&text)
+    }
+
+    /// Checks and tests a ruleset given as YAML text.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoadError`] that lists all defects found.
+    pub fn parse(text: &str) -> Result<Self, LoadError> {
+        let source: Source = yaml_serde::from_str(text)?;
+        let mut ruleset = compile::compile(&source).map_err(LoadError::Invalid)?;
+        let failures = self_test::run(&ruleset, &source.tests);
+        if !failures.is_empty() {
+            return Err(LoadError::FailedTests(failures));
+        }
+        ruleset.passed_tests = source.tests.len();
+        Ok(ruleset)
+    }
+
+    /// Identifier and version, e.g. `stadt.gebuehr@2026-01-01`.
+    #[must_use]
+    pub fn version(&self) -> String {
+        format!("{}@{}", self.header.id, self.header.valid_from)
+    }
+
+    /// Whether this version applies on `day`.
+    #[must_use]
+    pub fn is_valid_on(&self, day: NaiveDate) -> bool {
+        self.header.valid_from <= day && self.header.valid_to.is_none_or(|last| day <= last)
+    }
+
+    /// The input with this name.
+    #[must_use]
+    pub fn input(&self, name: &str) -> Option<&Input> {
+        self.inputs.iter().find(|input| input.name() == name)
+    }
+}

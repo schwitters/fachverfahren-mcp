@@ -60,6 +60,9 @@ pub(crate) fn call(input: JsonObject) -> Result<Value, ToolError> {
     let value = Expression::parse(&expression)
         .and_then(|parsed| parsed.evaluate())
         .map_err(|error| rejected(&expression, &error))?;
+    if let ExprValue::Months(_) = value {
+        return Err(invalid(&expression).expected("ein Ausdruck mit einem einzelnen Ergebnis"));
+    }
     let answer = german::value(&value);
     let mut result = json!({
         "expression": expression,
@@ -84,6 +87,7 @@ fn plain_result(value: &ExprValue) -> Value {
         ExprValue::Text(text) => json!(text),
         ExprValue::Date(date) => json!(date.to_string()),
         ExprValue::Quantity(number, _) => json!(number.normalize().to_string()),
+        ExprValue::Months(year) => json!(year),
     }
 }
 
@@ -113,7 +117,11 @@ fn invalid(expression: &str) -> ToolError {
 fn rejected(expression: &str, error: &ExprError) -> ToolError {
     let answer = invalid(expression).expected(explanation(error));
     match error {
-        ExprError::UnknownName { .. } => answer.hint(
+        ExprError::UnknownName { .. }
+        | ExprError::AmbiguousName { .. }
+        | ExprError::NotAList { .. }
+        | ExprError::NotAnInput { .. }
+        | ExprError::UnknownTable { .. } => answer.hint(
             "calculate kennt keine Felder und Beträge eines Regelsatzes. \
              Setze die Zahlen ein oder benutze evaluate.",
         ),
@@ -129,6 +137,7 @@ fn rejected(expression: &str, error: &ExprError) -> ToolError {
         | ExprError::UnterminatedText { .. }
         | ExprError::UnexpectedToken { .. }
         | ExprError::UnexpectedEnd
+        | ExprError::NotAnAllowedValue { .. }
         | ExprError::UnknownFunction { .. }
         | ExprError::ArgumentCount { .. }
         | ExprError::Incompatible { .. }
@@ -156,7 +165,12 @@ fn explanation(error: &ExprError) -> String {
             format!("ein Ausdruck, in dem {found} nicht an dieser Stelle steht")
         }
         ExprError::UnexpectedEnd => "ein vollständiger Ausdruck".to_owned(),
-        ExprError::UnknownName { name, .. } => format!("eine Zahl statt des Namens {name}"),
+        ExprError::UnknownName { name, .. }
+        | ExprError::AmbiguousName { name, .. }
+        | ExprError::NotAList { name, .. }
+        | ExprError::NotAnInput { name, .. }
+        | ExprError::UnknownTable { name, .. } => format!("eine Zahl statt des Namens {name}"),
+        ExprError::NotAnAllowedValue { value, .. } => format!("ein erlaubter Wert statt {value}"),
         ExprError::UnknownFunction { name, .. } => format!("eine bekannte Funktion statt {name}"),
         ExprError::ArgumentCount {
             function, expected, ..
@@ -210,6 +224,10 @@ mod tests {
         assert!(error.hint.contains("evaluate"));
         assert_eq!(error.details.received, Some(json!("jahressteuer / 12")));
         assert!(run("12,5 * 2").unwrap_err().hint.contains("Dezimalpunkt"));
+        for text in ["sum(hunde, 1)", "lookup(tabelle, 1)", "is_set(rasse)"] {
+            assert!(run(text).unwrap_err().hint.contains("evaluate"), "{text}");
+        }
+        assert!(run("months_of(2026)").is_err());
         assert!(run("1 / 0").unwrap_err().hint.contains("kein Ergebnis"));
     }
 

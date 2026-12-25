@@ -74,6 +74,46 @@ pub enum ExprError {
         /// Where it was found.
         position: usize,
     },
+    /// A name that means different things in the enclosing lists.
+    #[error("name {name:?} at {position} is ambiguous")]
+    AmbiguousName {
+        /// The name.
+        name: String,
+        /// Where it was found.
+        position: usize,
+    },
+    /// A name that must denote a list, but does not.
+    #[error("{name:?} at {position} is not a list")]
+    NotAList {
+        /// The name.
+        name: String,
+        /// Where it was found.
+        position: usize,
+    },
+    /// `is_set` was asked about something that is not an input.
+    #[error("{name:?} at {position} is not an input")]
+    NotAnInput {
+        /// The name.
+        name: String,
+        /// Where it was found.
+        position: usize,
+    },
+    /// A table that does not exist.
+    #[error("unknown table {name:?} at {position}")]
+    UnknownTable {
+        /// The table name.
+        name: String,
+        /// Where it was found.
+        position: usize,
+    },
+    /// A text that is not among the values of an enumeration.
+    #[error("{value:?} at {position} is not one of the allowed values")]
+    NotAnAllowedValue {
+        /// The text.
+        value: String,
+        /// Where it was found.
+        position: usize,
+    },
     /// A function that does not exist.
     #[error("unknown function {name:?} at {position}")]
     UnknownFunction {
@@ -85,8 +125,8 @@ pub enum ExprError {
     /// A function was called with the wrong number of arguments.
     #[error("{function} takes {expected} arguments, found {found}")]
     ArgumentCount {
-        /// The function name.
-        function: &'static str,
+        /// The function or table name.
+        function: String,
         /// Required number of arguments.
         expected: usize,
         /// Number of arguments given.

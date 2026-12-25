@@ -1,6 +1,7 @@
 //! Values and their types.
 
 use std::fmt;
+use std::sync::Arc;
 
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
@@ -18,6 +19,8 @@ pub enum Value {
     Date(NaiveDate),
     /// A decimal number with its unit; plain numbers have the empty unit.
     Quantity(Decimal, Unit),
+    /// The twelve months of a year, as a list.
+    Months(i32),
 }
 
 impl Value {
@@ -35,6 +38,7 @@ impl Value {
             Self::Text(_) => Type::Text,
             Self::Date(_) => Type::Date,
             Self::Quantity(_, unit) => Type::Quantity(unit.clone()),
+            Self::Months(_) => Type::Months,
         }
     }
 }
@@ -48,8 +52,14 @@ pub enum Type {
     Text,
     /// A calendar day.
     Date,
+    /// One of a fixed set of texts.
+    Enum(Arc<[String]>),
     /// A decimal number with this unit; plain numbers have the empty unit.
     Quantity(Unit),
+    /// The months of a year.
+    Months,
+    /// A list of objects from the inputs; usable only by `count`, `sum`, and `is_set`.
+    List,
 }
 
 impl Type {
@@ -66,6 +76,9 @@ impl fmt::Display for Type {
             Self::Bool => f.write_str("bool"),
             Self::Text => f.write_str("text"),
             Self::Date => f.write_str("date"),
+            Self::Enum(values) => write!(f, "one of {}", values.join(", ")),
+            Self::Months => f.write_str("months of a year"),
+            Self::List => f.write_str("list"),
             Self::Quantity(unit) if unit.is_none() => f.write_str("number"),
             Self::Quantity(unit) => write!(f, "quantity in {unit}"),
         }

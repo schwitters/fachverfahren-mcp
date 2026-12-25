@@ -9,6 +9,9 @@ pub const MIN_YEAR: i32 = 1;
 /// Last supported year; `9999-12-31` is used as "no end".
 pub const MAX_YEAR: i32 = 9999;
 
+/// Number of months in a year, as a list length.
+pub const MONTHS_IN_YEAR: usize = 12;
+
 const MONTHS_PER_YEAR: u32 = 12;
 
 /// A step width for [`add`].
@@ -136,6 +139,20 @@ pub fn next_month_start(date: NaiveDate) -> Result<NaiveDate, ExprError> {
 pub fn year_start(year: i32) -> Result<NaiveDate, ExprError> {
     let date = NaiveDate::from_ymd_opt(year, 1, 1).ok_or(ExprError::DateOutOfRange)?;
     in_range(date)
+}
+
+/// First and last day of a month of `year`; `index` 0 is January.
+///
+/// # Errors
+///
+/// Returns [`ExprError::DateOutOfRange`] if there is no such month.
+pub fn month_of_year(year: i32, index: usize) -> Result<(NaiveDate, NaiveDate), ExprError> {
+    if index >= MONTHS_IN_YEAR {
+        return Err(ExprError::DateOutOfRange);
+    }
+    let offset = i32::try_from(index).map_err(|_| ExprError::DateOutOfRange)?;
+    let first = add(year_start(year)?, offset, DateUnit::Month)?;
+    Ok((first, month_end(first)?))
 }
 
 /// Days from `from` to `to`; negative if `to` is earlier.
