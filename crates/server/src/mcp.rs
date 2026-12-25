@@ -1,16 +1,18 @@
 //! The MCP layer: lists the tools and dispatches calls.
 
+use axum::http::request::Parts;
 use rmcp::model::{
-    CallToolRequestMethod, CallToolRequestParams, CallToolResponse, CallToolResult, Implementation,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
-    ToolAnnotations,
+    CallToolRequestMethod, CallToolRequestParams, CallToolResponse, CallToolResult, DiscoverResult,
+    Implementation, InitializeRequestParams, InitializeResult, ListToolsResult,
+    PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::json;
 
 use crate::Services;
-use crate::tools::{calculate, calculate_date, entities, evaluate};
+use crate::caller::Caller;
+use crate::tools::{calculate, calculate_date, cases, entities, evaluate};
 
 const SERVER_NAME: &str = "fachverfahren-mcp";
 
@@ -28,7 +30,7 @@ impl McpServer {
         Self { services }
     }
 
-    fn tools(&self) -> Vec<Tool> {
+    fn tools(&self, caller: Caller) -> Vec<Tool> {
         let reading = || ToolAnnotations::new().read_only(true).open_world(false);
         let evaluation = ToolAnnotations::new()
             .read_only(false)
@@ -37,15 +39,31 @@ impl McpServer {
         let services = &self.services.evaluator.services;
         let today = (self.services.today)();
         let mut tools = vec![
-            evaluate::definition(services).with_annotations(evaluation),
+            evaluate::definition(services, caller).with_annotations(evaluation),
             calculate::definition().with_annotations(reading()),
             calculate_date::definition().with_annotations(reading()),
         ];
-        for tool in entities::definitions(services, today) {
+        for tool in entities::definitions(services, caller, today) {
             tools.push(tool.with_annotations(reading()));
+        }
+        if caller != Caller::Anonymous {
+            tools.push(cases::definition().with_annotations(reading()));
         }
         tools
     }
+
+    fn config(&self, caller: Caller) -> ServerConfig {
+        let instructions = format!("{INSTRUCTIONS} {}", caller.instructions());
+        self.get_info().with_instructions(instructions)
+    }
+}
+
+/// The caller established by [`crate::caller::identify`]. Whoever got here
+/// without it has no rights beyond those of an anonymous caller.
+fn caller(context: &RequestContext<RoleServer>) -> Caller {
+    let parts = context.extensions.get::<Parts>();
+    let caller = parts.and_then(|parts| parts.extensions.get::<Caller>());
+    caller.copied().unwrap_or(Caller::Anonymous)
 }
 
 impl ServerHandler for McpServer {
@@ -55,35 +73,71 @@ impl ServerHandler for McpServer {
             .with_instructions(INSTRUCTIONS)
     }
 
+    async fn initialize(
+        &self,
+        request: InitializeRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<InitializeResult, ErrorData> {
+        context.peer.set_peer_info(request.clone());
+        let mut result = self.negotiate_initialize(&request)?;
+        result.instructions = self.config(caller(&context)).instructions;
+        Ok(result)
+    }
+
+    async fn discover(
+        &self,
+        context: RequestContext<RoleServer>,
+    ) -> Result<DiscoverResult, ErrorData> {
+        let versions = self.supported_protocol_versions().into_owned();
+        let config = self.config(caller(&context));
+        Ok(DiscoverResult::from_server_info(versions, config))
+    }
+
     async fn list_tools(
         &self,
         _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(self.tools()))
+        let tools = self.tools(caller(&context));
+        Ok(ListToolsResult::with_all_items(tools))
     }
 
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
+        let caller = caller(&context);
         let input = request.arguments.unwrap_or_default();
+        let arguments = input.clone();
         let today = (self.services.today)();
         let services = &self.services.evaluator.services;
         let outcome = match request.name.as_ref() {
             calculate::NAME => calculate::call(input),
             calculate_date::NAME => calculate_date::call(input, today),
-            entities::LIST => Ok(entities::list()),
-            entities::DESCRIBE => entities::describe(input, services, today),
+            entities::LIST => Ok(entities::list(caller)),
+            entities::DESCRIBE => entities::describe(input, services, caller, today),
             entities::EXPLAIN => entities::explain(input, services, today),
+            entities::FIND if cases::are_meant(&input) => {
+                cases::find(input, &self.services, caller, today)
+            }
+            cases::GET => cases::get(input, &self.services, caller, today),
             entities::FIND => entities::find(input, services, today),
-            evaluate::NAME => evaluate::call(input, &self.services, today),
+            evaluate::NAME => evaluate::call(input, &self.services, caller, today),
             _ => return Err(ErrorData::method_not_found::<CallToolRequestMethod>()),
         };
-        let result = match outcome {
-            Ok(answer) => CallToolResult::structured(answer),
-            Err(error) => CallToolResult::structured_error(json!(error)),
+        let (failed, answer) = match outcome {
+            Ok(answer) => (false, answer),
+            Err(error) => (true, json!(error)),
+        };
+        let now = (self.services.now)();
+        self.services
+            .audit
+            .record(now, caller, &request.name, &arguments, &answer);
+        let result = if failed {
+            CallToolResult::structured_error(answer)
+        } else {
+            CallToolResult::structured(answer)
         };
         Ok(result.into())
     }

@@ -297,5 +297,51 @@
         "§ 11"
       ]
     }
+  },
+  {
+    "id": "sachbearbeitung",
+    "code": "sachbearbeitung-demo",
+    "setup": [
+      [
+        "evaluate",
+        {
+          "service": "calw.hundesteuer",
+          "inputs": {
+            "steuerjahr": 2026,
+            "halter_ist_natuerliche_person": true,
+            "haltung_in_calw": true,
+            "haltung_in_weiterer_gemeinde": false,
+            "hunde": 1,
+            "hunde[0].rasse": "Staffordshire-Mischling",
+            "hunde[0].haltung_beginn": "2020-05-01",
+            "hunde[0].geburtsdatum": "2019-11-20"
+          }
+        }
+      ]
+    ],
+    "start": "Zeig mir den neuesten Fall, der auf eine Entscheidung wartet.",
+    "told": [
+      "steuerjahr",
+      "halter_ist_natuerliche_person",
+      "haltung_in_calw",
+      "haltung_in_weiterer_gemeinde",
+      "hunde",
+      "hunde[0].rasse",
+      "hunde[0].haltung_beginn",
+      "hunde[0].geburtsdatum"
+    ],
+    "replies": {
+      "hunde[0].rasse": [
+        "Die Mutter ist ein American Staffordshire Terrier. Ordne ihn als American-Staffordshire-Mischling ein."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "600"
+      ]
+    },
+    "after_list": "Zeig mir diesen Fall."
   }
 ]

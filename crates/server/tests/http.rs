@@ -2,12 +2,14 @@
 
 #![cfg(test)]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use chrono::{DateTime, NaiveDate};
 use fachverfahren_rules::Ruleset;
-use fachverfahren_server::{CaseStore, Evaluator, ServiceCatalog, Services, app};
+use fachverfahren_server::{
+    AuditLog, CASEWORKER_CODE, CITIZEN_CODE, CaseStore, Evaluator, ServiceCatalog, Services, app,
+};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -20,8 +22,14 @@ fn dog_tax() -> Ruleset {
     Ruleset::load(&path).unwrap()
 }
 
+fn log_path(port: u16) -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("log-{port}.jsonl"))
+}
+
 struct Client {
     port: u16,
+    /// Header line that identifies the caller, if any.
+    authorization: String,
 }
 
 impl Client {
@@ -32,15 +40,28 @@ impl Client {
     async fn with(rulesets: Vec<Ruleset>) -> Self {
         let services = ServiceCatalog::new(rulesets);
         let store = CaseStore::in_memory().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::fs::write(log_path(port), "").unwrap();
         let services = Services {
+            audit: Arc::new(AuditLog::open(&log_path(port)).unwrap()),
             today: || NaiveDate::from_ymd_opt(2026, 12, 25).unwrap(),
             now: || DateTime::UNIX_EPOCH,
             evaluator: Arc::new(Evaluator::new(services, store)),
         };
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
         tokio::spawn(async move { axum::serve(listener, app(services)).await });
-        Self { port }
+        Self {
+            port,
+            authorization: String::new(),
+        }
+    }
+
+    /// Another client of the same server.
+    fn with_code(&self, code: &str) -> Self {
+        Self {
+            port: self.port,
+            authorization: format!("Authorization: Bearer {code}\r\n"),
+        }
     }
 
     /// Sends one request and returns the status line and the body.
@@ -63,7 +84,7 @@ impl Client {
 
     async fn request(&self, method: &str, params: Value) -> Value {
         let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
-        let (status, body) = self.post("", &body).await;
+        let (status, body) = self.post(&self.authorization, &body).await;
         assert!(status.contains("200"), "{status}: {body}");
         serde_json::from_str(&body).unwrap()
     }
@@ -636,4 +657,187 @@ async fn the_same_section_of_two_laws_is_ambiguous() {
     let (failed, answer) = explain("test.kita/§ 13").await;
     assert!(!failed);
     assert_eq!(answer["service"], "test.kita");
+}
+
+/// A case whose breed only the staff can classify.
+async fn undecided_case(client: &Client) -> Value {
+    let inputs = json!({
+        "steuerjahr": 2026, "halter_ist_natuerliche_person": true, "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false, "hunde": 1, "hunde[0].rasse": "Staffordshire",
+        "hunde[0].haltung_beginn": "2020-05-01", "hunde[0].geburtsdatum": "2019-11-20",
+    });
+    let (_, answer) = client.evaluate(None, inputs).await;
+    assert_eq!(answer["status"], "human_decides");
+    answer["case_id"].clone()
+}
+
+#[tokio::test]
+async fn the_staff_decide_and_the_citizen_sees_the_result() {
+    let citizen = Client::start().await.with_code(CITIZEN_CODE);
+    let staff = citizen.with_code(CASEWORKER_CODE);
+    let case_id = undecided_case(&citizen).await;
+    let (_, waiting) = staff
+        .call(
+            "find_records",
+            json!({"entity": "case", "search": "human_decides"}),
+        )
+        .await;
+    assert_eq!(waiting["total"], 1);
+    assert_eq!(waiting["records"][0]["id"], case_id);
+    assert_eq!(waiting["records"][0]["wording"], "Staffordshire");
+
+    let (_, case) = staff
+        .call("get_record", json!({"entity": "case", "id": case_id}))
+        .await;
+    assert_eq!(case["owner"], "citizen");
+    assert_eq!(case["next_question"]["field"], "hunde[0].rasse");
+    let options = case["next_question"]["options"].as_array().unwrap();
+    assert!(options.contains(&json!("staffordshire_bullterrier")));
+    assert_eq!(case["law"][0]["legal_ref"], "§ 5 Abs. 3");
+
+    let arguments = json!({
+        "service": "calw.hundesteuer", "case_id": case_id, "answer": "Amstaff-Mischling",
+        "inputs": {"hunde[0].rasse": "bullterrier", "hunde__0__rasse": "mastiff"},
+    });
+    let (_, answer) = staff.call("evaluate", arguments).await;
+    assert_eq!(
+        answer["inputs_so_far"]["hunde[0].rasse"], "kreuzung_bull_pitbull_amstaff",
+        "the person's words win"
+    );
+
+    let case_id = undecided_case(&citizen).await;
+    let decide = |answer: &str| {
+        let arguments =
+            json!({"service": "calw.hundesteuer", "case_id": case_id, "answer": answer});
+        staff.call("evaluate", arguments)
+    };
+    let (failed, error) = decide("irgendwas").await;
+    assert!(failed);
+    assert!(error["expected"].as_str().unwrap().contains("andere"));
+    let (_, decided) = decide("Staffordshire Bullterrier").await;
+    assert_eq!(decided["result"]["jahressteuer"], 600);
+
+    let (_, seen) = citizen.evaluate(Some(&case_id), json!({})).await;
+    assert_eq!(seen["result"]["jahressteuer"], 600);
+    for change in [
+        json!({"hunde[0].rasse": "Pudel"}),
+        json!({"hunde[0]": null}),
+        json!({"hunde": null}),
+    ] {
+        let (failed, error) = citizen.evaluate(Some(&case_id), change).await;
+        assert!(failed);
+        assert_eq!(error["error"], "field_not_allowed");
+    }
+}
+
+#[tokio::test]
+async fn only_the_staff_may_enter_findings() {
+    let client = Client::start().await;
+    let finding = json!({"hunde": 1, "hunde[0].gefaehrlich_nach_verhalten": true});
+    for client in [&client, &client.with_code(CITIZEN_CODE)] {
+        let (failed, error) = client.evaluate(None, finding.clone()).await;
+        assert!(failed);
+        assert_eq!(error["error"], "field_not_allowed");
+    }
+    let staff = client.with_code(CASEWORKER_CODE);
+    let (failed, answer) = staff.evaluate(None, finding).await;
+    assert!(!failed);
+    assert_eq!(
+        answer["inputs_so_far"]["hunde[0].gefaehrlich_nach_verhalten"],
+        true
+    );
+    let case_id = answer["case_id"].clone();
+    let path = "hunde[0].gefaehrlich_nach_verhalten";
+    let (_, answer) = staff.evaluate(Some(&case_id), json!({path: false})).await;
+    assert!(
+        answer["inputs_so_far"].get(path).is_none(),
+        "the default is no finding"
+    );
+    let arguments = json!({"entity": "service", "id": "calw.hundesteuer"});
+    let (_, answer) = staff.call("describe_entity", arguments).await;
+    assert!(answer.to_string().contains("zuchtbuch_eintrag"));
+}
+
+#[tokio::test]
+async fn cases_are_visible_to_their_owner_and_the_staff() {
+    let anonymous = Client::start().await;
+    let citizen = anonymous.with_code(CITIZEN_CODE);
+    let staff = anonymous.with_code(CASEWORKER_CODE);
+    let (_, answer) = staff.evaluate(None, json!({"steuerjahr": 2026})).await;
+    let of_staff = answer["case_id"].clone();
+    let (_, answer) = citizen.evaluate(None, json!({"steuerjahr": 2026})).await;
+    let of_citizen = answer["case_id"].clone();
+
+    for (client, case_id) in [(&citizen, &of_staff), (&anonymous, &of_citizen)] {
+        let (failed, error) = client.evaluate(Some(case_id), json!({"hunde": 2})).await;
+        assert!(failed);
+        assert_eq!(error["error"], "unknown_case");
+    }
+    let get = json!({"entity": "case", "id": of_staff});
+    let (_, error) = citizen.call("get_record", get.clone()).await;
+    assert_eq!(error["error"], "unknown_record");
+    let (_, listed) = citizen
+        .call("find_records", json!({"entity": "case"}))
+        .await;
+    assert_eq!(listed["total"], 1);
+    let (_, listed) = staff.call("find_records", json!({"entity": "case"})).await;
+    assert_eq!(listed["total"], 2);
+
+    for (tool, arguments) in [
+        ("get_record", get),
+        ("find_records", json!({"entity": "case"})),
+    ] {
+        let (failed, error) = anonymous.call(tool, arguments).await;
+        assert!(failed);
+        assert_eq!(error["error"], "key_required");
+    }
+    let listed = anonymous.request("tools/list", json!({})).await;
+    assert!(!tool_names(&listed).contains(&"get_record"));
+    let listed = citizen.request("tools/list", json!({})).await;
+    assert!(tool_names(&listed).contains(&"get_record"));
+}
+
+#[tokio::test]
+async fn a_wrong_code_is_refused() {
+    let client = Client::start().await;
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}});
+    for value in [
+        "Bearer falsch",
+        "Bearer",
+        "Basic buerger-demo",
+        "buerger-demo",
+    ] {
+        let header = format!("Authorization: {value}\r\n");
+        let (status, body) = client.post(&header, &body).await;
+        assert!(status.contains("401"), "{value}: {status}");
+        assert!(body.contains("key_invalid"));
+    }
+}
+
+#[tokio::test]
+async fn the_log_names_fields_but_no_values() {
+    let client = Client::start().await.with_code(CITIZEN_CODE);
+    let inputs =
+        json!({"steuerjahr": 2026, "hunde": 1, "hunde[0].rasse": "Labrador", "Geheimnis": "x"});
+    let (_, answer) = client.evaluate(None, inputs).await;
+    client.call("calculate", json!({"expression": "1 +"})).await;
+    let log = std::fs::read_to_string(log_path(client.port)).unwrap();
+    let entries: Vec<Value> = log
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        entries[0],
+        json!({
+            "time": "1970-01-01T00:00:00Z",
+            "role": "citizen",
+            "tool": "evaluate",
+            "case_id": answer["case_id"],
+            "version": "calw.hundesteuer@2026-01-01",
+            "status": "inputs_missing",
+            "fields": ["hunde", "hunde[0].rasse", "steuerjahr"],
+        })
+    );
+    assert_eq!(entries[1]["status"], "invalid_expression");
+    assert!(!log.contains("Labrador") && !log.contains("Geheimnis"));
 }

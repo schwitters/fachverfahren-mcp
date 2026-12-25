@@ -2,6 +2,7 @@
 
 pub(crate) mod calculate;
 pub(crate) mod calculate_date;
+pub(crate) mod cases;
 pub(crate) mod entities;
 pub(crate) mod evaluate;
 

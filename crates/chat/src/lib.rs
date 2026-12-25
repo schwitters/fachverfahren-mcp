@@ -29,6 +29,13 @@ script-src 'unsafe-inline'; connect-src 'self'";
 #[derive(Deserialize)]
 struct Conversation {
     messages: Vec<Value>,
+    /// The person's code. It goes to the MCP server, never to the model.
+    code: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Login {
+    code: String,
 }
 
 /// Builds the HTTP application.
@@ -36,6 +43,7 @@ pub fn app(assistant: Assistant) -> Router {
     Router::new()
         .route("/", get(page))
         .route("/step", post(step))
+        .route("/login", post(login))
         .layer(DefaultBodyLimit::max(MAX_CONVERSATION_BYTES))
         .with_state(Arc::new(assistant))
 }
@@ -49,11 +57,28 @@ async fn step(
     State(assistant): State<Arc<Assistant>>,
     Json(conversation): Json<Conversation>,
 ) -> Response {
-    match assistant.step(&conversation.messages).await {
+    let code = conversation.code.as_deref();
+    match assistant.step(&conversation.messages, code).await {
         Ok(step) => Json(step).into_response(),
-        Err(error) => {
-            let body = json!({"error": error.to_string()});
-            (StatusCode::BAD_GATEWAY, Json(body)).into_response()
-        }
+        Err(error) => failure(&error),
     }
+}
+
+/// Tells who the code belongs to.
+async fn login(State(assistant): State<Arc<Assistant>>, Json(login): Json<Login>) -> Response {
+    match assistant.caller(&login.code).await {
+        Ok(caller) => Json(caller).into_response(),
+        Err(error) => failure(&error),
+    }
+}
+
+fn failure(error: &StepError) -> Response {
+    let status = match error {
+        StepError::WrongCode => StatusCode::UNAUTHORIZED,
+        StepError::Http(_) | StepError::Mcp { .. } | StepError::NoMessage => {
+            StatusCode::BAD_GATEWAY
+        }
+    };
+    let body = json!({"error": error.to_string()});
+    (status, Json(body)).into_response()
 }

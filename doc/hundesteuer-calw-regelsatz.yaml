@@ -281,6 +281,7 @@ types:
         empty_means: Der Hund dient nicht ausschließlich der Erzielung von Einnahmen.
         origin: human
         channel: [caseworker]
+        question: Dient der Hund ausschließlich der Erzielung von Einnahmen?
       gefaehrlich_nach_verhalten:
         type: bool
         optional: true
@@ -288,26 +289,32 @@ types:
         empty_means: Es liegt keine Feststellung zum Verhalten vor.
         origin: human
         channel: [caseworker]
+        question: Rechtfertigt das Verhalten des Hundes die Annahme, dass er Menschen oder Tiere gefährdet?
       kampfhund_nach_abstammung:
         type: bool
         origin: human
         channel: [caseworker]
+        question: Gilt der Hund nach seiner Abstammung als Kampfhund?
       dient_ausschliesslich_schutz_und_hilfe:
         type: bool
         origin: human
         channel: [caseworker]
+        question: Dient der Hund ausschließlich dem Schutz und der Hilfe dieser Person?
       steht_zivilschutz_zur_verfuegung:
         type: bool
         origin: human
         channel: [caseworker]
+        question: Steht der Hund für den Schutz der Zivilbevölkerung zur Verfügung?
       ueberwiegend_private_zwecke:
         type: bool
         origin: human
         channel: [caseworker]
+        question: Dient der Hund überwiegend privaten Zwecken?
       fuer_zweck_geeignet:
         type: bool
         origin: human
         channel: [caseworker]
+        question: Ist der Hund für den angegebenen Verwendungszweck geeignet?
 
 # ---------------------------------------------------------------------------
 inputs:
@@ -372,18 +379,22 @@ inputs:
     type: bool
     origin: register
     channel: [caseworker]
+    question: Werden mindestens zwei rassereine Hunde derselben Rasse, darunter eine Hündin im zuchtfähigen Alter, zu Zuchtzwecken gehalten?
   zuchtbuch_eintrag:
     type: bool
     origin: register
     channel: [caseworker]
+    question: Sind der Zwinger, die Zuchttiere und die gezüchteten Hunde in das Zuchtbuch einer anerkannten Hundezüchtervereinigung eingetragen?
   gezuechtet_in_letzten_3_kalenderjahren:
     type: bool
     origin: register
     channel: [caseworker]
+    question: Wurden in den letzten drei Kalenderjahren Hunde gezüchtet?
   zuchtbuecher_vorgelegt:
     type: bool
     origin: register
     channel: [caseworker]
+    question: Wurden ordnungsmäßige Bücher über Bestand, Erwerb und Veräußerung der Hunde rechtzeitig vorgelegt?
 
 # ---------------------------------------------------------------------------
 parameters:

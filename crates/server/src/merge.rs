@@ -224,6 +224,9 @@ fn apply(
     if means_unknown(value) {
         return Ok(());
     }
+    if channel == Channel::Citizen && is_settled(inputs, target, value) {
+        return Err(settled(path));
+    }
     let changed = match target {
         Target::Field(field) => {
             match stored(field, channel, path, value)? {
@@ -242,12 +245,32 @@ fn apply(
         }
         Target::List(list) => match field_value::list_length(value) {
             Some(length) => inputs.set_list_length(&list.name, length),
-            None => return Err(list_refused(list, path, value)),
+            None => return Err(list_refused(list, channel, path, value)),
         },
         Target::Item(list, index) if value.is_null() => inputs.remove_item(&list.name, *index),
-        Target::Item(list, _) => return Err(list_refused(list, path, value)),
+        Target::Item(list, _) => return Err(list_refused(list, channel, path, value)),
     };
     changed.map_err(|conflict| list_conflict(path, value, &conflict))
+}
+
+/// Whether the change would undo something the staff have entered.
+fn is_settled(inputs: &CaseInputs, target: &Target<'_>, value: &Value) -> bool {
+    let by_staff = |stored: &Stored| stored.channel == Channel::Caseworker;
+    let items = |list: &ListInput| inputs.lists.get(&list.name).into_iter().flatten();
+    match target {
+        Target::Field(field) => inputs.fields.get(&field.name).is_some_and(by_staff),
+        Target::ItemField(list, index, field) => items(list)
+            .nth(*index)
+            .and_then(|item| item.get(&field.name))
+            .is_some_and(by_staff),
+        // Other lengths never drop inputs.
+        Target::List(list) => {
+            value.is_null() && items(list).flat_map(|item| item.values()).any(by_staff)
+        }
+        Target::Item(list, index) => items(list)
+            .nth(*index)
+            .is_some_and(|item| item.values().any(by_staff)),
+    }
 }
 
 /// The value to store, or `None` to clear the field.
@@ -261,22 +284,35 @@ fn stored(
         return Ok(None);
     }
     match field_value::accept(field, channel, value) {
-        Ok(value) => Ok(Some(Stored { value, channel })),
+        Ok(value) => {
+            // Models like to fill in "false" for findings nobody made. That
+            // is what the ruleset assumes anyway, so it is no finding.
+            let is_finding = !field.channels.contains(&Channel::Citizen);
+            let default = field.default.as_ref().map(field_value::plain);
+            let says_nothing = is_finding && default.as_ref() == Some(&value);
+            Ok((!says_nothing).then_some(Stored { value, channel }))
+        }
         Err(ErrorCode::FieldNotAllowed) => Err(field_not_allowed(path)),
         Err(code) => {
             let input = Input::Field(field.clone());
-            Err(refused(code, &input, path, value))
+            Err(refused(code, &input, channel, path, value))
         }
     }
 }
 
-fn list_refused(list: &ListInput, path: &str, value: &Value) -> ToolError {
+fn list_refused(list: &ListInput, channel: Channel, path: &str, value: &Value) -> ToolError {
     let input = Input::List(list.clone());
-    refused(ErrorCode::InvalidFormat, &input, path, value)
+    refused(ErrorCode::InvalidFormat, &input, channel, path, value)
 }
 
-fn refused(code: ErrorCode, input: &Input, path: &str, received: &Value) -> ToolError {
-    let expected = field_value::expected(input);
+fn refused(
+    code: ErrorCode,
+    input: &Input,
+    channel: Channel,
+    path: &str,
+    received: &Value,
+) -> ToolError {
+    let expected = field_value::expected(input, channel);
     let (question, is_date) = match input {
         Input::Field(field) => (
             &field.question.text,
@@ -317,6 +353,15 @@ fn field_not_allowed(path: &str) -> ToolError {
         ErrorCode::FieldNotAllowed,
         "Diese Angabe trägt nur die Sachbearbeitung ein. Lass sie weg und rufe evaluate \
          mit dieser case_id erneut auf. Die übrigen Angaben sind gespeichert.",
+    )
+    .field(path)
+}
+
+fn settled(path: &str) -> ToolError {
+    ToolError::new(
+        ErrorCode::FieldNotAllowed,
+        "Das hat die Sachbearbeitung festgestellt, nur sie kann es ändern. Sage das der Person. \
+         Die übrigen Angaben sind gespeichert.",
     )
     .field(path)
 }

@@ -15,6 +15,13 @@ use crate::records::law;
 const ASK_THE_PERSON: &str = "Hat die Person das noch nicht gesagt, stelle ihr jetzt diese Frage und \
 warte auf ihre Antwort. Beantworte sie nie selbst, auch nicht mit einer naheliegenden Annahme.";
 
+/// The same for findings, which are up to the staff.
+const ASK_THE_STAFF: &str = "Diese Feststellung trifft die Sachbearbeitung, mit der du gerade \
+sprichst. Hat sie noch nicht entschieden, nenne ihr die Angabe aus wording und die Vorschrift aus law, \
+stelle ihr die Frage aus next_question mit den möglichen Werten und warte. Schicke dann ihre \
+Entscheidung sofort als answer an evaluate, mit case_id. Erst dieser Aufruf speichert sie; \
+sage vorher nie, sie sei eingetragen. Entscheide nie selbst.";
+
 /// The part of the answer that depends on the outcome.
 pub(crate) fn render(
     ruleset: &Ruleset,
@@ -27,6 +34,18 @@ pub(crate) fn render(
             "status": "inputs_missing",
             "next_question": next_question(ruleset, channel, &length_of, missing),
             "hint": ASK_THE_PERSON,
+        }),
+        Outcome::HumanDecides {
+            field,
+            wording,
+            legal_ref,
+        } if channel == Channel::Caseworker => json!({
+            "status": "human_decides",
+            "field": field.to_string(),
+            "wording": wording,
+            "legal_ref": legal_ref,
+            "next_question": next_question(ruleset, channel, &length_of, field),
+            "hint": ASK_THE_STAFF,
         }),
         Outcome::HumanDecides {
             field,

@@ -1,5 +1,6 @@
 //! The tools that inform about services and terms.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use chrono::NaiveDate;
@@ -8,7 +9,8 @@ use rmcp::model::{JsonObject, Tool};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::arguments;
+use super::{arguments, cases};
+use crate::caller::Caller;
 use crate::case_inputs::item_path;
 use crate::field_value::{field_question, list_question};
 use crate::records::{Entity, Records, provision_at};
@@ -44,12 +46,26 @@ const FIND_DESCRIPTION: &str = "Sucht Leistungen, Begriffe oder Vorschriften. \
 Benutze es, wenn die Person wissen will, wobei du helfen kannst, oder wenn du die id für explain_entity nicht kennst. \
 Benutze es nicht vor evaluate. Danach rufe für den genauen Wortlaut explain_entity auf.";
 
-pub(crate) fn definitions(services: &ServiceCatalog, today: NaiveDate) -> [Tool; 4] {
+const FIND_CASES_DESCRIPTION: &str = " Mit entity case findest du gespeicherte Fälle der Person oder, \
+für die Sachbearbeitung, alle Fälle. Fälle, die auf eine Entscheidung warten: search human_decides.";
+
+pub(crate) fn definitions(
+    services: &ServiceCatalog,
+    caller: Caller,
+    today: NaiveDate,
+) -> [Tool; 4] {
     let entity = json!({
         "type": "string",
         "enum": Entity::NAMES,
         "description": "service: eine Leistung; term: ein Begriff; provision: der Wortlaut einer Vorschrift",
     });
+    let mut findable = entity.clone();
+    let mut find_description = FIND_DESCRIPTION.to_owned();
+    if caller != Caller::Anonymous {
+        let names = [Entity::NAMES.as_slice(), &[cases::ENTITY]].concat();
+        findable = json!({"type": "string", "enum": names});
+        find_description.push_str(FIND_CASES_DESCRIPTION);
+    }
     let known = |entity: Entity| {
         let records = Records::new(services, entity, today);
         let ids: Vec<String> = records.labels().take(MAX_NAMED_IDS).collect();
@@ -81,9 +97,9 @@ pub(crate) fn definitions(services: &ServiceCatalog, today: NaiveDate) -> [Tool;
         ),
         tool(
             FIND,
-            FIND_DESCRIPTION,
+            find_description,
             &json!({
-                "entity": entity,
+                "entity": findable,
                 "search": {"type": "string", "description": "Suchwort. Weglassen, um alles zu sehen."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT},
             }),
@@ -94,7 +110,7 @@ pub(crate) fn definitions(services: &ServiceCatalog, today: NaiveDate) -> [Tool;
 
 fn tool(
     name: &'static str,
-    description: &'static str,
+    description: impl Into<Cow<'static, str>>,
     properties: &Value,
     required: &[&str],
 ) -> Tool {
@@ -106,13 +122,18 @@ fn tool(
     Tool::new_with_raw(name, Some(description.into()), Arc::new(schema))
 }
 
-pub(crate) fn list() -> Value {
+pub(crate) fn list(caller: Caller) -> Value {
+    let mut entities = vec![
+        json!({"entity": "service", "description": "Leistungen, die evaluate berechnet"}),
+        json!({"entity": "term", "description": "Rechtsbegriffe mit Erklärung und Fundstelle"}),
+        json!({"entity": "provision", "description": "Vorschriften im Wortlaut"}),
+    ];
+    if caller != Caller::Anonymous {
+        entities.push(json!({"entity": cases::ENTITY, "description": "Gespeicherte Fälle"}));
+    }
     json!({
-        "entities": [
-            {"entity": "service", "description": "Leistungen, die evaluate berechnet"},
-            {"entity": "term", "description": "Rechtsbegriffe mit Erklärung und Fundstelle"},
-            {"entity": "provision", "description": "Vorschriften im Wortlaut"},
-        ],
+        "caller": {"role": caller.role(), "title": caller.title()},
+        "entities": entities,
         "hint": "Rufe find_records mit entity auf, um die Einträge zu sehen.",
     })
 }
@@ -177,6 +198,7 @@ fn explain_record(
 pub(crate) fn describe(
     input: JsonObject,
     services: &ServiceCatalog,
+    caller: Caller,
     today: NaiveDate,
 ) -> Result<Value, ToolError> {
     let input: RecordArguments = arguments(input, "entity (service, term oder provision) und id")?;
@@ -184,7 +206,7 @@ pub(crate) fn describe(
     match (input.entity, input.id.as_deref()) {
         (Entity::Service, Some(id)) => {
             let (id, record) = records.get(id)?;
-            Ok(describe_service(id, record.ruleset))
+            Ok(describe_service(id, record.ruleset, caller.channel()))
         }
         // Terms and provisions have no inputs; their explanation is what helps.
         (Entity::Term | Entity::Provision, Some(id)) => {
@@ -208,24 +230,24 @@ pub(crate) fn describe(
     }
 }
 
-/// The inputs a citizen can give, without those only the staff may set.
-fn describe_service(id: &str, ruleset: &Ruleset) -> Value {
+/// The inputs the caller can give; citizens do not see those of the staff.
+fn describe_service(id: &str, ruleset: &Ruleset, channel: Channel) -> Value {
     let mut fields = Vec::new();
     let mut needed = Vec::new();
     for input in &ruleset.inputs {
         match input {
             Input::Field(field) => {
-                fields.extend(describe_field(field, &field.name, &mut needed));
+                fields.extend(describe_field(field, channel, &field.name, &mut needed));
             }
             Input::List(list) => {
-                if !list.channels.contains(&Channel::Citizen) {
+                if !list.channels.contains(&channel) {
                     continue;
                 }
                 needed.extend(list.question.text.clone());
                 fields.push(list_question(list));
                 for field in &list.fields {
                     let path = item_path(&list.name, 0, &field.name);
-                    fields.extend(describe_field(field, &path, &mut needed));
+                    fields.extend(describe_field(field, channel, &path, &mut needed));
                 }
             }
         }
@@ -246,12 +268,17 @@ fn describe_service(id: &str, ruleset: &Ruleset) -> Value {
 
 /// Describes one field and adds its question to `needed`, unless the field
 /// has a default and is therefore never asked for.
-fn describe_field(field: &Field, path: &str, needed: &mut Vec<String>) -> Option<Value> {
-    if !field.channels.contains(&Channel::Citizen) {
+fn describe_field(
+    field: &Field,
+    channel: Channel,
+    path: &str,
+    needed: &mut Vec<String>,
+) -> Option<Value> {
+    if !field.channels.contains(&channel) {
         return None;
     }
     let mut entry: Map<String, Value> = Map::new();
-    if let Value::Object(question) = field_question(field, Channel::Citizen, path, "") {
+    if let Value::Object(question) = field_question(field, channel, path, "") {
         entry.extend(question);
     }
     match &field.empty_means {

@@ -10,12 +10,13 @@ use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
+use crate::caller::Caller;
 use crate::case_inputs::CaseInputs;
 
 /// How long an anonymous case is kept after its last change.
 const LIFETIME: TimeDelta = TimeDelta::hours(24);
 
-/// Cases kept at most; the ones unused for longest are dropped first.
+/// Anonymous cases kept at most; the ones unused for longest are dropped first.
 const MAX_CASES: u32 = 10_000;
 
 /// Random bytes in a case identifier (80 bits).
@@ -36,6 +37,10 @@ const SCHEMA: &str = "
     ) STRICT;
     CREATE INDEX IF NOT EXISTS cases_changed_at ON cases (changed_at);
 ";
+
+/// Databases from before cases had owners lack the column.
+const HAS_OWNER: &str = "SELECT count(*) FROM pragma_table_info('cases') WHERE name = 'owner'";
+const ADD_OWNER: &str = "ALTER TABLE cases ADD COLUMN owner TEXT";
 
 /// Why the store failed.
 #[derive(Debug, thiserror::Error)]
@@ -65,6 +70,17 @@ pub(crate) struct Case {
     pub(crate) inputs: CaseInputs,
     /// The day the person asked about, if they named one.
     pub(crate) as_of: Option<NaiveDate>,
+}
+
+/// A case as it is listed.
+#[derive(Debug)]
+pub(crate) struct StoredCase {
+    pub(crate) id: String,
+    pub(crate) service: String,
+    /// The role that created or took over the case.
+    pub(crate) owner: Option<String>,
+    pub(crate) changed_at: DateTime<Utc>,
+    pub(crate) case: Case,
 }
 
 /// Cases by identifier.
@@ -103,6 +119,10 @@ impl CaseStore {
 
     fn prepare(connection: Connection) -> Result<Self, StoreError> {
         connection.execute_batch(SCHEMA)?;
+        let columns: u32 = connection.query_row(HAS_OWNER, [], |row| row.get(0))?;
+        if columns == 0 {
+            connection.execute(ADD_OWNER, [])?;
+        }
         Ok(Self {
             connection: Mutex::new(connection),
         })
@@ -112,49 +132,119 @@ impl CaseStore {
     /// with whatever `change` returns.
     ///
     /// Returns `None` if there is no such case, it has expired, or it belongs
-    /// to another service. Concurrent changes of a case never overwrite each
+    /// to another service or to somebody else. A citizen with a code takes over
+    /// an anonymous case. Concurrent changes of a case never overwrite each
     /// other, because reading and writing are one transaction.
     pub(crate) fn update<T>(
         &self,
         id: Option<&str>,
         service: &str,
+        caller: Caller,
         now: DateTime<Utc>,
         change: impl FnOnce(&mut Case) -> T,
     ) -> Result<Option<(String, Case, T)>, StoreError> {
         let mut connection = self.connection.lock().expect("connection poisoned");
         // Dropping the transaction without commit rolls it back.
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let oldest = now.checked_sub_signed(LIFETIME).unwrap_or(now).timestamp();
-        transaction.execute("DELETE FROM cases WHERE changed_at < ?1", [oldest])?;
-        let (id, mut case) = match id {
+        transaction.execute(
+            "DELETE FROM cases WHERE owner IS NULL AND changed_at < ?1",
+            [oldest(now)],
+        )?;
+        let (id, owner, mut case) = match id {
             Some(id) => {
-                let query = "SELECT content FROM cases WHERE id = ?1 AND service = ?2";
-                let content: Option<String> = transaction
-                    .query_row(query, [id, service], |row| row.get(0))
+                let query = "SELECT content, owner FROM cases WHERE id = ?1 AND service = ?2";
+                let found: Option<(String, Option<String>)> = transaction
+                    .query_row(query, [id, service], |row| Ok((row.get(0)?, row.get(1)?)))
                     .optional()?;
-                let Some(content) = content else {
+                let found = found.filter(|(_, owner)| caller.may_open(owner.as_deref()));
+                let Some((content, owner)) = found else {
                     // Keeps the deletion of expired cases.
                     transaction.commit()?;
                     return Ok(None);
                 };
-                (id.to_owned(), serde_json::from_str(&content)?)
+                let owner = owner.or_else(|| {
+                    let takes_over = caller == Caller::Citizen;
+                    takes_over.then(|| caller.role().to_owned())
+                });
+                (id.to_owned(), owner, serde_json::from_str(&content)?)
             }
-            None => (new_case_id().map_err(StoreError::Random)?, Case::default()),
+            None => (
+                new_case_id().map_err(StoreError::Random)?,
+                caller.owner().map(str::to_owned),
+                Case::default(),
+            ),
         };
         let outcome = change(&mut case);
         transaction.execute(
-            "INSERT INTO cases (id, service, content, changed_at) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT (id) DO UPDATE SET content = ?3, changed_at = ?4",
-            params![id, service, serde_json::to_string(&case)?, now.timestamp()],
+            "INSERT INTO cases (id, service, content, changed_at, owner) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (id) DO UPDATE SET content = ?3, changed_at = ?4, owner = ?5",
+            params![id, service, serde_json::to_string(&case)?, now.timestamp(), owner],
         )?;
         transaction.execute(
             "DELETE FROM cases WHERE id IN
-             (SELECT id FROM cases ORDER BY changed_at DESC, rowid DESC LIMIT -1 OFFSET ?1)",
+             (SELECT id FROM cases WHERE owner IS NULL
+              ORDER BY changed_at DESC, rowid DESC LIMIT -1 OFFSET ?1)",
             [MAX_CASES],
         )?;
         transaction.commit()?;
         Ok(Some((id, case, outcome)))
     }
+
+    /// The cases the caller may list, the last changed first.
+    pub(crate) fn list(
+        &self,
+        caller: Caller,
+        now: DateTime<Utc>,
+        limit: u32,
+    ) -> Result<Vec<StoredCase>, StoreError> {
+        self.select(None, caller, now, limit)
+    }
+
+    /// One case, if the caller may list it.
+    pub(crate) fn get(
+        &self,
+        id: &str,
+        caller: Caller,
+        now: DateTime<Utc>,
+    ) -> Result<Option<StoredCase>, StoreError> {
+        Ok(self.select(Some(id), caller, now, 1)?.pop())
+    }
+
+    fn select(
+        &self,
+        id: Option<&str>,
+        caller: Caller,
+        now: DateTime<Utc>,
+        limit: u32,
+    ) -> Result<Vec<StoredCase>, StoreError> {
+        let connection = self.connection.lock().expect("connection poisoned");
+        let mut statement = connection.prepare(
+            "SELECT id, service, owner, changed_at, content FROM cases
+             WHERE (?1 IS NULL OR id = ?1) AND (?2 OR owner = ?3)
+               AND (owner IS NOT NULL OR changed_at >= ?4)
+             ORDER BY changed_at DESC, rowid DESC LIMIT ?5",
+        )?;
+        let sees_all = caller == Caller::Caseworker;
+        let mut rows =
+            statement.query(params![id, sees_all, caller.owner(), oldest(now), limit])?;
+        let mut cases = Vec::new();
+        while let Some(row) = rows.next()? {
+            let content: String = row.get(4)?;
+            cases.push(StoredCase {
+                id: row.get(0)?,
+                service: row.get(1)?,
+                owner: row.get(2)?,
+                changed_at: DateTime::from_timestamp(row.get(3)?, 0).unwrap_or_default(),
+                case: serde_json::from_str(&content)?,
+            });
+        }
+        Ok(cases)
+    }
+}
+
+/// Anonymous cases last changed before this time have expired.
+fn oldest(now: DateTime<Utc>) -> i64 {
+    now.checked_sub_signed(LIFETIME).unwrap_or(now).timestamp()
 }
 
 fn new_case_id() -> Result<String, io::Error> {
@@ -177,8 +267,15 @@ mod tests {
     #[test]
     fn cases_expire_after_a_day_without_change() {
         let store = CaseStore::in_memory().unwrap();
-        let (id, _, ()) = store.update(None, "s", at(100), |_| ()).unwrap().unwrap();
-        let find = |hours| store.update(Some(&id), "s", at(hours), |_| ()).unwrap();
+        let (id, _, ()) = store
+            .update(None, "s", Caller::Anonymous, at(100), |_| ())
+            .unwrap()
+            .unwrap();
+        let find = |hours| {
+            store
+                .update(Some(&id), "s", Caller::Anonymous, at(hours), |_| ())
+                .unwrap()
+        };
         assert!(find(120).is_some());
         assert!(find(144).is_some());
         assert!(find(169).is_none());
@@ -188,10 +285,13 @@ mod tests {
     #[test]
     fn a_case_belongs_to_one_service() {
         let store = CaseStore::in_memory().unwrap();
-        let (id, _, ()) = store.update(None, "one", at(1), |_| ()).unwrap().unwrap();
+        let (id, _, ()) = store
+            .update(None, "one", Caller::Anonymous, at(1), |_| ())
+            .unwrap()
+            .unwrap();
         assert!(
             store
-                .update(Some(&id), "two", at(1), |_| ())
+                .update(Some(&id), "two", Caller::Anonymous, at(1), |_| ())
                 .unwrap()
                 .is_none()
         );
@@ -204,16 +304,73 @@ mod tests {
         let day = NaiveDate::from_ymd_opt(2026, 1, 1);
         let store = CaseStore::open(&path).unwrap();
         let set_day = |case: &mut Case| case.as_of = day;
-        let (id, _, ()) = store.update(None, "s", at(1), set_day).unwrap().unwrap();
+        let (id, _, ()) = store
+            .update(None, "s", Caller::Anonymous, at(1), set_day)
+            .unwrap()
+            .unwrap();
         drop(store);
         let store = CaseStore::open(&path).unwrap();
         let (_, case, ()) = store
-            .update(Some(&id), "s", at(2), |_| ())
+            .update(Some(&id), "s", Caller::Anonymous, at(2), |_| ())
             .unwrap()
             .unwrap();
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();
         std::fs::remove_file(&path).unwrap();
         assert_eq!(case.as_of, day);
         assert_eq!(mode & 0o777, 0o600);
+    }
+
+    #[test]
+    fn owned_cases_are_private_and_do_not_expire() {
+        let store = CaseStore::in_memory().unwrap();
+        let create = |caller| {
+            store
+                .update(None, "s", caller, at(1), |_| ())
+                .unwrap()
+                .unwrap()
+                .0
+        };
+        let (anonymous, citizen, staff) = (
+            create(Caller::Anonymous),
+            create(Caller::Citizen),
+            create(Caller::Caseworker),
+        );
+        let opens = |id: &str, caller| {
+            store
+                .update(Some(id), "s", caller, at(2), |_| ())
+                .unwrap()
+                .is_some()
+        };
+        assert!(!opens(&citizen, Caller::Anonymous));
+        assert!(!opens(&staff, Caller::Citizen));
+        assert!(opens(&citizen, Caller::Caseworker));
+        let listed = |caller, hour| store.list(caller, at(hour), 9).unwrap().len();
+        assert_eq!(listed(Caller::Anonymous, 2), 0);
+        assert_eq!(listed(Caller::Citizen, 2), 1);
+        assert_eq!(listed(Caller::Caseworker, 2), 3);
+        assert_eq!(
+            listed(Caller::Caseworker, 99),
+            2,
+            "the anonymous one expired"
+        );
+        assert!(store.get(&staff, Caller::Citizen, at(2)).unwrap().is_none());
+        assert!(opens(&anonymous, Caller::Citizen));
+        assert!(!opens(&anonymous, Caller::Anonymous), "it was taken over");
+        assert_eq!(listed(Caller::Citizen, 99), 2);
+    }
+
+    #[test]
+    fn databases_without_owners_are_extended() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection.execute_batch(SCHEMA).unwrap();
+        let old = "INSERT INTO cases VALUES ('c_1', 's', '{\"inputs\":{\"fields\":{},\"lists\":{}},\"as_of\":null}', 3600)";
+        connection.execute(old, []).unwrap();
+        let store = CaseStore::prepare(connection).unwrap();
+        assert!(
+            store
+                .get("c_1", Caller::Caseworker, at(1))
+                .unwrap()
+                .is_some()
+        );
     }
 }

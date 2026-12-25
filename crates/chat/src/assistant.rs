@@ -9,7 +9,9 @@ const PROTOCOL_VERSION: &str = "2025-06-18";
 const TEMPERATURE: f64 = 0.7;
 const MAX_ANSWER_TOKENS: u32 = 3_000;
 
-const ROLE: &str = "Du bist der Assistent einer Behörde für Fragen von Bürgerinnen und Bürgern. \
+const MAX_CODE_LENGTH: usize = 64;
+
+const ROLE: &str = "Du bist der Assistent einer Behörde. \
 Antworte kurz und auf Deutsch. ";
 
 /// Where the model and the MCP server are found.
@@ -37,6 +39,9 @@ pub enum StepError {
         /// The error it sent.
         error: Value,
     },
+    /// The MCP server does not know the code.
+    #[error("Der Code ist falsch")]
+    WrongCode,
     /// The model's answer lacks the expected parts.
     #[error("the model sent an answer without a message")]
     NoMessage,
@@ -67,15 +72,19 @@ impl Assistant {
     /// # Errors
     ///
     /// Returns a [`StepError`] if the model or the MCP server fails.
-    pub async fn step(&self, conversation: &[Value]) -> Result<Step, StepError> {
+    pub async fn step(
+        &self,
+        conversation: &[Value],
+        code: Option<&str>,
+    ) -> Result<Step, StepError> {
         let client = json!({
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {},
             "clientInfo": {"name": "fachverfahren-chat", "version": env!("CARGO_PKG_VERSION")},
         });
-        let server = self.mcp("initialize", client).await?;
+        let server = self.mcp("initialize", client, code).await?;
         let instructions = text_at(&server, "/instructions");
-        let tools = self.mcp("tools/list", json!({})).await?;
+        let tools = self.mcp("tools/list", json!({}), code).await?;
 
         let mut messages =
             vec![json!({"role": "system", "content": format!("{ROLE}{instructions}")})];
@@ -100,7 +109,7 @@ impl Assistant {
             calls: Vec::new(),
         };
         for request in &requested {
-            let call = self.run_tool(request).await?;
+            let call = self.run_tool(request, code).await?;
             step.messages.push(json!({
                 "role": "tool",
                 "tool_call_id": text_at(request, "/id"),
@@ -109,6 +118,18 @@ impl Assistant {
             step.calls.push(call);
         }
         Ok(step)
+    }
+
+    /// Asks the MCP server who a code belongs to.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StepError`] if the code is wrong or the server fails.
+    pub async fn caller(&self, code: &str) -> Result<Value, StepError> {
+        let params = json!({"name": "list_entities", "arguments": {}});
+        let result = self.mcp("tools/call", params, Some(code)).await?;
+        let caller = result.pointer("/structuredContent/caller");
+        Ok(caller.cloned().unwrap_or(Value::Null))
     }
 
     async fn ask_model(&self, messages: &[Value], tools: &Value) -> Result<Value, StepError> {
@@ -137,7 +158,7 @@ impl Assistant {
         Ok(post_json(&url, &[], &body).await?)
     }
 
-    async fn run_tool(&self, request: &Value) -> Result<ToolCall, StepError> {
+    async fn run_tool(&self, request: &Value, code: Option<&str>) -> Result<ToolCall, StepError> {
         let name = text_at(request, "/function/name").to_owned();
         let written = text_at(request, "/function/arguments");
         let Ok(arguments) = serde_json::from_str::<Value>(written) else {
@@ -149,7 +170,7 @@ impl Assistant {
             });
         };
         let params = json!({"name": name, "arguments": arguments});
-        let (failed, answer) = match self.mcp("tools/call", params).await {
+        let (failed, answer) = match self.mcp("tools/call", params, code).await {
             Ok(result) => (
                 result.get("isError") == Some(&json!(true)),
                 result.get("structuredContent").cloned().unwrap_or(result),
@@ -166,13 +187,31 @@ impl Assistant {
         })
     }
 
-    async fn mcp(&self, method: &'static str, params: Value) -> Result<Value, StepError> {
-        let headers = [
-            "Accept: application/json, text/event-stream",
-            &format!("MCP-Protocol-Version: {PROTOCOL_VERSION}"),
-        ];
+    async fn mcp(
+        &self,
+        method: &'static str,
+        params: Value,
+        code: Option<&str>,
+    ) -> Result<Value, StepError> {
+        let version = format!("MCP-Protocol-Version: {PROTOCOL_VERSION}");
+        let mut headers = vec!["Accept: application/json, text/event-stream", &version];
+        let authorization;
+        if let Some(code) = code {
+            // Line breaks in the code would add headers of their own.
+            let is_plain = |c: char| c.is_ascii_alphanumeric() || c == '-';
+            if code.is_empty() || code.len() > MAX_CODE_LENGTH || !code.chars().all(is_plain) {
+                return Err(StepError::WrongCode);
+            }
+            authorization = format!("Authorization: Bearer {code}");
+            headers.push(&authorization);
+        }
         let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
-        let answer = post_json(&self.mcp_url, &headers, &body).await?;
+        let answer = match post_json(&self.mcp_url, &headers, &body).await {
+            Err(HttpError::Status { status, .. }) if status.contains(" 401 ") => {
+                return Err(StepError::WrongCode);
+            }
+            other => other?,
+        };
         match (answer.get("result"), answer.get("error")) {
             (Some(result), _) => Ok(result.clone()),
             (None, error) => Err(StepError::Mcp {

@@ -2,18 +2,22 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
 use fachverfahren_expr::MissingInput;
-use fachverfahren_rules::{Channel, Evaluation, Field, Input, Inputs, Outcome, Ruleset};
+use fachverfahren_rules::{Evaluation, Field, Input, Inputs, Outcome, Ruleset, comparable_text};
 use serde_json::{Map, Value, json};
 
 use crate::answer;
+use crate::caller::Caller;
 use crate::case_inputs::{CaseInputs, Stored};
-use crate::case_store::{Case, CaseStore};
+use crate::case_store::{Case, CaseStore, StoredCase};
 use crate::field_value;
-use crate::merge::{Merged, merge};
+use crate::merge::merge;
 use crate::services::ServiceCatalog;
 use crate::tool_error::{ErrorCode, ToolError};
+
+/// How many of the latest cases a search looks at. Each is evaluated anew.
+const MAX_SEARCHED_CASES: u32 = 200;
 
 /// One call of `evaluate`.
 #[derive(Debug)]
@@ -29,7 +33,7 @@ pub struct Request<'a> {
     /// The day the person asks about.
     pub as_of: Option<NaiveDate>,
     /// Who sends the inputs.
-    pub channel: Channel,
+    pub caller: Caller,
 }
 
 /// Evaluates cases of all services.
@@ -77,26 +81,27 @@ impl Evaluator {
             case.as_of = request.as_of.or(case.as_of);
             let asked = asked_input(newest, &case.inputs);
             let answer = request.answer.filter(|_| request.case_id.is_some());
-            let changes = match with_answer(request.changes, answer, asked.as_ref()) {
-                Ok(changes) => changes,
-                Err(error) => {
-                    return Merged {
-                        refused: Some(error),
-                        ignored: Vec::new(),
-                    };
-                }
-            };
-            merge(
-                newest,
-                request.channel,
-                &mut case.inputs,
-                &changes,
-                asked.as_ref().and_then(|asked| asked.element.as_ref()),
-            )
+            let channel = request.caller.channel();
+            let element = asked.as_ref().and_then(|asked| asked.element.as_ref());
+            let inputs = &mut case.inputs;
+            let mut merged = merge(newest, channel, inputs, request.changes, element);
+            // The answer comes last: these are the person's words, whereas
+            // models sometimes repeat them in the inputs with a mistake.
+            if let Some(answer) = answer {
+                let refused = match &asked {
+                    Some(asked) => {
+                        let change = Map::from_iter([(asked.to_string(), answer.clone())]);
+                        merge(newest, channel, inputs, &change, element).refused
+                    }
+                    None => Some(nothing_asked(answer)),
+                };
+                merged.refused = refused.or(merged.refused);
+            }
+            merged
         };
         let updated = self
             .store
-            .update(request.case_id, service, now, change)
+            .update(request.case_id, service, request.caller, now, change)
             .map_err(|error| internal(&error))?;
         let Some((case_id, case, merged)) = updated else {
             return Err(unknown_case(request.case_id));
@@ -105,7 +110,7 @@ impl Evaluator {
             return Err(error.case_id(case_id));
         }
         let mut answer = self
-            .answer(request, newest, &case, today)
+            .answer(request.caller, newest, &case, today)
             .map_err(|error| error.case_id(case_id.as_str()))?;
         answer.insert("case_id".to_owned(), json!(case_id));
         answer.insert("today".to_owned(), json!(today.to_string()));
@@ -124,7 +129,7 @@ impl Evaluator {
 
     fn answer(
         &self,
-        request: &Request<'_>,
+        caller: Caller,
         newest: &Ruleset,
         case: &Case,
         today: NaiveDate,
@@ -135,13 +140,97 @@ impl Evaluator {
             .outcome()
             .map_err(|error| not_computable(ruleset, &error))?;
         let length_of = |list: &str| inputs.list_length(list);
-        let mut answer = answer::render(ruleset, request.channel, length_of, &outcome);
+        let mut answer = answer::render(ruleset, caller.channel(), length_of, &outcome);
         let visible = case.inputs.flat(|list, field| {
             find_field(ruleset, list, field)
-                .is_some_and(|field| field.channels.contains(&request.channel))
+                .is_some_and(|field| field.channels.contains(&caller.channel()))
         });
         answer.insert("inputs_so_far".to_owned(), json!(visible));
         answer.insert("version".to_owned(), json!(ruleset.version()));
+        Ok(answer)
+    }
+
+    /// Shows a stored case without changing it.
+    pub(crate) fn case(
+        &self,
+        id: &str,
+        caller: Caller,
+        now: DateTime<Utc>,
+        today: NaiveDate,
+    ) -> Result<Value, ToolError> {
+        let found = self
+            .store
+            .get(id, caller, now)
+            .map_err(|error| internal(&error))?;
+        let stored = found.ok_or_else(|| {
+            ToolError::new(
+                ErrorCode::UnknownRecord,
+                "Diesen Fall gibt es nicht, oder die Person darf ihn nicht sehen. \
+                 Rufe find_records mit entity case auf, um die sichtbaren Fälle zu finden.",
+            )
+            .field("id")
+            .received(json!(id))
+        })?;
+        let mut answer = self.show(&stored, caller, today)?;
+        answer.insert("today".to_owned(), json!(today.to_string()));
+        answer.insert("binding".to_owned(), json!(false));
+        Ok(Value::Object(answer))
+    }
+
+    /// Lists the cases that contain all words of `search`. Those that wait
+    /// for the staff come first.
+    pub(crate) fn find_cases(
+        &self,
+        search: &str,
+        limit: usize,
+        caller: Caller,
+        now: DateTime<Utc>,
+        today: NaiveDate,
+    ) -> Result<Value, ToolError> {
+        let stored = self
+            .store
+            .list(caller, now, MAX_SEARCHED_CASES)
+            .map_err(|error| internal(&error))?;
+        let words: Vec<String> = search.split_whitespace().map(comparable_text).collect();
+        let mut found: Vec<Value> = stored
+            .iter()
+            .filter_map(|one| {
+                // A case that cannot be evaluated must not hide the others.
+                let answer = self.show(one, caller, today).ok()?;
+                let text = comparable_text(&json!(answer).to_string());
+                let matches = words.iter().all(|word| text.contains(word));
+                matches.then(|| summary(&answer))
+            })
+            .collect();
+        found.sort_by_key(|one| one.get("status") != Some(&json!("human_decides")));
+        let total = found.len();
+        found.truncate(limit);
+        let hint = if total == 0 {
+            "Kein Fall gefunden. Hast du search benutzt, rufe find_records noch einmal ohne search auf."
+        } else {
+            "human_decides heißt: Der Fall wartet auf die Sachbearbeitung. Einen Fall zeigt get_record \
+             mit entity case und id, fortgesetzt wird er mit evaluate und der id als case_id."
+        };
+        Ok(json!({"entity": "case", "records": found, "total": total, "hint": hint}))
+    }
+
+    /// A stored case as an answer, with its owner and the last change.
+    fn show(
+        &self,
+        stored: &StoredCase,
+        caller: Caller,
+        today: NaiveDate,
+    ) -> Result<Map<String, Value>, ToolError> {
+        let service = stored.service.as_str();
+        let newest = self.services.newest(service);
+        let newest = newest.ok_or_else(|| self.unknown_service(service))?;
+        let mut answer = self.answer(caller, newest, &stored.case, today)?;
+        let owner = stored.owner.as_deref().unwrap_or("anonymous");
+        answer.insert("case_id".to_owned(), json!(stored.id));
+        answer.insert("service".to_owned(), json!(service));
+        answer.insert("owner".to_owned(), json!(owner));
+        let changed_at = stored.changed_at.to_rfc3339_opts(SecondsFormat::Secs, true);
+        answer.insert("changed_at".to_owned(), json!(changed_at));
         Ok(answer)
     }
 
@@ -197,29 +286,33 @@ impl Evaluator {
     }
 }
 
-/// Files the answer under the path of the input that was asked for.
-fn with_answer(
-    changes: &Map<String, Value>,
-    answer: Option<&Value>,
-    asked: Option<&MissingInput>,
-) -> Result<Map<String, Value>, ToolError> {
-    let mut changes = changes.clone();
-    if let Some(answer) = answer {
-        let Some(asked) = asked else {
-            return Err(ToolError::new(
-                ErrorCode::InvalidFormat,
-                "Es ist keine Frage offen. Für eine Korrektur schicke inputs mit dem Feldnamen aus \
-                 inputs_so_far, für einen neuen Fall lass case_id weg.",
-            )
-            .field("answer")
-            .received(answer.clone()));
-        };
-        // An explicitly named input is more specific than the answer.
-        changes
-            .entry(asked.to_string())
-            .or_insert_with(|| answer.clone());
+/// One line about a case for a list.
+fn summary(answer: &Map<String, Value>) -> Value {
+    let question = answer
+        .get("next_question")
+        .and_then(|question| question.get("question"));
+    let mut entry = json!({
+        "id": answer.get("case_id"),
+        "description": question.or_else(|| answer.get("answer_text")),
+    });
+    if let Some(entry) = entry.as_object_mut() {
+        for key in ["service", "status", "wording", "owner", "changed_at"] {
+            if let Some(value) = answer.get(key) {
+                entry.insert(key.to_owned(), value.clone());
+            }
+        }
     }
-    Ok(changes)
+    entry
+}
+
+fn nothing_asked(answer: &Value) -> ToolError {
+    ToolError::new(
+        ErrorCode::InvalidFormat,
+        "Es ist keine Frage offen. Für eine Korrektur schicke inputs mit dem Feldnamen aus \
+         inputs_so_far, für einen neuen Fall lass case_id weg.",
+    )
+    .field("answer")
+    .received(answer.clone())
 }
 
 /// The input the last question was about. It follows from the inputs, so it

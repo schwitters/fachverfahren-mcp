@@ -35,8 +35,9 @@ def post(url, body, headers=None):
 
 
 class Mcp:
-    def __init__(self, url):
+    def __init__(self, url, code=None):
         self.url = url
+        self.code = code
         info = self.request(
             "initialize",
             {
@@ -63,6 +64,8 @@ class Mcp:
             "Accept": "application/json, text/event-stream",
             "MCP-Protocol-Version": "2025-06-18",
         }
+        if self.code:
+            headers["Authorization"] = f"Bearer {self.code}"
         body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
         answer = post(self.url, body, headers)
         if "error" in answer:
@@ -137,7 +140,7 @@ class Dialog:
 
     def open_field(self):
         """The field the server is waiting for, if any."""
-        if not self.calls or self.calls[-1][0] != "evaluate":
+        if not self.calls or self.calls[-1][0] not in ("evaluate", "get_record"):
             return None
         answer = self.calls[-1][2]
         if "error" in answer:
@@ -146,11 +149,18 @@ class Dialog:
 
     def run(self):
         started = time.time()
+        # Calls of somebody else before the dialog, e.g. a citizen's case.
+        for name, arguments in self.spec.get("setup", []):
+            Mcp(self.mcp.url).request("tools/call", {"name": name, "arguments": arguments})
         for _ in range(MAX_TURNS):
             text = self.model_turn()
             if text is None:
                 break
             field = self.open_field()
+            # A list of cases is a proper answer; the person then picks one.
+            if self.calls and self.calls[-1][0] == "find_records" and "after_list" in self.spec:
+                self.messages.append({"role": "user", "content": self.spec["after_list"]})
+                continue
             if field is None:
                 self.check_end(text)
                 break
@@ -208,8 +218,9 @@ def main():
 
     specs = json.loads((Path(__file__).parent / "dialogs.json").read_text())
     specs = [spec for spec in specs if not options.only or spec["id"] in options.only]
-    mcp = Mcp(options.mcp_url)
-    dialogs = [Dialog(spec, mcp, options, seed) for spec in specs for seed in range(options.runs)]
+    codes = {spec.get("code") for spec in specs}
+    clients = {code: Mcp(options.mcp_url, code) for code in codes}
+    dialogs = [Dialog(spec, clients[spec.get("code")], options, seed) for spec in specs for seed in range(options.runs)]
 
     def run(dialog):
         try:

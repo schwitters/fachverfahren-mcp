@@ -2,6 +2,8 @@
 
 #![cfg(test)]
 
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use fachverfahren_chat::{Assistant, app};
@@ -31,22 +33,35 @@ async fn model(Json(request): Json<Value>) -> Json<Value> {
     Json(json!({"choices": [{"message": message}]}))
 }
 
-async fn mcp(Json(request): Json<Value>) -> Json<Value> {
+async fn mcp(headers: HeaderMap, Json(request): Json<Value>) -> Response {
+    let code = headers
+        .get("authorization")
+        .map(|value| value.to_str().unwrap());
+    if code.is_some_and(|code| code != "Bearer gut") {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
     let result = match request["method"].as_str().unwrap() {
         "initialize" => json!({"instructions": "Nur vermitteln."}),
         "tools/list" => json!({"tools": [{"name": "add", "description": "", "inputSchema": {}}]}),
         _ if request["params"]["name"] == "add" => {
             json!({"isError": false, "structuredContent": {"sum": request["params"]["arguments"]["a"]}})
         }
-        _ => return Json(json!({"error": {"code": -32601}})),
+        _ if request["params"]["name"] == "list_entities" => {
+            json!({"structuredContent": {"caller": {"title": code}}})
+        }
+        _ => return Json(json!({"error": {"code": -32601}})).into_response(),
     };
-    Json(json!({"result": result}))
+    Json(json!({"result": result})).into_response()
 }
 
 async fn step(port: u16, messages: &Value) -> (String, Value) {
-    let body = json!({"messages": messages}).to_string();
+    send(port, "/step", &json!({"messages": messages})).await
+}
+
+async fn send(port: u16, path: &str, body: &Value) -> (String, Value) {
+    let body = body.to_string();
     let request = format!(
-        "POST /step HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        "POST {path} HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     );
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
@@ -109,4 +124,26 @@ async fn an_unreachable_model_is_reported() {
             .unwrap()
             .contains("cannot be reached")
     );
+}
+
+#[tokio::test]
+async fn a_code_reaches_only_the_mcp_server() {
+    let port = start(None).await;
+    let (_, caller) = send(port, "/login", &json!({"code": "gut"})).await;
+    assert_eq!(caller["title"], "Bearer gut");
+    for code in ["falsch", "", "gut\r\nX: y"] {
+        let (status, _) = send(port, "/login", &json!({"code": code})).await;
+        assert!(status.contains("401"), "{code:?}: {status}");
+    }
+    let messages = json!([{"role": "user", "content": "add"}]);
+    let (status, answer) = send(port, "/step", &json!({"messages": messages, "code": "gut"})).await;
+    assert!(status.contains("200"), "{status}");
+    assert!(!answer.to_string().contains("gut"));
+    let (status, _) = send(
+        port,
+        "/step",
+        &json!({"messages": messages, "code": "falsch"}),
+    )
+    .await;
+    assert!(status.contains("401"), "{status}");
 }

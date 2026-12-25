@@ -4,13 +4,14 @@ use std::sync::Arc;
 
 use chrono::NaiveDate;
 use fachverfahren_expr::dates;
-use fachverfahren_rules::Channel;
+use fachverfahren_rules::{Channel, Input};
 use rmcp::model::{JsonObject, Tool};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::arguments;
 use crate::Services;
+use crate::caller::Caller;
 use crate::evaluator::Request;
 use crate::services::ServiceCatalog;
 use crate::tool_error::{ErrorCode, ToolError};
@@ -47,11 +48,45 @@ struct Arguments {
     as_of: Option<String>,
 }
 
-pub(crate) fn definition(services: &ServiceCatalog) -> Tool {
+/// The findings the staff may enter without being asked, by path.
+fn findings(services: &ServiceCatalog) -> String {
+    let mut found = Vec::new();
+    for ruleset in services
+        .ids()
+        .into_iter()
+        .filter_map(|id| services.newest(id))
+    {
+        for input in &ruleset.inputs {
+            let (fields, prefix) = match input {
+                Input::Field(field) => (std::slice::from_ref(field), String::new()),
+                Input::List(list) => (list.fields.as_slice(), format!("{}[0].", list.name)),
+            };
+            for field in fields {
+                let by_staff_only = !field.channels.contains(&Channel::Citizen);
+                if let (true, Some(_), Some(question)) =
+                    (by_staff_only, &field.default, &field.question.text)
+                {
+                    found.push(format!("{prefix}{} ({question})", field.name));
+                }
+            }
+        }
+    }
+    found.join(", ")
+}
+
+pub(crate) fn definition(services: &ServiceCatalog, caller: Caller) -> Tool {
+    let mut inputs = INPUTS_DESCRIPTION.to_owned();
+    if caller == Caller::Caseworker {
+        inputs.push_str(
+            " Außerdem für Feststellungen, die die Sachbearbeitung ausdrücklich und von sich aus trifft, sonst nie: ",
+        );
+        inputs.push_str(&findings(services));
+        inputs.push('.');
+    }
     let mut properties = json!({
         "service": {"type": "string", "enum": services.ids()},
         "answer": {"type": "string", "description": ANSWER_DESCRIPTION},
-        "inputs": {"type": "object", "description": INPUTS_DESCRIPTION},
+        "inputs": {"type": "object", "description": inputs},
         "case_id": {"type": "string", "description": CASE_ID_DESCRIPTION},
     });
     // An argument without effect would only invite mistakes.
@@ -87,6 +122,7 @@ pub(crate) fn definition(services: &ServiceCatalog) -> Tool {
 pub(crate) fn call(
     input: JsonObject,
     services: &Services,
+    caller: Caller,
     today: NaiveDate,
 ) -> Result<Value, ToolError> {
     let input: Arguments = arguments(
@@ -113,8 +149,7 @@ pub(crate) fn call(
         changes: &input.inputs.unwrap_or_default(),
         answer: input.answer.as_ref(),
         as_of,
-        // Until callers can identify themselves, everyone is a citizen.
-        channel: Channel::Citizen,
+        caller,
     };
     services
         .evaluator

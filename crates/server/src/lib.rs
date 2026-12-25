@@ -4,6 +4,8 @@
 //! wording and numbers it can pass on unchanged.
 
 mod answer;
+mod audit;
+mod caller;
 mod case_inputs;
 mod case_store;
 mod evaluator;
@@ -24,6 +26,8 @@ use chrono::{DateTime, NaiveDate, Utc};
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 
+pub use audit::AuditLog;
+pub use caller::{CASEWORKER_CODE, CITIZEN_CODE, Caller};
 pub use case_store::{CaseStore, StoreError};
 pub use evaluator::{Evaluator, Request};
 pub use services::ServiceCatalog;
@@ -43,6 +47,8 @@ pub struct Services {
     pub now: fn() -> DateTime<Utc>,
     /// Evaluates cases with the loaded rulesets.
     pub evaluator: Arc<Evaluator>,
+    /// Records every tool call.
+    pub audit: Arc<AuditLog>,
 }
 
 /// Builds the HTTP application.
@@ -58,5 +64,7 @@ pub fn app(services: Services) -> Router {
         Arc::new(LocalSessionManager::default()),
         config,
     );
-    Router::new().nest_service(MCP_PATH, service)
+    Router::new()
+        .nest_service(MCP_PATH, service)
+        .layer(axum::middleware::from_fn(caller::identify))
 }

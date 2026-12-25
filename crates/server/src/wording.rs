@@ -41,9 +41,6 @@ const MONTHS: [&str; 12] = [
     "dezember",
 ];
 
-/// Words around a number that do not change its meaning.
-const FILLERS: [&str; 7] = ["nur", "für", "genau", "im", "das", "jahr", "bitte"];
-
 /// Words that make a date next to them inexact, or something other than the
 /// day asked for.
 const DOUBTS: [&str; 33] = [
@@ -82,6 +79,26 @@ const DOUBTS: [&str; 33] = [
     "aber",
 ];
 
+/// The same for numbers.
+const NUMBER_DOUBTS: [&str; 16] = [
+    "paar",
+    "mehr",
+    "mehrere",
+    "mindestens",
+    "höchstens",
+    "über",
+    "unter",
+    "fast",
+    "einige",
+    "viele",
+    "menge",
+    "etliche",
+    "noch",
+    "weitere",
+    "weiteren",
+    "weiterer",
+];
+
 const ARTICLES: [&str; 6] = ["ein", "eine", "einen", "der", "die", "das"];
 
 fn words(text: &str) -> Vec<String> {
@@ -102,21 +119,27 @@ pub(crate) fn truth(text: &str) -> Option<bool> {
     }
 }
 
-/// `Nur einen.` is 1, `Für 2026.` is 2026.
+/// `Nur den einen.` is 1, `Für 2026.` is 2026. Nothing with two numbers.
 pub(crate) fn whole_number(text: &str) -> Option<u32> {
     let words = words(text);
-    let mut rest = words
-        .iter()
-        .filter(|word| !FILLERS.contains(&word.as_str()));
-    let word = rest.next()?;
-    if rest.next().is_some() {
+    let is_doubt = |word: &&str| DOUBTS.contains(word) || NUMBER_DOUBTS.contains(word);
+    if words.iter().map(String::as_str).any(|word| is_doubt(&word)) {
         return None;
     }
-    let named = NUMBER_WORDS.iter().find(|(name, _)| name == word);
-    match named {
-        Some((_, number)) => Some(*number),
-        None => word.parse().ok(),
+    let mut found = None;
+    for word in &words {
+        let named = NUMBER_WORDS.iter().find(|(name, _)| name == word);
+        let number = match named {
+            Some((_, number)) => *number,
+            // `2.026` or `2026/27` is a number, but not a clear one.
+            None if word.contains(|c: char| c.is_ascii_digit()) => word.parse().ok()?,
+            None => continue,
+        };
+        if found.replace(number).is_some() {
+            return None;
+        }
     }
+    found
 }
 
 /// `Der Hund ist am 1. Mai 2020 geboren.` and `1.5.2020`, but not
@@ -188,7 +211,9 @@ mod tests {
         }
         assert_eq!(truth("Ja, privat."), Some(true));
         assert_eq!(truth("Nein, als Verein"), Some(false));
-        assert_eq!(whole_number("Nur einen."), Some(1));
+        for text in ["Nur einen.", "Nur den einen.", "1", "Ich halte einen Hund"] {
+            assert_eq!(whole_number(text), Some(1), "{text}");
+        }
         assert_eq!(whole_number("Für 2026."), Some(2026));
         assert_eq!(bare_name("Ein Labrador."), "Labrador");
     }
@@ -212,7 +237,18 @@ mod tests {
         }
         assert_eq!(truth("Ja und nein"), None);
         assert_eq!(truth("Ich wohne dort"), None);
-        assert_eq!(whole_number("zwei oder drei"), None);
-        assert_eq!(whole_number("2.026"), None);
+        for text in [
+            "zwei oder drei",
+            "2.026",
+            "2026/27",
+            "ein paar",
+            "noch einen",
+            "-1",
+            "keine",
+            "einen Pudel und einen Labrador",
+            "einen Pudel, einen Labrador",
+        ] {
+            assert_eq!(whole_number(text), None, "{text}");
+        }
     }
 }

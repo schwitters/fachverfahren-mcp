@@ -6,15 +6,15 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use chrono::{DateTime, NaiveDate};
-use fachverfahren_rules::{Channel, Field, Input, Ruleset};
-use fachverfahren_server::{CaseStore, Evaluator, Request, ServiceCatalog};
+use fachverfahren_rules::{Field, Input, Ruleset};
+use fachverfahren_server::{Caller, CaseStore, Evaluator, Request, ServiceCatalog};
 use serde_json::{Map, Value, json};
 
 const SERVICE: &str = "calw.hundesteuer";
 
 struct Dialog<'a> {
     evaluator: &'a Evaluator,
-    channel: Channel,
+    caller: Caller,
     case_id: Option<String>,
 }
 
@@ -26,7 +26,7 @@ impl Dialog<'_> {
             changes: &changes,
             answer: None,
             as_of: None,
-            channel: self.channel,
+            caller: self.caller,
         };
         let today = NaiveDate::from_ymd_opt(2026, 12, 25).unwrap();
         let answer = self
@@ -87,14 +87,14 @@ fn every_test_case_is_reached_step_by_step() {
     assert_eq!(tests.len(), 23);
     for test in tests {
         let id = &test["id"];
-        let channel = match test["channel"].as_str() {
-            Some("citizen") => Channel::Citizen,
-            _ => Channel::Caseworker,
+        let caller = match test["channel"].as_str() {
+            Some("citizen") => Caller::Citizen,
+            _ => Caller::Caseworker,
         };
         let mut open = flat(&test["inputs"]);
         let mut dialog = Dialog {
             evaluator: &evaluator,
-            channel,
+            caller,
             case_id: None,
         };
         let mentioned: Map<String, Value> = open

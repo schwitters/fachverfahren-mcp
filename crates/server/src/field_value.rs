@@ -2,7 +2,7 @@
 
 use fachverfahren_expr::Value as ExprValue;
 use fachverfahren_rules::{
-    Channel, Field, FieldType, Given, Input, InputError, ListInput, Question,
+    Channel, Field, FieldType, Given, Input, InputError, ListInput, Question, comparable_text,
 };
 use rust_decimal::Decimal;
 use serde_json::{Number, Value, json};
@@ -41,11 +41,16 @@ pub(crate) fn accept(field: &Field, channel: Channel, value: &Value) -> Result<V
         FieldType::Quantity { .. } => number(&text, value).ok_or(ErrorCode::InvalidFormat)?,
         FieldType::Enum(enumeration) => {
             let text = wording::bare_name(&text).to_owned();
-            let known = enumeration
-                .values
-                .iter()
-                .find(|known| known.to_lowercase() == text.to_lowercase());
-            known.cloned().unwrap_or(text)
+            let same = |known: &&String| comparable_text(known) == comparable_text(&text);
+            let known = enumeration.values.iter().find(same).cloned();
+            // The staff may use the values themselves or any clear wording.
+            let by_wording = || {
+                let match_text = enumeration.match_text.as_ref()?;
+                let found = match_text.find(&text).map(str::to_owned);
+                found.filter(|_| channel == Channel::Caseworker)
+            };
+            let known = known.filter(|_| !is_worded(field, channel));
+            known.or_else(by_wording).unwrap_or(text)
         }
         FieldType::Date { .. } => wording::date(&text).map_or(text, |day| day.to_string()),
         FieldType::Text { .. } => text,
@@ -135,7 +140,7 @@ fn type_name(field: &Field, channel: Channel) -> &'static str {
 }
 
 /// Describes the accepted values for the model.
-pub(crate) fn expected(input: &Input) -> String {
+pub(crate) fn expected(input: &Input, channel: Channel) -> String {
     let Input::Field(field) = input else {
         return format!("Anzahl, höchstens {MAX_LIST_LENGTH}");
     };
@@ -165,7 +170,7 @@ pub(crate) fn expected(input: &Input) -> String {
             }
         }
         FieldType::Text { .. } => format!("Text mit höchstens {MAX_TEXT_LENGTH} Zeichen"),
-        FieldType::Enum(enumeration) if enumeration.match_text.is_some() => "Text".to_owned(),
+        FieldType::Enum(_) if is_worded(field, channel) => "Text".to_owned(),
         FieldType::Enum(enumeration) => format!("einer von: {}", enumeration.values.join(", ")),
     }
 }

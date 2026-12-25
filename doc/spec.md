@@ -33,7 +33,7 @@ Der Server besteht aus neun Komponenten. Jede hat genau eine Aufgabe und lässt 
 | Ausdrucksmaschine | rechnet Zahlen und Daten | eigener Parser, Dezimalzahlen, kein `eval` |
 | Regelauswerter | wertet einen Regelsatz mit Angaben aus | bedarfsgesteuert: fragt nur nach Angaben, die das Ergebnis braucht |
 | Fallspeicher | hält Fälle, Entwürfe und freigegebene Anträge | SQLite |
-| Rechteprüfung | Token zu Rolle und Kanal, Rechte je Objektart und Feld | vor jedem Werkzeugaufruf |
+| Rechteprüfung | Code zu Rolle und Kanal, Rechte je Objektart und Feld | vor jedem Werkzeugaufruf |
 | MCP-Schicht | die neun Werkzeuge | offizielles Rust-SDK für MCP, Transport Streamable HTTP |
 | Freigabeseite | zeigt einen Entwurf und nimmt die Freigabe entgegen | kleine Webseite am selben Server |
 | Protokoll | schreibt jeden Aufruf mit | JSONL, nur anhängend |
@@ -334,7 +334,7 @@ Regeln für die Werkzeuge:
 - Jede Werkzeugbeschreibung beantwortet drei Fragen: wann benutzen, wann nicht, was danach.
 - `entity` und `operation` sind Aufzählungen im Schema. `service` ist eine Aufzählung der geladenen Regelsätze.
 - `evaluate` führt die Angaben im Fall zusammen. Das Modell schickt nur neue oder geänderte Felder. `null` löscht ein Feld.
-- `answer` ist die Antwort der Person auf `next_question` in ihren eigenen Worten, ohne Feldnamen. Der Server weiß, wonach er gefragt hat, und ordnet sie zu. Das Modell muss keinen Pfad bilden. `inputs` dient der Korrektur früherer Angaben. Nennt `inputs` dasselbe Feld, gilt `inputs`.
+- `answer` ist die Antwort der Person auf `next_question` in ihren eigenen Worten, ohne Feldnamen. Der Server weiß, wonach er gefragt hat, und ordnet sie zu. Das Modell muss keinen Pfad bilden. `inputs` dient der Korrektur früherer Angaben. Nennt `inputs` dasselbe Feld, gilt `answer`: Das sind die Worte der Person.
 - Ist keine Frage offen, weist der Server `answer` mit `invalid_format` zurück.
 - Eindeutige Antworten liest der Server selbst: „Ja, privat“, „Nur einen“, „Der Hund ist am 1. Mai 2020 geboren“, „1.5.2020“, „Ein Pudel“. Alles, was Zweifel lässt („Mitte Mai“, „etwa“, zweistellige Jahre, zwei Daten), weist er zurück und fragt nach.
 - Die Pfade sind dieselben wie in `next_question.field`. Das erste Element einer Liste hat den Index 0.
@@ -478,37 +478,28 @@ Festlegungen:
 
 ## 7 Identität, Rollen und Kanäle
 
-Der Server setzt Rechte selbst durch, je Objektart und je Feld. Das Sprachmodell kommt mit einer Identität an und entscheidet über Rechte nichts.
+Der Server setzt Rechte selbst durch, je Objektart und je Feld. Das Sprachmodell entscheidet über Rechte nichts und erfährt den Code nicht.
 
-Identität: Ein Aufruf trägt entweder kein Token oder ein Bearer-JWT mit den Angaben `sub`, `role`, `exp` und `jti`. Im Prototyp genügt eine Signatur mit einem lokalen Geheimnis (HS256). Schlüssel erzeugt ein Kommandozeilenbefehl, die Webseite dafür kommt später.
+Das ist ein Machbarkeitsnachweis. Es gibt genau zwei Codes, beide fest im Programm (`crates/server/src/caller.rs`). Sie sind keine Geheimnisse und ersetzen keine Anmeldung. Echte Identitäten, Schlüsselverwaltung und Sperrliste gehören nicht zum Prototyp.
 
-| Rolle | Kanal | Darf |
-| --- | --- | --- |
-| `anonymous` (kein Token) | `citizen` | Leistungen und Begriffe lesen, `evaluate`, `calculate`, `calculate_date` |
-| `citizen_key` | `citizen` | zusätzlich eigene Fälle und Entwürfe lesen, `propose_submission` |
-| `caseworker` | `caseworker` | alle Fälle lesen, Felder mit `origin: human` setzen |
-
-Rechte liegen in einer eigenen Datei, getrennt vom Regelsatz:
-
-```yaml
-permissions:
-  service: { read: [anonymous, citizen_key, caseworker] }
-  term:    { read: [anonymous, citizen_key, caseworker] }
-  case:
-    read:  [citizen_key: own, caseworker: all]
-    write: [anonymous: by_case_id, citizen_key: own, caseworker: all]
-  draft:
-    read:   [citizen_key: own, caseworker: all]
-    create: [citizen_key]
-```
+| Rolle | Code | Kanal | Darf |
+| --- | --- | --- | --- |
+| `anonymous` | keiner | `citizen` | Leistungen, Begriffe und Vorschriften lesen, `evaluate`, `calculate`, `calculate_date` |
+| `citizen` | `buerger-demo` | `citizen` | zusätzlich eigene Fälle und Entwürfe lesen, `propose_submission` |
+| `caseworker` | `sachbearbeitung-demo` | `caseworker` | alle Fälle lesen und fortsetzen, Feststellungen treffen |
 
 Festlegungen:
 
+- Der Code kommt mit jedem Aufruf im HTTP-Kopf `Authorization: Bearer <Code>`. Ein falscher Code wird mit 401 und `key_invalid` abgewiesen, nicht als anonym behandelt.
 - Rechte auf Feldebene folgen aus `channel` im Regelsatz. Ein Feld außerhalb des eigenen Kanals fehlt in `describe_entity` und wird in `evaluate` mit einem Fehler abgewiesen.
-- Ein Fall gehört dem `sub`, der ihn angelegt hat. Ein anonymer Fall gehört niemandem und lässt sich mit einem Schlüssel übernehmen.
-- Ein abgelaufener oder widerrufener Schlüssel (`jti` auf der Sperrliste) wirkt sofort.
-- Die Freigabe ist keine Rolle eines Tokens. Sie ist nur über die Freigabeseite mit eigener Anmeldung möglich (Abschnitt 8).
-- Jeder Zugriff wird mit `sub`, Rolle und Werkzeug protokolliert.
+- Ein Fall gehört der Rolle, die ihn angelegt hat. Ein anonymer Fall gehört niemandem. Setzt ihn ein Bürger mit Code fort, gehört er ihm. Die Sachbearbeitung übernimmt Fälle nicht.
+- Fälle mit Eigentümer verfallen nicht. Die Frist von 24 Stunden gilt nur für anonyme.
+- Was die Sachbearbeitung eingetragen hat, kann ein Bürger nicht ändern oder löschen, auch nicht über den Eintrag der Liste.
+- `get_record` und `case` in `find_records` bietet der Server nur mit Code an. Die Suche sieht die letzten 200 Fälle an und nennt wartende zuerst.
+- Wer spricht, sagt der Server dem Modell in den Anweisungen bei `initialize`.
+- Bei `human_decides` erhält die Sachbearbeitung statt der Absage eine `next_question` mit den möglichen Werten, dazu `wording` und die Vorschrift in `law`. Ihre Antwort geht als `answer` zurück.
+- Feststellungen, nach denen nicht gefragt wurde, schickt das Modell in `inputs`. Entspricht der Wert der Vorgabe des Regelsatzes, speichert der Server ihn nicht als Feststellung: In Dialogtests trug das Modell solche Werte ungefragt ein.
+- Die Freigabe ist keine Rolle. Sie ist nur über die Freigabeseite mit eigener Anmeldung möglich (Abschnitt 8).
 
 ## 8 Entwurf und Freigabe
 
@@ -520,7 +511,7 @@ Ablauf:
 2. Der Server wertet den Fall erneut aus. Weicht das Ergebnis ab oder fehlen Angaben, antwortet er mit `result_changed` oder `case_not_computed`.
 3. Der Server legt einen Entwurf an: Kopie der Angaben, Ergebnis, Fassung, je Feld die Herkunft (`assistant` oder `citizen`).
 4. Die Antwort enthält `draft_id`, `approval_url` und `valid_until` (7 Tage).
-5. Der Bürger öffnet die Adresse im Browser und meldet sich an. Der MCP-Schlüssel wird dort nicht angenommen.
+5. Der Bürger öffnet die Adresse im Browser und meldet sich an. Der MCP-Code wird dort nicht angenommen.
 6. Die Seite zeigt alle Angaben in Klartext, markiert die vom Assistenten eingetragenen Felder und nennt Ergebnis und Fassung.
 7. Mit „Freigeben“ entsteht ein Antrag. Mit „Verwerfen“ wird der Entwurf geschlossen.
 
@@ -530,10 +521,10 @@ Festlegungen:
 
 - Die Anmeldung auf der Freigabeseite ist im Prototyp simuliert: ein Einmalcode, den der Server auf der Konsole ausgibt. Sie ist als austauschbares Modul gebaut, damit später Online-Ausweis oder Wallet an ihre Stelle treten.
 - Die `draft_id` ist nicht erratbar, gewährt allein aber nichts. Ohne Anmeldung zeigt die Seite keinen Inhalt.
-- Angemeldet sein muss derselbe `sub`, dem der Fall gehört.
+- Angemeldet sein muss der Bürger, dem der Fall gehört.
 - Hat sich die Fassung des Regelsatzes seit dem Entwurf geändert, lässt sich der Entwurf nicht freigeben. Die Seite fordert einen neuen Entwurf.
 - Offene Entwürfe stehen zusätzlich in einer Liste nach der Anmeldung, damit niemand einem Link aus einem Chat folgen muss.
-- Freigabe und Verwerfen werden protokolliert, mit `sub`, Zeit, `draft_id` und Fassung.
+- Freigabe und Verwerfen werden protokolliert, mit Rolle, Zeit, `draft_id` und Fassung.
 
 ## 9 Fehler und Protokoll
 
@@ -559,8 +550,8 @@ Jeder Fehler sagt dem Modell, wie es weitermachen soll. Ein Fehler ist nie ein S
 | `unknown_case` | `case_id` fehlt, ist verfallen oder gehört jemand anderem | neuen Fall beginnen |
 | `unknown_record` | Begriff, Entwurf oder anderer Datensatz nicht gefunden oder nicht zugänglich | `find_records` aufrufen |
 | `role_not_allowed` | Schlüssel ist gültig, die Rolle darf das aber nicht | nicht erneut versuchen, der Person den Grund nennen |
-| `key_required` | Werkzeug oder Datensatz verlangt einen Schlüssel | der Person sagen, wo sie einen Schlüssel erzeugt |
-| `key_invalid` | abgelaufen, widerrufen oder falsch signiert | neuen Schlüssel erzeugen lassen |
+| `key_required` | Werkzeug oder Datensatz verlangt einen Schlüssel | der Person sagen, dass sie sich anmelden muss |
+| `key_invalid` | unbekannter Code, HTTP-Status 401 | richtigen Code eingeben lassen |
 | `case_not_computed` | `propose_submission` vor Status `computed` | zuerst `evaluate` bis `computed` |
 | `result_changed` | erneute Auswertung bei `propose_submission` weicht ab | `evaluate` aufrufen und das neue Ergebnis nennen |
 | `no_version` | zum maßgeblichen Tag gilt kein Regelsatz | sagen, für welche Jahre es Regelsätze gibt |
@@ -572,7 +563,7 @@ Protokoll: Jeder Werkzeugaufruf und jede Aktion auf der Freigabeseite schreibt e
 | Feld | Inhalt |
 | --- | --- |
 | `time` | Zeitstempel in UTC |
-| `sub`, `role` | Identität und Rolle, bei anonymen Aufrufen `anonymous` |
+| `role` | Rolle, bei anonymen Aufrufen `anonymous` |
 | `tool` | Name des Werkzeugs oder der Seitenaktion |
 | `case_id`, `draft_id` | soweit vorhanden |
 | `version` | Regelsatz und Fassung |
@@ -619,10 +610,11 @@ Erwartete Beträge der Hundesteuer für 2026:
 Rechtetests, die fehlschlagen müssen:
 
 - Ein Aufruf im Kanal `citizen` setzt `gefaehrlich_nach_verhalten`.
-- Ein Schlüssel liest den Fall eines anderen `sub`.
+- Ein Bürger liest oder ändert den Fall der Sachbearbeitung.
 - `propose_submission` ohne Schlüssel.
-- Ein abgelaufener oder widerrufener Schlüssel ruft `get_record` auf.
-- Die Freigabeseite wird mit dem MCP-Schlüssel statt mit Anmeldung aufgerufen.
+- Ein falscher Code ruft ein Werkzeug auf.
+- Ein Bürger ändert eine Feststellung der Sachbearbeitung.
+- Die Freigabeseite wird mit dem MCP-Code statt mit Anmeldung aufgerufen.
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
@@ -650,7 +642,7 @@ Die Umsetzung läuft in sieben Abschnitten. Jeder endet mit grünen Tests und is
 3. **evaluate mit Fallspeicher.** Vier Status, eine Frage je Antwort, Zusammenführen der Angaben, Begründung, Antworttext. Fertig, wenn sich jeder Testfall Schritt für Schritt über einzelne Angaben erreichen lässt.
    Dazu gehört eine Chatseite zum Ausprobieren (`crates/chat`). Sie zeigt das Gespräch mit dem Modell und daneben jeden Werkzeugaufruf. Sie ist ein Entwicklungswerkzeug, kein Teil des Servers: Sie spricht ihn wie jeder andere MCP-Client an, hat keine Anmeldung und speichert nichts. Sie ist im lokalen Netz erreichbar (`0.0.0.0:8760`), der MCP-Server selbst bleibt auf den eigenen Rechner beschränkt.
 4. **Auskunftswerkzeuge.** `list_entities`, `describe_entity`, `explain_entity`, `find_records`. Alles aus dem Regelsatz erzeugt. Fertig, wenn kein Text zur Hundesteuer im Code steht.
-5. **Identität und Rechte.** JWT, Rollen, Kanäle, Rechte je Feld, `get_record`, Schlüsselbefehl, Sperrliste, Protokoll. Fertig, wenn die Rechtetests grün sind.
+5. **Rollen und Rechte.** Zwei feste Codes, Kanäle, Rechte je Feld, Eigentum an Fällen, `get_record`, Protokoll, Anmeldung auf der Chatseite. Fertig, wenn die Rechtetests grün sind.
 6. **Entwurf und Freigabe.** `propose_submission`, Freigabeseite mit simulierter Anmeldung, Verfall. Fertig, wenn ein Antrag nur über die Seite entstehen kann.
 7. **Dialogtests und zweiter Regelsatz.** 20 Dialoge mit dem kleinen Modell. Danach die Verwaltungsgebührensatzung als zweiter Regelsatz. Fertig, wenn der zweite Regelsatz ohne Änderung am Code läuft. Was dafür am Kern fehlt, wird als Erweiterung des Kerns festgehalten, nicht als Sonderfall im Code.
 

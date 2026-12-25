@@ -16,6 +16,8 @@ pub(crate) enum ErrorCode {
     ListConflict,
     NoVersion,
     InvalidExpression,
+    /// Only callers with a code may do this.
+    KeyRequired,
     /// The server failed; retrying with other arguments does not help.
     Internal,
 }

@@ -7,7 +7,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use fachverfahren_rules::{Catalog, Ruleset};
-use fachverfahren_server::{CaseStore, Evaluator, MCP_PATH, ServiceCatalog, Services, app};
+use fachverfahren_server::{
+    AuditLog, CaseStore, Evaluator, MCP_PATH, ServiceCatalog, Services, app,
+};
 
 /// Address to listen on, e.g. `127.0.0.1:8750`.
 const LISTEN_VARIABLE: &str = "FACHVERFAHREN_LISTEN";
@@ -18,6 +20,9 @@ const DEFAULT_RULESETS: &str = "doc";
 /// Database file for cases; created if it does not exist.
 const DATABASE_VARIABLE: &str = "FACHVERFAHREN_DATABASE";
 const DEFAULT_DATABASE: &str = "fachverfahren.db";
+/// Log of all tool calls; created if it does not exist.
+const LOG_VARIABLE: &str = "FACHVERFAHREN_LOG";
+const DEFAULT_LOG: &str = "protokoll.jsonl";
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
@@ -29,7 +34,12 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let rulesets = load_rulesets(Path::new(&rulesets))?;
     let database = env::var_os(DATABASE_VARIABLE).unwrap_or_else(|| DEFAULT_DATABASE.into());
     let store = CaseStore::open(Path::new(&database))?;
+    let log = env::var_os(LOG_VARIABLE).unwrap_or_else(|| DEFAULT_LOG.into());
+    let log = Path::new(&log);
+    let audit = AuditLog::open(log)
+        .map_err(|error| format!("{LOG_VARIABLE}={}: {error}", log.display()))?;
     let services = Services {
+        audit: Arc::new(audit),
         today: || chrono::Local::now().date_naive(),
         now: chrono::Utc::now,
         evaluator: Arc::new(Evaluator::new(ServiceCatalog::new(rulesets), store)),

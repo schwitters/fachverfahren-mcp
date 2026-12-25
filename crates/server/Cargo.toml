@@ -7,7 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = { workspace = true, features = ["clock", "serde"] }
 fachverfahren-expr = { path = "../expr" }
 fachverfahren-rules = { path = "../rules" }
