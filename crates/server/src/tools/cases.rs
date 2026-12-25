@@ -20,7 +20,7 @@ pub(crate) const ENTITY: &str = "case";
 const DEFAULT_LIMIT: usize = 10;
 const MAX_LIMIT: usize = 25;
 
-const DESCRIPTION: &str = "Zeigt einen gespeicherten Fall mit Angaben, Stand und Ergebnis. \
+const DESCRIPTION: &str = "Zeigt einen gespeicherten Fall mit Angaben, Stand, Ergebnis und dem Entwurf oder Antrag dazu (draft). \
 Benutze es, wenn die Person nach einem bestimmten Fall fragt; die id liefert find_records mit entity case. \
 Benutze es nicht für Begriffe, Leistungen und Vorschriften; dafür gibt es explain_entity. \
 Um den Fall fortzusetzen, rufe danach evaluate mit der id als case_id auf.";
@@ -77,7 +77,8 @@ pub(crate) fn get(
     require_code(caller)?;
     let input: GetArguments = arguments(input, "entity (case) und id")?;
     let evaluator = &services.evaluator;
-    evaluator.case(input.id.trim(), caller, (services.now)(), today)
+    let now = (services.now)();
+    evaluator.case(input.id.trim(), caller, now, today, &services.approval_url)
 }
 
 pub(crate) fn find(

@@ -36,6 +36,17 @@ pub(crate) fn value(value: &Value) -> String {
     }
 }
 
+/// Renders an input for people, or `None` if its wording says more.
+pub(crate) fn readable(value: &Value) -> Option<String> {
+    match value {
+        Value::Text(_) => None,
+        Value::Quantity(_, unit) if unit.is_none() => Some(bare_value(value)),
+        Value::Bool(_) | Value::Date(_) | Value::Quantity(..) | Value::Months(_) => {
+            Some(self::value(value))
+        }
+    }
+}
+
 /// Renders a value for a template that names the unit itself, e.g. `1.800`.
 pub(crate) fn bare_value(value: &Value) -> String {
     let Value::Quantity(number, unit) = value else {

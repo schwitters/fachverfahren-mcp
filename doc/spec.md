@@ -308,13 +308,13 @@ Der Server bietet genau neun Werkzeuge. Alle Argumente sind flach. `inputs` in `
 
 | Werkzeug | Argumente | Zugang | Liefert |
 | --- | --- | --- | --- |
-| `list_entities` | keine | offen | Objektarten: `service`, `term`, `provision`, `case`, `draft` |
+| `list_entities` | keine | offen | Objektarten: `service`, `term`, `provision`, mit Code auch `case` |
 | `describe_entity` | `entity`, `id` (optional) | offen | Felder der Objektart. Mit `id` einer Leistung: die Eingaben für den Kanal des Aufrufers |
 | `explain_entity` | `entity`, `id` | offen | geprüfter Klartext mit Fundstelle, Fassung und Stand |
 | `find_records` | `entity`, `search` (optional), `limit` (höchstens 25, Vorgabe 10) | offen für `service`, `term` und `provision`, sonst Schlüssel | Trefferliste mit `id` und einer Zeile Beschreibung |
-| `get_record` | `entity`, `id` | Schlüssel für `case` und `draft` | ein Datensatz, nur erlaubte Felder |
+| `get_record` | `entity`, `id` | Schlüssel | ein Fall mit seinem letzten Entwurf, nur erlaubte Felder |
 | `evaluate` | `service`, `answer` (optional), `inputs` (optional), `case_id` (optional), `as_of` (optional) | offen | einen von vier Status (Abschnitt 6) |
-| `propose_submission` | `case_id` | Schlüssel | `draft_id`, `approval_url`, `valid_until` |
+| `propose_submission` | `case_id` | Bürger-Code | `draft_id`, `approval_url`, `valid_until` |
 | `calculate` | `expression` | offen | Ergebnis des Ausdrucks, gekennzeichnet als eigene Rechnung |
 | `calculate_date` | `operation`, `date`, `amount`, `unit`, `date2` (je nach Operation) | offen | ein Datum oder eine Zahl |
 
@@ -327,7 +327,6 @@ Die Auskunftswerkzeuge:
 - `provision` ist eine Vorschrift im Wortlaut. `id` ist die Fundstelle, etwa `§ 5 Abs. 2` oder `§ 6 Nr. 1`. Die Suche durchsucht Überschriften und Text.
 - Die Erklärung eines Begriffs trägt den Wortlaut seiner Fundstelle in `law`.
 - `describe_entity` zeigt nur Felder, die der Kanal des Aufrufers setzen darf.
-- `case` und `draft` kommen mit den Abschnitten 5 und 6 dazu.
 
 Regeln für die Werkzeuge:
 
@@ -485,7 +484,7 @@ Das ist ein Machbarkeitsnachweis. Es gibt genau zwei Codes, beide fest im Progra
 | Rolle | Code | Kanal | Darf |
 | --- | --- | --- | --- |
 | `anonymous` | keiner | `citizen` | Leistungen, Begriffe und Vorschriften lesen, `evaluate`, `calculate`, `calculate_date` |
-| `citizen` | `buerger-demo` | `citizen` | zusätzlich eigene Fälle und Entwürfe lesen, `propose_submission` |
+| `citizen` | `buerger-demo` | `citizen` | zusätzlich eigene Fälle mit ihren Entwürfen lesen, `propose_submission` |
 | `caseworker` | `sachbearbeitung-demo` | `caseworker` | alle Fälle lesen und fortsetzen, Feststellungen treffen |
 
 Festlegungen:
@@ -497,7 +496,7 @@ Festlegungen:
 - Was die Sachbearbeitung eingetragen hat, kann ein Bürger nicht ändern oder löschen, auch nicht über den Eintrag der Liste.
 - `get_record` und `case` in `find_records` bietet der Server nur mit Code an. Die Suche sieht die letzten 200 Fälle an und nennt wartende zuerst.
 - Wer spricht, sagt der Server dem Modell in den Anweisungen bei `initialize`.
-- Bei `human_decides` erhält die Sachbearbeitung statt der Absage eine `next_question` mit den möglichen Werten, dazu `wording` und die Vorschrift in `law`. Ihre Antwort geht als `answer` zurück.
+- Bei `human_decides` erhält die Sachbearbeitung statt der Absage eine `next_question` mit den möglichen Werten, dazu `wording` und die Vorschrift in `law`. Als `answer` geht nur die Bezeichnung zurück, für die sie sich entscheidet. Nennt ein ganzer Satz mehrere Werte, rät der Server nicht, sondern fragt nach.
 - Feststellungen, nach denen nicht gefragt wurde, schickt das Modell in `inputs`. Entspricht der Wert der Vorgabe des Regelsatzes, speichert der Server ihn nicht als Feststellung: In Dialogtests trug das Modell solche Werte ungefragt ein.
 - Die Freigabe ist keine Rolle. Sie ist nur über die Freigabeseite mit eigener Anmeldung möglich (Abschnitt 8).
 
@@ -507,23 +506,27 @@ Ein Antrag entsteht nur durch die Freigabe des Bürgers auf einer Seite der Stad
 
 Ablauf:
 
-1. `propose_submission(case_id)` verlangt einen Schlüssel und einen Fall mit Status `computed`.
-2. Der Server wertet den Fall erneut aus. Weicht das Ergebnis ab oder fehlen Angaben, antwortet er mit `result_changed` oder `case_not_computed`.
-3. Der Server legt einen Entwurf an: Kopie der Angaben, Ergebnis, Fassung, je Feld die Herkunft (`assistant` oder `citizen`).
-4. Die Antwort enthält `draft_id`, `approval_url` und `valid_until` (7 Tage).
+1. `propose_submission(case_id)` verlangt den Bürger-Code und einen Fall mit Status `computed`.
+2. Der Server wertet den Fall erneut aus. Gibt es kein Ergebnis, antwortet er mit `case_not_computed`. Weicht es von dem ab, das der Bürger zuletzt über `evaluate` oder `get_record` bekommen hat, antwortet er mit `result_changed`. So gelangt kein Ergebnis in einen Entwurf, das zum Beispiel die Sachbearbeitung inzwischen geändert hat.
+3. Der Server legt einen Entwurf an: Kopie der Angaben, Ergebnis, Annahmen, Fassung, je Angabe die Herkunft (`assistant` oder `caseworker`).
+4. Die Antwort enthält `status`, `draft_id`, `approval_url`, `valid_until` (7 Tage) und `answer_text` mit Ergebnis und Adresse.
 5. Der Bürger öffnet die Adresse im Browser und meldet sich an. Der MCP-Code wird dort nicht angenommen.
-6. Die Seite zeigt alle Angaben in Klartext, markiert die vom Assistenten eingetragenen Felder und nennt Ergebnis und Fassung.
-7. Mit „Freigeben“ entsteht ein Antrag. Mit „Verwerfen“ wird der Entwurf geschlossen.
+6. Die Seite zeigt alle Angaben in Klartext, bei jeder, wer sie eingetragen hat, dazu Ergebnis, Annahmen und Fassung.
+7. Mit „Freigeben“ entsteht ein Antrag mit eigener Nummer. Mit „Verwerfen“ wird der Entwurf geschlossen.
 
-Zustände eines Entwurfs: `created`, dann `approved`, `discarded` oder `expired`. Ein Entwurf wird nie geändert. Eine Korrektur ist ein neuer Entwurf.
+Zustände eines Entwurfs: `created`, dann `approved`, `discarded` oder `expired`. Der Inhalt eines Entwurfs wird nie geändert. Eine Korrektur ist ein neuer Entwurf.
 
 Festlegungen:
 
-- Die Anmeldung auf der Freigabeseite ist im Prototyp simuliert: ein Einmalcode, den der Server auf der Konsole ausgibt. Sie ist als austauschbares Modul gebaut, damit später Online-Ausweis oder Wallet an ihre Stelle treten.
+- Die Seite hat eine eigene Adresse (`FACHVERFAHREN_APPROVAL_LISTEN`, Vorgabe `0.0.0.0:8770`). Der MCP-Zugang bleibt auf den eigenen Rechner beschränkt. `FACHVERFAHREN_APPROVAL_URL` nennt die Adresse, unter der Bürger die Seite erreichen; sie steht in `approval_url`.
+- Die Anmeldung ist im Prototyp simuliert: ein fester Code (`freigabe-demo`), der kein Geheimnis ist. Sie steckt in einem eigenen Modul (`crates/server/src/approval/sign_in.rs`), damit später Online-Ausweis oder Wallet an ihre Stelle treten. Eine Sitzung dauert 30 Minuten.
 - Die `draft_id` ist nicht erratbar, gewährt allein aber nichts. Ohne Anmeldung zeigt die Seite keinen Inhalt.
 - Angemeldet sein muss der Bürger, dem der Fall gehört.
-- Hat sich die Fassung des Regelsatzes seit dem Entwurf geändert, lässt sich der Entwurf nicht freigeben. Die Seite fordert einen neuen Entwurf.
+- Die Seite kommt ohne JavaScript aus und nimmt Formulare nur von sich selbst an.
+- Gibt der Regelsatz inzwischen eine andere Fassung oder ein anderes Ergebnis, lässt sich der Entwurf nicht freigeben. Die Seite fordert einen neuen Entwurf.
+- Je Fall ist höchstens ein Entwurf offen. Ein neuer schließt den alten. Ruft das Modell `propose_submission` ohne Änderung noch einmal auf, erhält es denselben Entwurf oder den Hinweis, dass der Antrag schon freigegeben ist.
 - Offene Entwürfe stehen zusätzlich in einer Liste nach der Anmeldung, damit niemand einem Link aus einem Chat folgen muss.
+- Den Stand des letzten Entwurfs nennt `get_record` beim Fall unter `draft`, auch der Sachbearbeitung. Eine eigene Objektart für Entwürfe gibt es nicht.
 - Freigabe und Verwerfen werden protokolliert, mit Rolle, Zeit, `draft_id` und Fassung.
 
 ## 9 Fehler und Protokoll
@@ -548,7 +551,7 @@ Jeder Fehler sagt dem Modell, wie es weitermachen soll. Ein Fehler ist nie ein S
 | `value_not_allowed` | Wert steht nicht in der Aufzählung | erlaubte Werte nennen |
 | `unknown_service` | kein Regelsatz mit dieser Kennung | `find_records` für `service` aufrufen |
 | `unknown_case` | `case_id` fehlt, ist verfallen oder gehört jemand anderem | neuen Fall beginnen |
-| `unknown_record` | Begriff, Entwurf oder anderer Datensatz nicht gefunden oder nicht zugänglich | `find_records` aufrufen |
+| `unknown_record` | Begriff, Fall oder anderer Datensatz nicht gefunden oder nicht zugänglich | `find_records` aufrufen |
 | `role_not_allowed` | Schlüssel ist gültig, die Rolle darf das aber nicht | nicht erneut versuchen, der Person den Grund nennen |
 | `key_required` | Werkzeug oder Datensatz verlangt einen Schlüssel | der Person sagen, dass sie sich anmelden muss |
 | `key_invalid` | unbekannter Code, HTTP-Status 401 | richtigen Code eingeben lassen |

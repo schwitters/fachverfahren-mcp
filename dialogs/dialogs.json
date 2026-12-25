@@ -343,5 +343,49 @@
       ]
     },
     "after_list": "Zeig mir diesen Fall."
+  },
+  {
+    "id": "antrag",
+    "code": "buerger-demo",
+    "start": "Hallo, was kostet mich die Hundesteuer für meinen Hund?",
+    "told": [
+      "hunde"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Labrador."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Juli 2022."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. April 2022."
+      ]
+    },
+    "then": [
+      "Gut, dann möchte ich den Antrag jetzt stellen."
+    ],
+    "expect": {
+      "tool": "propose_submission",
+      "status": "created",
+      "mentions": [
+        "/drafts/d_"
+      ]
+    }
   }
 ]

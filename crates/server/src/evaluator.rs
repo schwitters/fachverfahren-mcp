@@ -11,13 +11,19 @@ use crate::answer;
 use crate::caller::Caller;
 use crate::case_inputs::{CaseInputs, Stored};
 use crate::case_store::{Case, CaseStore, StoredCase};
+use crate::drafting;
 use crate::field_value;
 use crate::merge::merge;
 use crate::services::ServiceCatalog;
 use crate::tool_error::{ErrorCode, ToolError};
+use crate::tools::propose;
 
 /// How many of the latest cases a search looks at. Each is evaluated anew.
 const MAX_SEARCHED_CASES: u32 = 200;
+
+/// Comes with a citizen's result, because models like to offer more.
+const AFTER_A_RESULT: &str = "Gib answer_text wieder. Nur wenn die Person ausdrücklich einen Antrag \
+stellen will, rufe propose_submission mit dieser case_id auf.";
 
 /// One call of `evaluate`.
 #[derive(Debug)]
@@ -40,7 +46,7 @@ pub struct Request<'a> {
 #[derive(Debug)]
 pub struct Evaluator {
     pub(crate) services: ServiceCatalog,
-    store: CaseStore,
+    pub(crate) store: CaseStore,
 }
 
 impl Evaluator {
@@ -110,8 +116,13 @@ impl Evaluator {
             return Err(error.case_id(case_id));
         }
         let mut answer = self
-            .answer(request.caller, newest, &case, today)
+            .version(newest, &case, today)
+            .and_then(|ruleset| self.answer(request.caller, ruleset, &case))
             .map_err(|error| error.case_id(case_id.as_str()))?;
+        self.remember_shown(request.caller, &case_id, &answer)?;
+        if request.caller == Caller::Citizen && drafting::is_computed(&answer) {
+            answer.insert("hint".to_owned(), json!(AFTER_A_RESULT));
+        }
         answer.insert("case_id".to_owned(), json!(case_id));
         answer.insert("today".to_owned(), json!(today.to_string()));
         answer.insert("binding".to_owned(), json!(false));
@@ -127,14 +138,40 @@ impl Evaluator {
         Ok(Value::Object(answer))
     }
 
-    fn answer(
+    /// Notes that the citizen gets to know a result; only such a result can
+    /// become a draft.
+    fn remember_shown(
         &self,
         caller: Caller,
-        newest: &Ruleset,
+        case_id: &str,
+        answer: &Map<String, Value>,
+    ) -> Result<(), ToolError> {
+        if caller != Caller::Citizen || !drafting::is_computed(answer) {
+            return Ok(());
+        }
+        let fingerprint = drafting::fingerprint(answer);
+        let noted = self.store.remember_shown(case_id, &fingerprint);
+        noted.map_err(|error| internal(&error))
+    }
+
+    /// The ruleset that applies to a case of a service.
+    pub(crate) fn ruleset(
+        &self,
+        service: &str,
         case: &Case,
         today: NaiveDate,
+    ) -> Result<&Ruleset, ToolError> {
+        let newest = self.services.newest(service);
+        let newest = newest.ok_or_else(|| self.unknown_service(service))?;
+        self.version(newest, case, today)
+    }
+
+    pub(crate) fn answer(
+        &self,
+        caller: Caller,
+        ruleset: &Ruleset,
+        case: &Case,
     ) -> Result<Map<String, Value>, ToolError> {
-        let ruleset = self.version(newest, case, today)?;
         let inputs = restore(ruleset, &case.inputs);
         let outcome: Outcome = Evaluation::new(ruleset, &inputs)
             .outcome()
@@ -150,19 +187,18 @@ impl Evaluator {
         Ok(answer)
     }
 
-    /// Shows a stored case without changing it.
-    pub(crate) fn case(
+    /// A stored case, if the caller may see it.
+    pub(crate) fn stored_case(
         &self,
         id: &str,
         caller: Caller,
         now: DateTime<Utc>,
-        today: NaiveDate,
-    ) -> Result<Value, ToolError> {
+    ) -> Result<StoredCase, ToolError> {
         let found = self
             .store
             .get(id, caller, now)
             .map_err(|error| internal(&error))?;
-        let stored = found.ok_or_else(|| {
+        found.ok_or_else(|| {
             ToolError::new(
                 ErrorCode::UnknownRecord,
                 "Diesen Fall gibt es nicht, oder die Person darf ihn nicht sehen. \
@@ -170,8 +206,25 @@ impl Evaluator {
             )
             .field("id")
             .received(json!(id))
-        })?;
+        })
+    }
+
+    /// Shows a stored case without changing it, with the latest draft.
+    pub(crate) fn case(
+        &self,
+        id: &str,
+        caller: Caller,
+        now: DateTime<Utc>,
+        today: NaiveDate,
+        approval_url: &str,
+    ) -> Result<Value, ToolError> {
+        let stored = self.stored_case(id, caller, now)?;
         let mut answer = self.show(&stored, caller, today)?;
+        self.remember_shown(caller, id, &answer)?;
+        let draft = self.store.latest_draft(id, now);
+        if let Some(draft) = draft.map_err(|error| internal(&error))? {
+            answer.insert("draft".to_owned(), propose::overview(&draft, approval_url));
+        }
         answer.insert("today".to_owned(), json!(today.to_string()));
         answer.insert("binding".to_owned(), json!(false));
         Ok(Value::Object(answer))
@@ -222,9 +275,8 @@ impl Evaluator {
         today: NaiveDate,
     ) -> Result<Map<String, Value>, ToolError> {
         let service = stored.service.as_str();
-        let newest = self.services.newest(service);
-        let newest = newest.ok_or_else(|| self.unknown_service(service))?;
-        let mut answer = self.answer(caller, newest, &stored.case, today)?;
+        let ruleset = self.ruleset(service, &stored.case, today)?;
+        let mut answer = self.answer(caller, ruleset, &stored.case)?;
         let owner = stored.owner.as_deref().unwrap_or("anonymous");
         answer.insert("case_id".to_owned(), json!(stored.id));
         answer.insert("service".to_owned(), json!(service));
@@ -371,7 +423,7 @@ fn unknown_case(case_id: Option<&str>) -> ToolError {
     .received(json!(case_id))
 }
 
-fn internal(error: &dyn std::error::Error) -> ToolError {
+pub(crate) fn internal(error: &dyn std::error::Error) -> ToolError {
     eprintln!("evaluate failed: {error}");
     ToolError::new(
         ErrorCode::Internal,

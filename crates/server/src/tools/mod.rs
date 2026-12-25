@@ -5,6 +5,7 @@ pub(crate) mod calculate_date;
 pub(crate) mod cases;
 pub(crate) mod entities;
 pub(crate) mod evaluate;
+pub(crate) mod propose;
 
 use rmcp::model::JsonObject;
 use serde::de::DeserializeOwned;

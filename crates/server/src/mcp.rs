@@ -12,7 +12,7 @@ use serde_json::json;
 
 use crate::Services;
 use crate::caller::Caller;
-use crate::tools::{calculate, calculate_date, cases, entities, evaluate};
+use crate::tools::{calculate, calculate_date, cases, entities, evaluate, propose};
 
 const SERVER_NAME: &str = "fachverfahren-mcp";
 
@@ -32,14 +32,16 @@ impl McpServer {
 
     fn tools(&self, caller: Caller) -> Vec<Tool> {
         let reading = || ToolAnnotations::new().read_only(true).open_world(false);
-        let evaluation = ToolAnnotations::new()
-            .read_only(false)
-            .destructive(false)
-            .open_world(false);
+        let writing = || {
+            ToolAnnotations::new()
+                .read_only(false)
+                .destructive(false)
+                .open_world(false)
+        };
         let services = &self.services.evaluator.services;
         let today = (self.services.today)();
         let mut tools = vec![
-            evaluate::definition(services, caller).with_annotations(evaluation),
+            evaluate::definition(services, caller).with_annotations(writing()),
             calculate::definition().with_annotations(reading()),
             calculate_date::definition().with_annotations(reading()),
         ];
@@ -48,6 +50,9 @@ impl McpServer {
         }
         if caller != Caller::Anonymous {
             tools.push(cases::definition().with_annotations(reading()));
+        }
+        if caller == Caller::Citizen {
+            tools.push(propose::definition().with_annotations(writing()));
         }
         tools
     }
@@ -124,6 +129,7 @@ impl ServerHandler for McpServer {
             cases::GET => cases::get(input, &self.services, caller, today),
             entities::FIND => entities::find(input, services, today),
             evaluate::NAME => evaluate::call(input, &self.services, caller, today),
+            propose::NAME => propose::call(input, &self.services, caller, today),
             _ => return Err(ErrorData::method_not_found::<CallToolRequestMethod>()),
         };
         let (failed, answer) = match outcome {

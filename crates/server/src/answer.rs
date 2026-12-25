@@ -18,8 +18,9 @@ warte auf ihre Antwort. Beantworte sie nie selbst, auch nicht mit einer nahelieg
 /// The same for findings, which are up to the staff.
 const ASK_THE_STAFF: &str = "Diese Feststellung trifft die Sachbearbeitung, mit der du gerade \
 sprichst. Hat sie noch nicht entschieden, nenne ihr die Angabe aus wording und die Vorschrift aus law, \
-stelle ihr die Frage aus next_question mit den möglichen Werten und warte. Schicke dann ihre \
-Entscheidung sofort als answer an evaluate, mit case_id. Erst dieser Aufruf speichert sie; \
+stelle ihr die Frage aus next_question mit den möglichen Werten und warte. Schicke dann \
+sofort die Bezeichnung, für die sie sich entscheidet, als answer an evaluate, mit case_id, ohne den \
+Satz und die Begründung darum herum. Erst dieser Aufruf speichert sie; \
 sage vorher nie, sie sei eingetragen. Entscheide nie selbst.";
 
 /// The part of the answer that depends on the outcome.

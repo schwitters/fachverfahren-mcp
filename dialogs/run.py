@@ -152,6 +152,8 @@ class Dialog:
         # Calls of somebody else before the dialog, e.g. a citizen's case.
         for name, arguments in self.spec.get("setup", []):
             Mcp(self.mcp.url).request("tools/call", {"name": name, "arguments": arguments})
+        # What the person says once their question is answered.
+        then = list(self.spec.get("then", []))
         for _ in range(MAX_TURNS):
             text = self.model_turn()
             if text is None:
@@ -160,6 +162,12 @@ class Dialog:
             # A list of cases is a proper answer; the person then picks one.
             if self.calls and self.calls[-1][0] == "find_records" and "after_list" in self.spec:
                 self.messages.append({"role": "user", "content": self.spec["after_list"]})
+                continue
+            if field is None and then:
+                # Nothing the person has yet to ask for may have happened.
+                if self.spec["expect"]["tool"] in [name for name, _, _ in self.calls]:
+                    self.problems.append(f"ungefragt {self.spec['expect']['tool']}")
+                self.messages.append({"role": "user", "content": then.pop(0)})
                 continue
             if field is None:
                 self.check_end(text)

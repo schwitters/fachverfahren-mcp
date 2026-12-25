@@ -2,6 +2,9 @@
 
 #![cfg(test)]
 
+#[path = "http/approval.rs"]
+mod approval;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -9,6 +12,7 @@ use chrono::{DateTime, NaiveDate};
 use fachverfahren_rules::Ruleset;
 use fachverfahren_server::{
     AuditLog, CASEWORKER_CODE, CITIZEN_CODE, CaseStore, Evaluator, ServiceCatalog, Services, app,
+    approval_app,
 };
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -28,6 +32,8 @@ fn log_path(port: u16) -> PathBuf {
 
 struct Client {
     port: u16,
+    /// The port of the approval page.
+    approval_port: u16,
     /// Header line that identifies the caller, if any.
     authorization: String,
 }
@@ -38,8 +44,13 @@ impl Client {
     }
 
     async fn with(rulesets: Vec<Ruleset>) -> Self {
+        Self::with_store(rulesets, CaseStore::in_memory().unwrap()).await
+    }
+
+    async fn with_store(rulesets: Vec<Ruleset>, store: CaseStore) -> Self {
         let services = ServiceCatalog::new(rulesets);
-        let store = CaseStore::in_memory().unwrap();
+        let approval_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let approval_port = approval_listener.local_addr().unwrap().port();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         std::fs::write(log_path(port), "").unwrap();
@@ -48,10 +59,14 @@ impl Client {
             today: || NaiveDate::from_ymd_opt(2026, 12, 25).unwrap(),
             now: || DateTime::UNIX_EPOCH,
             evaluator: Arc::new(Evaluator::new(services, store)),
+            approval_url: "http://approval.test".into(),
         };
+        let page = approval_app(services.clone());
+        tokio::spawn(async move { axum::serve(approval_listener, page).await });
         tokio::spawn(async move { axum::serve(listener, app(services)).await });
         Self {
             port,
+            approval_port,
             authorization: String::new(),
         }
     }
@@ -60,6 +75,7 @@ impl Client {
     fn with_code(&self, code: &str) -> Self {
         Self {
             port: self.port,
+            approval_port: self.approval_port,
             authorization: format!("Authorization: Bearer {code}\r\n"),
         }
     }
@@ -728,6 +744,22 @@ async fn the_staff_decide_and_the_citizen_sees_the_result() {
         assert!(failed);
         assert_eq!(error["error"], "field_not_allowed");
     }
+}
+
+#[tokio::test]
+async fn a_decision_that_names_two_breeds_is_not_guessed() {
+    let citizen = Client::start().await.with_code(CITIZEN_CODE);
+    let staff = citizen.with_code(CASEWORKER_CODE);
+    let arguments = json!({
+        "service": "calw.hundesteuer",
+        "case_id": undecided_case(&citizen).await,
+        "answer": "Die Mutter ist ein Bullterrier. Ordne ihn als Amstaff-Mischling ein.",
+    });
+    let (failed, error) = staff.call("evaluate", arguments).await;
+    assert!(failed);
+    assert_eq!(error["error"], "value_not_allowed");
+    let hint = error["hint"].as_str().unwrap();
+    assert!(hint.contains("nur die Bezeichnung"), "{hint}");
 }
 
 #[tokio::test]

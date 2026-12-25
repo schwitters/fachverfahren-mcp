@@ -110,6 +110,7 @@ const EXAMPLES = {
   ],
   citizen: [
     "Was zahle ich 2026 für meinen Staffordshire-Mischling?",
+    "Ich möchte für meinen Hund einen Antrag stellen.",
     "Welche Fälle habe ich gespeichert?",
   ],
   caseworker: [
@@ -135,11 +136,24 @@ function element(tag, className, text) {
   return node;
 }
 
+function link(address) {
+  const node = element("a", "", address);
+  node.href = address;
+  node.target = "_blank";
+  node.rel = "noopener";
+  return node;
+}
+
 function say(className, text) {
   const node = element("p", "message " + className);
   // Models write **bold**; everything else stays plain text.
-  text.split("**").forEach((part, index) =>
-    node.append(index % 2 ? element("strong", "", part) : part));
+  text.split("**").forEach((part, index) => {
+    const target = index % 2 ? element("strong") : document.createDocumentFragment();
+    // The odd parts are addresses, without punctuation after them.
+    part.split(/(https?:\/\/[\w.:/-]*[\w/])/).forEach((piece, place) =>
+      target.append(place % 2 ? link(piece) : piece));
+    node.append(target);
+  });
   chat.append(node);
   chat.scrollTop = chat.scrollHeight;
   return node;

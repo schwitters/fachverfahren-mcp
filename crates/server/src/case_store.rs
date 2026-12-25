@@ -4,7 +4,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::caller::Caller;
 use crate::case_inputs::CaseInputs;
+use crate::draft_store;
 
 /// How long an anonymous case is kept after its last change.
 const LIFETIME: TimeDelta = TimeDelta::hours(24);
@@ -19,8 +20,11 @@ const LIFETIME: TimeDelta = TimeDelta::hours(24);
 /// Anonymous cases kept at most; the ones unused for longest are dropped first.
 const MAX_CASES: u32 = 10_000;
 
-/// Random bytes in a case identifier (80 bits).
-const CASE_ID_BYTES: usize = 10;
+/// The start of every case identifier.
+const CASE_PREFIX: &str = "c_";
+
+/// Random bytes in an identifier (80 bits).
+const ID_BYTES: usize = 10;
 
 /// Linux' cryptographically secure random source.
 const RANDOM_SOURCE: &str = "/dev/urandom";
@@ -38,9 +42,9 @@ const SCHEMA: &str = "
     CREATE INDEX IF NOT EXISTS cases_changed_at ON cases (changed_at);
 ";
 
-/// Databases from before cases had owners lack the column.
-const HAS_OWNER: &str = "SELECT count(*) FROM pragma_table_info('cases') WHERE name = 'owner'";
-const ADD_OWNER: &str = "ALTER TABLE cases ADD COLUMN owner TEXT";
+/// Columns that databases of earlier versions lack.
+const ADDED_COLUMNS: [&str; 2] = ["owner", "shown"];
+const HAS_COLUMN: &str = "SELECT count(*) FROM pragma_table_info('cases') WHERE name = ?1";
 
 /// Why the store failed.
 #[derive(Debug, thiserror::Error)]
@@ -81,6 +85,8 @@ pub(crate) struct StoredCase {
     pub(crate) owner: Option<String>,
     pub(crate) changed_at: DateTime<Utc>,
     pub(crate) case: Case,
+    /// The result the citizen was told last.
+    pub(crate) shown: Option<String>,
 }
 
 /// Cases by identifier.
@@ -119,13 +125,27 @@ impl CaseStore {
 
     fn prepare(connection: Connection) -> Result<Self, StoreError> {
         connection.execute_batch(SCHEMA)?;
-        let columns: u32 = connection.query_row(HAS_OWNER, [], |row| row.get(0))?;
-        if columns == 0 {
-            connection.execute(ADD_OWNER, [])?;
+        connection.execute_batch(draft_store::SCHEMA)?;
+        for column in ADDED_COLUMNS {
+            let found: u32 = connection.query_row(HAS_COLUMN, [column], |row| row.get(0))?;
+            if found == 0 {
+                connection.execute(&format!("ALTER TABLE cases ADD COLUMN {column} TEXT"), [])?;
+            }
         }
         Ok(Self {
             connection: Mutex::new(connection),
         })
+    }
+
+    pub(crate) fn connection(&self) -> MutexGuard<'_, Connection> {
+        self.connection.lock().expect("connection poisoned")
+    }
+
+    /// Remembers which result the citizen was told.
+    pub(crate) fn remember_shown(&self, id: &str, result: &str) -> Result<(), StoreError> {
+        let update = "UPDATE cases SET shown = ?2 WHERE id = ?1";
+        self.connection().execute(update, [id, result])?;
+        Ok(())
     }
 
     /// Creates a case or changes an existing one, and returns its identifier
@@ -143,7 +163,7 @@ impl CaseStore {
         now: DateTime<Utc>,
         change: impl FnOnce(&mut Case) -> T,
     ) -> Result<Option<(String, Case, T)>, StoreError> {
-        let mut connection = self.connection.lock().expect("connection poisoned");
+        let mut connection = self.connection();
         // Dropping the transaction without commit rolls it back.
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         transaction.execute(
@@ -169,7 +189,7 @@ impl CaseStore {
                 (id.to_owned(), owner, serde_json::from_str(&content)?)
             }
             None => (
-                new_case_id().map_err(StoreError::Random)?,
+                new_id(CASE_PREFIX).map_err(StoreError::Random)?,
                 caller.owner().map(str::to_owned),
                 Case::default(),
             ),
@@ -217,9 +237,9 @@ impl CaseStore {
         now: DateTime<Utc>,
         limit: u32,
     ) -> Result<Vec<StoredCase>, StoreError> {
-        let connection = self.connection.lock().expect("connection poisoned");
+        let connection = self.connection();
         let mut statement = connection.prepare(
-            "SELECT id, service, owner, changed_at, content FROM cases
+            "SELECT id, service, owner, changed_at, content, shown FROM cases
              WHERE (?1 IS NULL OR id = ?1) AND (?2 OR owner = ?3)
                AND (owner IS NOT NULL OR changed_at >= ?4)
              ORDER BY changed_at DESC, rowid DESC LIMIT ?5",
@@ -236,6 +256,7 @@ impl CaseStore {
                 owner: row.get(2)?,
                 changed_at: DateTime::from_timestamp(row.get(3)?, 0).unwrap_or_default(),
                 case: serde_json::from_str(&content)?,
+                shown: row.get(5)?,
             });
         }
         Ok(cases)
@@ -247,11 +268,12 @@ fn oldest(now: DateTime<Utc>) -> i64 {
     now.checked_sub_signed(LIFETIME).unwrap_or(now).timestamp()
 }
 
-fn new_case_id() -> Result<String, io::Error> {
-    let mut bytes = [0_u8; CASE_ID_BYTES];
+/// An identifier nobody can guess.
+pub(crate) fn new_id(prefix: &str) -> Result<String, io::Error> {
+    let mut bytes = [0_u8; ID_BYTES];
     File::open(RANDOM_SOURCE)?.read_exact(&mut bytes)?;
     let digits: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-    Ok(format!("c_{digits}"))
+    Ok(format!("{prefix}{digits}"))
 }
 
 #[cfg(test)]
@@ -300,7 +322,7 @@ mod tests {
     #[test]
     fn cases_survive_a_restart_and_are_private() {
         use std::os::unix::fs::PermissionsExt;
-        let path = std::env::temp_dir().join(format!("{}.db", new_case_id().unwrap()));
+        let path = std::env::temp_dir().join(format!("{}.db", new_id(CASE_PREFIX).unwrap()));
         let day = NaiveDate::from_ymd_opt(2026, 1, 1);
         let store = CaseStore::open(&path).unwrap();
         let set_day = |case: &mut Case| case.as_of = day;

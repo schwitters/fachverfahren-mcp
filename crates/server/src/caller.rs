@@ -83,11 +83,13 @@ impl Caller {
     pub(crate) fn instructions(self) -> &'static str {
         match self {
             Self::Anonymous => {
-                "Die Person ist nicht angemeldet. Gespeicherte Fälle sieht sie erst nach der Anmeldung."
+                "Die Person ist nicht angemeldet. Fälle speichern und einen Antrag stellen kann sie \
+                 erst nach der Anmeldung als Bürger."
             }
             Self::Citizen => {
                 "Die Person ist als Bürger angemeldet. Ihre gespeicherten Fälle findest du mit \
-                 find_records und entity case."
+                 find_records und entity case. Einen Antrag gibt sie selbst auf einer Seite der Stadt \
+                 frei; du legst nur den Entwurf an."
             }
             Self::Caseworker => {
                 "Du sprichst mit der Sachbearbeitung, nicht mit einem Bürger. Sie sieht alle Fälle \

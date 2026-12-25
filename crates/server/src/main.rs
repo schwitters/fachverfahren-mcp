@@ -2,13 +2,14 @@
 
 use std::env;
 use std::error::Error;
+use std::future::IntoFuture;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 
 use fachverfahren_rules::{Catalog, Ruleset};
 use fachverfahren_server::{
-    AuditLog, CaseStore, Evaluator, MCP_PATH, ServiceCatalog, Services, app,
+    AuditLog, CaseStore, Evaluator, MCP_PATH, ServiceCatalog, Services, app, approval_app,
 };
 
 /// Address to listen on, e.g. `127.0.0.1:8750`.
@@ -23,13 +24,19 @@ const DEFAULT_DATABASE: &str = "fachverfahren.db";
 /// Log of all tool calls; created if it does not exist.
 const LOG_VARIABLE: &str = "FACHVERFAHREN_LOG";
 const DEFAULT_LOG: &str = "protokoll.jsonl";
+/// Address of the approval page. Citizens open it in their own browser, so
+/// unlike the MCP endpoint it is reachable from the network.
+const APPROVAL_LISTEN_VARIABLE: &str = "FACHVERFAHREN_APPROVAL_LISTEN";
+const DEFAULT_APPROVAL_LISTEN: &str = "0.0.0.0:8770";
+/// The same address as citizens reach it, e.g. `http://192.0.2.1:8770`.
+const APPROVAL_URL_VARIABLE: &str = "FACHVERFAHREN_APPROVAL_URL";
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let listen = env::var(LISTEN_VARIABLE).unwrap_or_else(|_| DEFAULT_LISTEN.to_owned());
-    let address: SocketAddr = listen
-        .parse()
-        .map_err(|error| format!("{LISTEN_VARIABLE}={listen}: {error}"))?;
+    let address = address(LISTEN_VARIABLE, DEFAULT_LISTEN)?;
+    let approval_address = self::address(APPROVAL_LISTEN_VARIABLE, DEFAULT_APPROVAL_LISTEN)?;
+    let approval_url = env::var(APPROVAL_URL_VARIABLE)
+        .unwrap_or_else(|_| format!("http://127.0.0.1:{}", approval_address.port()));
     let rulesets = env::var_os(RULESETS_VARIABLE).unwrap_or_else(|| DEFAULT_RULESETS.into());
     let rulesets = load_rulesets(Path::new(&rulesets))?;
     let database = env::var_os(DATABASE_VARIABLE).unwrap_or_else(|| DEFAULT_DATABASE.into());
@@ -43,14 +50,24 @@ async fn main() -> Result<(), Box<dyn Error>> {
         today: || chrono::Local::now().date_naive(),
         now: chrono::Utc::now,
         evaluator: Arc::new(Evaluator::new(ServiceCatalog::new(rulesets), store)),
+        approval_url: approval_url.trim_end_matches('/').into(),
     };
 
     let listener = tokio::net::TcpListener::bind(address).await?;
     eprintln!("listening on http://{}{MCP_PATH}", listener.local_addr()?);
-    axum::serve(listener, app(services))
-        .with_graceful_shutdown(shutdown_requested())
-        .await?;
+    let approval_listener = tokio::net::TcpListener::bind(approval_address).await?;
+    eprintln!("approval page at {approval_url}/");
+    let approval = axum::serve(approval_listener, approval_app(services.clone()))
+        .with_graceful_shutdown(shutdown_requested());
+    let mcp = axum::serve(listener, app(services)).with_graceful_shutdown(shutdown_requested());
+    tokio::try_join!(mcp.into_future(), approval.into_future())?;
     Ok(())
+}
+
+fn address(variable: &str, default: &str) -> Result<SocketAddr, String> {
+    let address = env::var(variable).unwrap_or_else(|_| default.to_owned());
+    let parsed = address.parse();
+    parsed.map_err(|error| format!("{variable}={address}: {error}"))
 }
 
 /// Loads and tests all rulesets. A faulty one is reported and left out;

@@ -1,4 +1,4 @@
-//! The log of all tool calls: who did what, without any values.
+//! The log of all tool calls and approvals: who did what, without any values.
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
@@ -10,11 +10,12 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde_json::{Map, Value, json};
 
 use crate::caller::Caller;
+use crate::draft_store::Draft;
 
 /// Only the server's user may read the log.
 const LOG_MODE: u32 = 0o600;
 
-/// Appends one JSON line for each tool call.
+/// Appends one JSON line for each tool call and each action on the approval page.
 #[derive(Debug)]
 pub struct AuditLog {
     file: Mutex<File>,
@@ -46,7 +47,7 @@ impl AuditLog {
         answer: &Value,
     ) {
         let status = answer.get("error").or_else(|| answer.get("status"));
-        let entry = json!({
+        let mut entry = json!({
             "time": now.to_rfc3339_opts(SecondsFormat::Secs, true),
             "role": caller.role(),
             "tool": tool,
@@ -55,6 +56,33 @@ impl AuditLog {
             "status": status.unwrap_or(&json!("ok")),
             "fields": fields(arguments, answer),
         });
+        if let (Some(id), Some(entry)) = (answer.get("draft_id"), entry.as_object_mut()) {
+            entry.insert("draft_id".to_owned(), id.clone());
+        }
+        self.write(&entry);
+    }
+
+    /// Records what somebody did with a draft on the approval page.
+    pub(crate) fn record_approval(
+        &self,
+        now: DateTime<Utc>,
+        caller: Caller,
+        action: &str,
+        draft: &Draft,
+        status: &str,
+    ) {
+        self.write(&json!({
+            "time": now.to_rfc3339_opts(SecondsFormat::Secs, true),
+            "role": caller.role(),
+            "tool": action,
+            "case_id": draft.case_id,
+            "draft_id": draft.id,
+            "version": draft.version,
+            "status": status,
+        }));
+    }
+
+    fn write(&self, entry: &Value) {
         let mut file = self.file.lock().expect("log poisoned");
         if let Err(error) = writeln!(file, "{entry}") {
             eprintln!("cannot write the log: {error}");

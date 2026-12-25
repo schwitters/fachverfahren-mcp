@@ -18,6 +18,10 @@ pub(crate) enum ErrorCode {
     InvalidExpression,
     /// Only callers with a code may do this.
     KeyRequired,
+    /// The caller is known but may not do this.
+    RoleNotAllowed,
+    CaseNotComputed,
+    ResultChanged,
     /// The server failed; retrying with other arguments does not help.
     Internal,
 }

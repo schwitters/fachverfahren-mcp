@@ -327,6 +327,16 @@ fn refused(
         Some(question) => format!("Frage die Person: „{question}“"),
         None => "Frage die Person danach.".to_owned(),
     };
+    // The sentence of a decision can name several values; the server must not
+    // guess which one the staff mean.
+    let ask = if channel == Channel::Caseworker && code == ErrorCode::ValueNotAllowed {
+        format!(
+            "Hat die Sachbearbeitung schon entschieden, schicke als answer nur die Bezeichnung, \
+             für die sie sich entschieden hat, ohne den Satz darum herum. Sonst: {ask}"
+        )
+    } else {
+        ask
+    };
     ToolError::new(
         code,
         format!("{ask} Rufe danach evaluate mit dieser case_id erneut auf. Die übrigen Angaben sind gespeichert."),

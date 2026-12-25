@@ -4,10 +4,13 @@
 //! wording and numbers it can pass on unchanged.
 
 mod answer;
+mod approval;
 mod audit;
 mod caller;
 mod case_inputs;
 mod case_store;
+mod draft_store;
+mod drafting;
 mod evaluator;
 mod field_value;
 mod german;
@@ -26,6 +29,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 
+pub use approval::{APPROVAL_CODE, approval_app};
 pub use audit::AuditLog;
 pub use caller::{CASEWORKER_CODE, CITIZEN_CODE, Caller};
 pub use case_store::{CaseStore, StoreError};
@@ -47,8 +51,11 @@ pub struct Services {
     pub now: fn() -> DateTime<Utc>,
     /// Evaluates cases with the loaded rulesets.
     pub evaluator: Arc<Evaluator>,
-    /// Records every tool call.
+    /// Records every tool call and every action on the approval page.
     pub audit: Arc<AuditLog>,
+    /// The address of the approval page as the citizen's browser reaches it,
+    /// without a slash at the end.
+    pub approval_url: Arc<str>,
 }
 
 /// Builds the HTTP application.
