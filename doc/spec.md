@@ -61,7 +61,7 @@ Ein Regelsatz ist eine YAML-Datei mit festen Schlüsselwörtern. Der Kern ist f�
 | `ruleset` | `id`, `title`, `issuer`, `enacted`, `valid_from`, `valid_to`, `version_date`, `replaces`, `legal_basis`, `source` | ja |
 | `terms` | je Begriff: `description` (mit Abgrenzung), `legal_ref`, `synonyms` | ja |
 | `types` | benannte Typen, die Eingaben, Parameter, Tabellen und Regeln wiederverwenden | nein |
-| `inputs` | je Feld: `type`, `origin`, `channel`, `question`, `example`, `synonyms`, `optional`, `default`, `empty_means` | ja |
+| `inputs` | je Feld: `type`, `origin`, `channel`, `question`, `example`, `synonyms`, `optional`, `default`, `empty_means`, bei Listen `item_label` | ja |
 | `parameters` | benannte Konstanten mit `type` und `value`, z. B. Steuersätze | nein |
 | `tables` | Tabellen mit einer bis drei Achsen, z. B. Gebührenverzeichnisse und Staffeln | nein |
 | `rules` | je Regel: `legal_ref`, `type`, `kind`, und entweder `when` (Bedingung) oder `value` (Ausdruck) | ja |
@@ -78,6 +78,7 @@ Festlegungen zu den Eingaben:
 - `type`: ein Grundtyp oder ein Name aus `types` (siehe Typen).
 - `origin`: `register` (aus Daten ablesbar) oder `human` (Feststellung oder Wertung der Sachbearbeitung).
 - `channel`: Liste aus `citizen` und `caseworker`. Ein Feld mit `origin: human` hat nie den Kanal `citizen`.
+- `item_label` benennt einen Listeneintrag, z. B. `Hund`. Hat die Liste mehrere Einträge, stellt der Server ihn der Frage voran: „Hund 2: Seit wann halten Sie den Hund?“
 - `question`, `example` und `synonyms` sind Pflicht für jedes Feld im Kanal `citizen`. Aus `question` entsteht die nächste Frage in der Antwort von `evaluate`.
 
 Festlegungen zu den Regeln:
@@ -258,7 +259,7 @@ Sprachumfang:
 | `months_of(jahr)` | die zwölf Monate des Jahres, je mit `first` und `last` | `object_list` |
 | `date_add(d, n, unit)` | Einheit `day`, `month` oder `year`; `n` darf negativ sein | `date` |
 | `is_set(feld)` | wahr, wenn die Angabe vorliegt und nicht nur ihr `default` gilt | `bool` |
-| `days_between(a, b)`, `months_between(a, b)` | Abstand, `months_between` zählt volle Kalendermonate | `duration` in `day` oder `month` |
+| `days_between(a, b)`, `months_between(a, b)` | Abstand von a bis b, negativ wenn b früher liegt. `months_between` zählt vollendete Monate: 15.01. bis 14.03. ist einer, bis 15.03. sind es zwei | `duration` in `day` oder `month` |
 | `later(a, b)`, `earlier(a, b)` | späteres und früheres Datum | `date` |
 
 Bausteine sind benannte Funktionen aus `uses`, mit eigenen Testfällen:
@@ -275,7 +276,9 @@ Feste Regeln der Maschine:
 
 - Geldbeträge und Zahlen sind Dezimalzahlen, nie Gleitkomma. Das gilt auch beim Lesen von YAML und JSON.
 - Multipliziert wird vor der Division, wie geschrieben von links nach rechts: `jahressatz_im_monat * 1 year / 12`.
-- Gerundet wird nur, wo ein Ausdruck es verlangt.
+- Gerundet wird nur, wo ein Ausdruck es verlangt. `round` rundet kaufmännisch, bei 5 von der Null weg.
+- Daten liegen in den Jahren 1 bis 9999.
+- Ein Ausdruck hat höchstens 2.000 Bytes, 200 Operatoren und 16 Verschachtelungen. So kann keine Eingabe den Server überlasten.
 - `date_add` mit Monaten landet auf dem letzten Tag des Zielmonats, wenn es den Tag dort nicht gibt (31.01. plus 1 Monat ist der 28. oder 29.02.).
 - Ein unbekannter Name oder ein falscher Typ ist ein Fehler beim Laden des Regelsatzes, nicht erst bei der Auswertung.
 - Der Parser ist selbst geschrieben. Ausdrücke werden nie an einen Interpreter der Programmiersprache übergeben.
@@ -304,17 +307,27 @@ Regeln für die Werkzeuge:
 - Die Pfade sind dieselben wie in `next_question.field`. Das erste Element einer Liste hat den Index 0.
 - Die Länge einer Liste setzt eine Zahl: `"hunde": 2` legt zwei Einträge an. Solange sie fehlt, ist sie eine fehlende Angabe wie jede andere. `"hunde[0]": null` entfernt einen Eintrag, die folgenden rücken auf. Eine kleinere Zahl entfernt nur leere Einträge am Ende. Würde sie Angaben löschen oder liegt ein Pfad hinter dem Ende, antwortet der Server mit `list_conflict`. In einem Aufruf gilt zuerst die Zahl, dann die Pfade.
 - Angaben im Wortlaut: Das Modell schickt ein genaues Datum als `YYYY-MM-DD`, alles Ungenaue unverändert („Mitte März“). Der Server weist es mit `invalid_format` zurück und liefert die Rückfrage.
+- Eine zurückgewiesene Angabe hält die übrigen nicht auf: Der Server speichert die gültigen und nennt im Fehler die `case_id`.
+- Unbekannte Felder sind in `evaluate` kein Fehler. Der Server lässt sie weg, nennt sie in `ignored_fields` und stellt die nächste Frage.
+- Eindeutiges, aber unsauber Geschicktes nimmt der Server an: Zahlen und Wahrheitswerte als Text, eine verschachtelte Liste statt Pfaden, Anführungszeichen um einen Schlüssel.
 - `unbekannt`, `weiß nicht`, `keine Angabe` und leerer Text gelten als fehlende Angabe, nicht als Wert.
 - `case_id` ist zufällig mit mindestens 80 Bit. Bei anonymen Fällen ist sie der einzige Schutz.
 - Ohne `case_id` legt `evaluate` einen neuen Fall an. Ein Fall ohne Schlüssel verfällt nach 24 Stunden und lässt sich nur über seine `case_id` weiterführen.
 - `calculate` und `calculate_date` nehmen dem Modell Nebenrechnungen ab, etwa die Summe zweier genannter Beträge oder den Abstand zweier Daten.
-- `calculate` kennt keine Parameter und Regeln eines Regelsatzes. Geschuldete Beträge kommen nur aus `evaluate`.
+- `calculate` kennt keine Parameter und Regeln eines Regelsatzes. Geschuldete Beträge kommen nur aus `evaluate`. Das Ergebnis kommt als Text (`result`), damit keine Stelle verloren geht, und fertig formuliert in `answer_text`.
+- `calculate` rät nicht bei Tausenderpunkten: `1.800` weist es zurück und nennt `1800` und `1.8000` zur Wahl.
 - `calculate_date` kennt die Operationen `date_add`, `days_between`, `months_between`, `month_end` und `today`.
 - Kein Werkzeug sendet ab, gibt frei oder ändert einen freigegebenen Antrag.
 
 Beschreibung von `evaluate`, wie sie das Modell sieht (Vorschlag):
 
-> Berechnet und prüft eine Leistung nach dem geltenden Regelsatz. Benutze es für jede Frage nach Beträgen, Fristen oder Voraussetzungen. Rechne nie selbst. Schicke nur neue oder geänderte Angaben, die die Person genannt hat, und lass Unbekanntes weg. Schlüssel in `inputs` sind Feldpfade, der erste Hund ist `hunde[0]`. Nennt die Person einen genauen Tag, schicke ihn als YYYY-MM-DD. Nennt sie keinen genauen Tag, schicke ihre Worte unverändert, z. B. „Ende Februar“; der Server fragt dann nach. Lautet der Status `inputs_missing`, stelle genau die Frage aus `next_question` und rufe danach erneut auf, mit derselben `case_id`. Gib `answer_text` unverändert in Zahlen und Daten wieder.
+> Berechnet und prüft eine Leistung nach dem geltenden Regelsatz. Benutze es für jede Frage nach Beträgen, Fristen oder Voraussetzungen. Rechne nie selbst. Rufe es sofort auf, auch ohne Angaben: Der Server weiß, was fehlt, und liefert immer die nächste Frage. Stelle vorher keine eigenen Fragen. Schicke nur Angaben, die die Person ausdrücklich genannt hat. Erfinde nichts und schließe nichts aus anderen Angaben; lass alles andere weg. Nennt die Person einen genauen Tag, schicke ihn als YYYY-MM-DD. Nennt sie keinen genauen Tag, schicke ihre Worte unverändert, z. B. „Ende Februar“; der Server fragt dann nach. Lautet der Status `inputs_missing` und hat die Person die Antwort auf `next_question` schon gesagt, rufe sofort erneut auf. Sonst stelle genau die Frage aus `next_question` und rufe danach erneut auf. Benutze immer dieselbe `case_id`. Gib `answer_text` unverändert in Zahlen und Daten wieder.
+
+Beschreibung von `inputs`:
+
+> Neue Angaben als flaches Objekt. Schlüssel ist immer der Feldname aus `next_question.field`. Beim ersten Aufruf weglassen.
+
+Die Feldnamen stehen absichtlich nicht im Schema von `evaluate`. In Dialogtests mit Gemma 4 12B fragte das Modell sonst alle Felder auf einmal selbst ab und erfand Werte, etwa ein Geburtsdatum gleich dem Haltungsbeginn oder eine Hauptwohnung in Calw. Ohne die Liste führt der Server durch das Gespräch.
 
 Beschreibung von `case_id`:
 
@@ -493,7 +506,6 @@ Jeder Fehler sagt dem Modell, wie es weitermachen soll. Ein Fehler ist nie ein S
 | Fehlercode | Wann | Hinweis an das Modell |
 | --- | --- | --- |
 | `invalid_format` | Wert passt nicht zum Typ | erwartetes Format nennen, nachfragen |
-| `unknown_field` | Feld gibt es im Schema nicht | `describe_entity` aufrufen |
 | `field_not_allowed` | Feld gehört nicht zum Kanal des Aufrufers | nicht setzen, die Sachbearbeitung entscheidet |
 | `list_conflict` | Zahl der Einträge und Angaben passen nicht zusammen | fragen, welcher Eintrag wegfällt, oder zuerst die Zahl schicken |
 | `value_not_allowed` | Wert steht nicht in der Aufzählung | erlaubte Werte nennen |
@@ -586,7 +598,7 @@ Läuft ein Dialog falsch, wird zuerst Feldname, Frage, Beispiel oder Serverantwo
 
 Die Umsetzung läuft in sieben Abschnitten. Jeder endet mit grünen Tests und ist für sich vorführbar.
 
-1. **Ausdrucksmaschine.** Parser, Dezimalrechnung, Datumsfunktionen. Dazu `calculate` und `calculate_date` als erste Werkzeuge. Fertig, wenn die Tests der Maschine grün sind und ein MCP-Client beide Werkzeuge aufrufen kann.
+1. **Ausdrucksmaschine.** Parser, Dezimalrechnung, Datumsfunktionen. Dazu `calculate` und `calculate_date` als erste Werkzeuge. Namen, Listen und was einen Regelsatz braucht (`count`, `sum`, `lookup`, `months_of`, `is_set`, `in`, Bausteine) folgen in Abschnitt 2. Ein vorläufiges `evaluate` mit fest vorgegebenen Antworten (`dialogs/evaluate-script.json`) erlaubt erste Dialogtests mit dem kleinen Modell; Abschnitt 3 ersetzt es. Fertig, wenn die Tests der Maschine grün sind und ein MCP-Client beide Werkzeuge aufrufen kann.
 2. **Regelsatz laden.** Schema für den Kern, Lader, Prüfer. Grundlage ist der vorhandene Regelsatz der Hundesteuer. Fertig, wenn alle 20 Testfälle beim Start grün sind und ein fehlerhafter Regelsatz mit klarer Meldung abgewiesen wird.
 3. **evaluate mit Fallspeicher.** Vier Status, eine Frage je Antwort, Zusammenführen der Angaben, Begründung, Antworttext. Fertig, wenn sich jeder Testfall Schritt für Schritt über einzelne Angaben erreichen lässt.
 4. **Auskunftswerkzeuge.** `list_entities`, `describe_entity`, `explain_entity`, `find_records`. Alles aus dem Regelsatz erzeugt. Fertig, wenn kein Text zur Hundesteuer im Code steht.

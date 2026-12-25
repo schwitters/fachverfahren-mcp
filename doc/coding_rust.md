@@ -203,7 +203,7 @@ The mechanical rules above are enforced by Clippy. The workspace `Cargo.toml` sh
 ```toml
 [workspace.package]
 edition = "2024"
-rust-version = "1.85"   # edition 2024; #[expect(..., reason = "...")] needs >= 1.81
+rust-version = "1.100"   # same as rust-toolchain.toml
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -244,5 +244,7 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 ```
+
+Integration test files start with `#![cfg(test)]`, so that these options also cover their helper functions.
 
 `arithmetic_side_effects` has no test option. A `#[cfg(test)] mod tests` may carry one module-level `#[expect(clippy::arithmetic_side_effects, reason = "test arithmetic on small constants")]`; this is the only standing exception to the `#[allow]`/`#[expect]` rule.

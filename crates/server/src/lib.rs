@@ -1,0 +1,51 @@
+//! MCP server that relays between a language model and rule evaluation.
+//!
+//! The model never calculates, classifies, or interprets; every tool returns
+//! wording and numbers it can pass on unchanged.
+
+mod case_inputs;
+mod german;
+mod mcp;
+mod script;
+mod tool_error;
+mod tools;
+
+use std::sync::Arc;
+
+use axum::Router;
+use chrono::NaiveDate;
+use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+
+pub use script::{Script, ScriptError, ScriptedEvaluator};
+
+/// Path under which the MCP endpoint is served.
+pub const MCP_PATH: &str = "/mcp";
+
+/// Largest accepted request body.
+const MAX_REQUEST_BYTES: usize = 64 * 1024;
+
+/// What the tools need from their surroundings.
+#[derive(Clone)]
+pub struct Services {
+    /// Returns the current date; injected so that tests are deterministic.
+    pub today: fn() -> NaiveDate,
+    /// Provisional `evaluate`; the tool is offered only if this is present.
+    pub evaluator: Option<Arc<ScriptedEvaluator>>,
+}
+
+/// Builds the HTTP application.
+///
+/// Only loopback host names are accepted, which prevents DNS rebinding.
+pub fn app(services: Services) -> Router {
+    let mut config = StreamableHttpServerConfig::default().enforce_origin_validation();
+    config.legacy_session_mode = false;
+    config.json_response = true;
+    config.max_request_body_bytes = MAX_REQUEST_BYTES;
+    let service = StreamableHttpService::new(
+        move || Ok(mcp::McpServer::new(services.clone())),
+        Arc::new(LocalSessionManager::default()),
+        config,
+    );
+    Router::new().nest_service(MCP_PATH, service)
+}

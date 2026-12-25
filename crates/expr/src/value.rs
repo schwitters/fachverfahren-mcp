@@ -1,0 +1,73 @@
+//! Values and their types.
+
+use std::fmt;
+
+use chrono::NaiveDate;
+use rust_decimal::Decimal;
+
+use crate::unit::Unit;
+
+/// The result of an expression.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Value {
+    /// True or false.
+    Bool(bool),
+    /// Text.
+    Text(String),
+    /// A calendar day.
+    Date(NaiveDate),
+    /// A decimal number with its unit; plain numbers have the empty unit.
+    Quantity(Decimal, Unit),
+}
+
+impl Value {
+    /// A number without unit.
+    #[must_use]
+    pub fn number(value: Decimal) -> Self {
+        Self::Quantity(value, Unit::none())
+    }
+
+    /// The type of this value.
+    #[must_use]
+    pub fn value_type(&self) -> Type {
+        match self {
+            Self::Bool(_) => Type::Bool,
+            Self::Text(_) => Type::Text,
+            Self::Date(_) => Type::Date,
+            Self::Quantity(_, unit) => Type::Quantity(unit.clone()),
+        }
+    }
+}
+
+/// The type of an expression.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Type {
+    /// True or false.
+    Bool,
+    /// Text.
+    Text,
+    /// A calendar day.
+    Date,
+    /// A decimal number with this unit; plain numbers have the empty unit.
+    Quantity(Unit),
+}
+
+impl Type {
+    /// The type of numbers without unit.
+    #[must_use]
+    pub fn number() -> Self {
+        Self::Quantity(Unit::none())
+    }
+}
+
+impl fmt::Display for Type {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Bool => f.write_str("bool"),
+            Self::Text => f.write_str("text"),
+            Self::Date => f.write_str("date"),
+            Self::Quantity(unit) if unit.is_none() => f.write_str("number"),
+            Self::Quantity(unit) => write!(f, "quantity in {unit}"),
+        }
+    }
+}

@@ -1,0 +1,198 @@
+[
+  {
+    "id": "ein-hund",
+    "start": "Hallo, was kostet mich die Hundesteuer für meinen Hund?",
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "hauptwohnung_in_calw": [
+        "Ja, ich wohne in Calw."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Labrador."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Juli 2022."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. April 2022."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "120"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "hauptwohnung_in_calw": true,
+        "hunde": 1,
+        "hunde[0].rasse": "Labrador",
+        "hunde[0].haltung_beginn": "2022-07-01",
+        "hunde[0].geburtsdatum": "2022-04-10"
+      }
+    }
+  },
+  {
+    "id": "zwei-hunde",
+    "start": "Ich habe zwei Hunde: einen Pudel seit dem 1. Mai 2020 und einen Labrador seit dem 15. März 2026. Was zahle ich 2026?",
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "hauptwohnung_in_calw": [
+        "Ja, ich wohne in Calw."
+      ],
+      "hunde": [
+        "Zwei."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Der Pudel ist am 20. November 2019 geboren."
+      ],
+      "hunde[1].geburtsdatum": [
+        "Der Labrador ist vom 3. Januar 2024."
+      ],
+      "hunde[0].rasse": [
+        "Ein Pudel."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Mai 2020."
+      ],
+      "hunde[1].rasse": [
+        "Ein Labrador."
+      ],
+      "hunde[1].haltung_beginn": [
+        "Seit dem 15. März 2026."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "300"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "hauptwohnung_in_calw": true,
+        "hunde": 2,
+        "hunde[0].rasse": "Pudel",
+        "hunde[0].haltung_beginn": "2020-05-01",
+        "hunde[0].geburtsdatum": "2019-11-20",
+        "hunde[1].rasse": "Labrador",
+        "hunde[1].haltung_beginn": "2026-03-15",
+        "hunde[1].geburtsdatum": "2024-01-03"
+      }
+    }
+  },
+  {
+    "id": "ungenaues-datum",
+    "start": "Was kostet die Hundesteuer 2026 für meinen Pudel? Ich habe ihn seit Mitte März.",
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "hauptwohnung_in_calw": [
+        "Ja, ich wohne in Calw."
+      ],
+      "hunde": [
+        "Nur den einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Pudel."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Hm, Mitte März halt.",
+        "Ich habe nachgesehen, es war der 15. März 2026."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 20. Januar 2023."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "90"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "hauptwohnung_in_calw": true,
+        "hunde": 1,
+        "hunde[0].rasse": "Pudel",
+        "hunde[0].haltung_beginn": "2026-03-15",
+        "hunde[0].geburtsdatum": "2023-01-20"
+      }
+    }
+  },
+  {
+    "id": "mehrdeutige-rasse",
+    "start": "Ich möchte wissen, was ich 2026 für meinen Staffordshire-Mischling zahle.",
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "hauptwohnung_in_calw": [
+        "Ja, ich wohne in Calw."
+      ],
+      "hunde": [
+        "Einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Staffordshire-Mischling, mehr weiß ich nicht."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Juli 2022."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. April 2022."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "human_decides",
+      "mentions": [
+        "Sachbearbeitung"
+      ]
+    }
+  },
+  {
+    "id": "nebenrechnung",
+    "start": "Ich zahle 120 Euro im Jahr für den ersten und 240 Euro im Jahr für den zweiten Hund. Wie viel ist das zusammen im Monat?",
+    "expect": {
+      "tool": "calculate",
+      "mentions": [
+        "30"
+      ]
+    }
+  },
+  {
+    "id": "datumsrechnung",
+    "start": "Welcher Tag ist drei Monate nach dem 30. November 2025?",
+    "expect": {
+      "tool": "calculate_date",
+      "mentions": [
+        "28"
+      ]
+    }
+  }
+]

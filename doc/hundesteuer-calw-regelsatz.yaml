@@ -336,6 +336,7 @@ inputs:
   hunde:
     type: object_list
     of: hund
+    item_label: Hund
     channel: [citizen, caseworker]
     question: Wie viele Hunde halten Sie?     # Antwort als Zahl, legt so viele leere Einträge an
     example: 1

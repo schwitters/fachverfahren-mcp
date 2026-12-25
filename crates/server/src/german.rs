@@ -1,0 +1,168 @@
+//! German rendering of values for answers to citizens.
+
+use chrono::{Datelike, NaiveDate};
+use fachverfahren_expr::{BaseUnit, Unit, Value};
+use rust_decimal::{Decimal, RoundingStrategy};
+
+const MONTH_NAMES: [&str; 12] = [
+    "Januar",
+    "Februar",
+    "März",
+    "April",
+    "Mai",
+    "Juni",
+    "Juli",
+    "August",
+    "September",
+    "Oktober",
+    "November",
+    "Dezember",
+];
+
+/// Digits after the comma for amounts in euro.
+const CENT_PLACES: u32 = 2;
+/// Digits after the comma for all other numbers.
+const MAX_PLACES: u32 = 6;
+
+/// Renders a value, e.g. `1.800 Euro`, `rund 33,33 Euro`, or `1. April 2026`.
+pub(crate) fn value(value: &Value) -> String {
+    match value {
+        Value::Bool(true) => "ja".to_owned(),
+        Value::Bool(false) => "nein".to_owned(),
+        Value::Text(text) => text.clone(),
+        Value::Date(day) => date(*day),
+        Value::Quantity(number, unit) => quantity(*number, unit),
+    }
+}
+
+/// Renders a date, e.g. `1. April 2026`.
+pub(crate) fn date(day: NaiveDate) -> String {
+    let month = usize::try_from(day.month0())
+        .ok()
+        .and_then(|index| MONTH_NAMES.get(index));
+    match month {
+        Some(month) => format!("{}. {month} {}", day.day(), day.year()),
+        None => day.to_string(),
+    }
+}
+
+fn quantity(number: Decimal, unit: &Unit) -> String {
+    let is_euro = unit.factors().any(|factor| factor == (BaseUnit::Euro, 1));
+    let places = if is_euro { CENT_PLACES } else { MAX_PLACES };
+    let rounded = number.round_dp_with_strategy(places, RoundingStrategy::MidpointAwayFromZero);
+    let about = if rounded == number { "" } else { "rund " };
+    let digits = decimal(rounded, is_euro);
+    let unit = unit_name(unit, rounded.abs() == Decimal::ONE);
+    if unit.is_empty() {
+        format!("{about}{digits}")
+    } else {
+        format!("{about}{digits} {unit}")
+    }
+}
+
+/// Renders digits with decimal comma and dots between thousands.
+fn decimal(number: Decimal, with_cents: bool) -> String {
+    let normalized = number.normalize();
+    let text = if with_cents && normalized.scale() > 0 {
+        format!("{normalized:.2}")
+    } else {
+        normalized.to_string()
+    };
+    let (sign, unsigned) = match text.strip_prefix('-') {
+        Some(unsigned) => ("-", unsigned),
+        None => ("", text.as_str()),
+    };
+    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    let whole = group_thousands(whole);
+    if fraction.is_empty() {
+        format!("{sign}{whole}")
+    } else {
+        format!("{sign}{whole},{fraction}")
+    }
+}
+
+fn group_thousands(digits: &str) -> String {
+    let mut grouped = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        let remaining = digits.len().abs_diff(index);
+        if index > 0 && remaining.is_multiple_of(3) {
+            grouped.push('.');
+        }
+        grouped.push(digit);
+    }
+    grouped
+}
+
+fn unit_name(unit: &Unit, singular: bool) -> String {
+    let mut numerator = Vec::new();
+    let mut denominator = Vec::new();
+    for (base, exponent) in unit.factors() {
+        let is_numerator = exponent > 0;
+        let Some(name) = power_name(base, exponent.unsigned_abs(), singular || !is_numerator)
+        else {
+            return unit.to_string();
+        };
+        if is_numerator {
+            numerator.push(name);
+        } else {
+            denominator.push(name);
+        }
+    }
+    let mut name = numerator.join(" mal ");
+    for per in denominator {
+        if !name.is_empty() {
+            name.push(' ');
+        }
+        name.push_str("je ");
+        name.push_str(per);
+    }
+    name
+}
+
+fn power_name(base: BaseUnit, exponent: u8, singular: bool) -> Option<&'static str> {
+    let (one, many) = match (base, exponent) {
+        (BaseUnit::Euro, 1) => ("Euro", "Euro"),
+        (BaseUnit::Piece, 1) => ("Stück", "Stück"),
+        (BaseUnit::Metre, 1) => ("Meter", "Meter"),
+        (BaseUnit::Metre, 2) => ("Quadratmeter", "Quadratmeter"),
+        (BaseUnit::Metre, 3) => ("Kubikmeter", "Kubikmeter"),
+        (BaseUnit::Hour, 1) => ("Stunde", "Stunden"),
+        (BaseUnit::Day, 1) => ("Tag", "Tage"),
+        (BaseUnit::Month, 1) => ("Monat", "Monate"),
+        (BaseUnit::Year, 1) => ("Jahr", "Jahre"),
+        _ => return None,
+    };
+    Some(if singular { one } else { many })
+}
+
+#[cfg(test)]
+mod tests {
+    use fachverfahren_expr::Expression;
+
+    fn rendered(text: &str) -> String {
+        super::value(&Expression::parse(text).unwrap().evaluate().unwrap())
+    }
+
+    #[test]
+    fn values_read_like_german_text() {
+        for (text, expected) in [
+            ("300 EUR", "300 Euro"),
+            ("1800 EUR", "1.800 Euro"),
+            ("1234567.5", "1.234.567,5"),
+            ("97.5 EUR", "97,50 Euro"),
+            ("100 EUR / 3", "rund 33,33 Euro"),
+            ("-1234 EUR", "-1.234 Euro"),
+            ("2 / 3", "rund 0,666667"),
+            ("0.000", "0"),
+            ("120 EUR/year", "120 Euro je Jahr"),
+            ("2.5 EUR/m2/day", "2,50 Euro je Quadratmeter je Tag"),
+            ("1 day", "1 Tag"),
+            ("30 day", "30 Tage"),
+            ("2 month", "2 Monate"),
+            ("2026-04-01", "1. April 2026"),
+            ("1 < 2", "ja"),
+        ] {
+            assert_eq!(rendered(text), expected, "{text}");
+        }
+    }
+}
