@@ -247,6 +247,18 @@ pub(crate) struct FieldSpec {
     pub(crate) default: Option<String>,
     pub(crate) empty_means: Option<String>,
     pub(crate) item_label: Option<String>,
+    pub(crate) from_text: Option<FromTextSpec>,
+}
+
+/// How the server finds an input in free text.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FromTextSpec {
+    pub(crate) statement: String,
+    #[serde(default)]
+    pub(crate) cues: Vec<String>,
+    #[serde(default)]
+    pub(crate) unless: Vec<String>,
 }
 
 /// Where the value of a field comes from.

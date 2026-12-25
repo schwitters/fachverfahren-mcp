@@ -159,8 +159,16 @@ types:
           - Border Collie
           - Collie
           - Pudel
+          - Zwergpudel
+          - Kleinpudel
+          - Großpudel
+          - Königspudel
           - Dackel
           - Teckel
+          - Rauhaardackel
+          - Langhaardackel
+          - Kurzhaardackel
+          - Zwergdackel
           - Beagle
           - Boxer
           - Rottweiler
@@ -182,6 +190,41 @@ types:
           - Deutsch Drahthaar
           - Deutsch Kurzhaar
           - Weimaraner
+          - Airedale Terrier
+          - Australian Cattle Dog
+          - Basset
+          - Bernhardiner
+          - Bichon Frisé
+          - Bolonka Zwetna
+          - Cairn Terrier
+          - Cavalier King Charles Spaniel
+          - Dalmatiner
+          - Deutsch Langhaar
+          - Englische Bulldogge
+          - English Cocker Spaniel
+          - Flat Coated Retriever
+          - Foxterrier
+          - Goldendoodle
+          - Greyhound
+          - Hovawart
+          - Irish Setter
+          - Kleiner Münsterländer
+          - Großer Münsterländer
+          - Lagotto Romagnolo
+          - Leonberger
+          - Magyar Vizsla
+          - Neufundländer
+          - Papillon
+          - Pekinese
+          - Riesenschnauzer
+          - Mittelschnauzer
+          - Zwergschnauzer
+          - Schnauzer
+          - Shiba Inu
+          - Springer Spaniel
+          - West Highland White Terrier
+          - Westie
+          - Whippet
 
   befreiungsgrund:
     type: enum
@@ -206,6 +249,9 @@ types:
         question: Wann wurde der Hund geboren?
         example: 2025-11-02
         synonyms: [Wurfdatum, geboren am, Alter]
+        from_text:
+          statement: "Geburtsdatum des Hundes: {}."
+          cues: [geboren, Geburtstag, Geburtsdatum, Wurfdatum]
       haltung_beginn:
         type: date
         origin: register
@@ -213,6 +259,9 @@ types:
         question: Seit wann halten Sie den Hund?
         example: 2026-03-15
         synonyms: [angeschafft, bekommen, zugelaufen, übernommen]
+        from_text:
+          statement: "Beginn der Haltung: {}."
+          cues: [seit, angeschafft, bekommen, gekauft, zugelaufen, übernommen, adoptiert, geholt]
       haltung_ende:
         type: date
         optional: true
@@ -223,6 +272,9 @@ types:
         question: Wann hat die Haltung geendet?
         example: 2026-08-10
         synonyms: [abgegeben, verkauft, gestorben, weggezogen]
+        from_text:
+          statement: "Ende der Haltung: {}."
+          cues: [gestorben, verstorben, starb, tot, eingeschläfert, abgegeben, verkauft, verschenkt, weggezogen]
       rasse:
         type: rasse
         origin: register
@@ -230,6 +282,10 @@ types:
         question: Welche Rasse hat der Hund? Nennen Sie bei einem Mischling bitte die Rassen der Eltern, soweit bekannt.
         example: Labrador
         synonyms: [Hunderasse, Mischling, Kreuzung]
+        from_text:
+          statement: "Rasse des Hundes: {}."
+          # Neben einem dieser Wörter ist die Rasse nicht klar.
+          unless: [Mischling, Mischlinge, Mischlingshund, Mix, Kreuzung, gekreuzt, x, mit, halb, Mutter, Vater, Eltern, Elternteil, Staffordshire, Kampfhund, ähnlich]
       befreiung_beantragt:
         type: befreiungsgrund
         optional: true
@@ -336,6 +392,9 @@ inputs:
     question: Für welches Kalenderjahr soll die Steuer berechnet werden?
     example: 2026
     synonyms: [Jahr, dieses Jahr, nächstes Jahr]
+    from_text:
+      statement: "Es geht um das Kalenderjahr {}."
+      cues: [für, Jahr, Kalenderjahr, Steuerjahr, Hundesteuer, Steuer, in, ich, wir]
   halter_ist_natuerliche_person:
     type: bool
     origin: register
@@ -372,6 +431,10 @@ inputs:
     question: Wie viele Hunde halten Sie?     # Antwort als Zahl, legt so viele leere Einträge an
     example: 1
     synonyms: [Hund, Tiere, Vierbeiner]
+    from_text:
+      statement: "Zahl der Hunde: {}."
+      cues: [Hund, Hunde, Welpe, Welpen, Rüde, Rüden, Hündin, Mischling, Tiere, Vierbeiner]
+      unless: [zweiter, zweite, zweiten, dritter, dritten, weiterer, weiteren, anderer, anderen, Zweithund, Ersthund]
   zwinger_beantragt:
     type: bool
     optional: true

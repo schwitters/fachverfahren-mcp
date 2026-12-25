@@ -127,7 +127,10 @@ impl Client {
     /// Answers the last question in the person's words.
     async fn answer(&self, last: &Value, words: &str) -> (bool, Value) {
         let case_id = &last["case_id"];
-        let arguments = json!({"service": "calw.hundesteuer", "case_id": case_id, "answer": words});
+        // Errors do not name the version.
+        let version = last["version"].as_str().unwrap_or("calw.hundesteuer");
+        let service = version.split('@').next();
+        let arguments = json!({"service": service, "case_id": case_id, "answer": words});
         self.call("evaluate", arguments).await
     }
 
@@ -1067,4 +1070,91 @@ async fn the_log_names_fields_but_no_values() {
     );
     assert_eq!(entries[1]["status"], "invalid_expression");
     assert!(!log.contains("Labrador") && !log.contains("Geheimnis"));
+}
+
+async fn start_with(client: &Client, service: &str, message: &str) -> Value {
+    let arguments = json!({"service": service, "message": message});
+    client.call("evaluate", arguments).await.1
+}
+
+#[tokio::test]
+async fn the_first_message_saves_questions_and_is_confirmed() {
+    let client = Client::start().await;
+    let message = "Mein Dackel ist am 10. August 2026 gestorben. Was zahle ich noch für 2026?";
+    let mut answer = start_with(&client, "calw.hundesteuer", message).await;
+    for (field, words) in [
+        ("halter_ist_natuerliche_person", "Ja, privat."),
+        ("haltung_in_calw", "Ja."),
+        ("haltung_in_weiterer_gemeinde", "Nein."),
+        (
+            "hunde[0].haltung_beginn",
+            "Seit dem 1. Juli 2022, geboren am 10. April 2022.",
+        ),
+    ] {
+        assert_eq!(answer["next_question"]["field"], field, "{answer}");
+        answer = client.answer(&answer, words).await.1;
+    }
+    // A repeated message changes nothing any more.
+    let arguments = json!({
+        "service": "calw.hundesteuer", "case_id": answer["case_id"],
+        "message": "Ich habe zwei Hunde. Was zahle ich für 2027?",
+    });
+    let (_, answer) = client.call("evaluate", arguments).await;
+    let question = answer["next_question"]["question"].as_str().unwrap();
+    assert_eq!(
+        question,
+        "Ich habe verstanden: Es geht um das Kalenderjahr 2026. Zahl der Hunde: 1. \
+         Geburtsdatum des Hundes: 10. April 2022. \
+         Beginn der Haltung: 1. Juli 2022. Ende der Haltung: 10. August 2026. \
+         Rasse des Hundes: Dackel. Ich gehe davon aus: Es ist keine Steuerbefreiung beantragt. \
+         Es ist keine Zwingersteuer beantragt. Stimmt das?"
+    );
+
+    // Something understood is put right in passing and confirmed again.
+    let (_, answer) = client
+        .answer(&answer, "Nein, mein Hund war ein Beagle.")
+        .await;
+    assert_eq!(answer["inputs_so_far"]["hunde[0].rasse"], "Beagle");
+    let answer = client.confirm(&answer).await;
+    assert_eq!(answer["result"]["jahressteuer"], 80);
+    let told = answer["answer_text"].as_str().unwrap();
+    assert!(!told.contains("Beagle"), "{told}");
+}
+
+#[tokio::test]
+async fn a_remark_without_a_day_is_asked_about_before_the_result() {
+    let client = Client::start().await;
+    let message = "Mein Hund ist letzte Woche gestorben. Was zahle ich für 2026?";
+    let answer = start_with(&client, "calw.hundesteuer", message).await;
+    let mut inputs: Value = serde_json::from_str(COMPLETE).unwrap();
+    inputs["hunde[0].rasse"] = json!("Beagle");
+    let (_, answer) = client.evaluate(Some(&answer["case_id"]), inputs).await;
+    assert_eq!(
+        answer["next_question"]["field"], "hunde[0].haltung_ende",
+        "{answer}"
+    );
+}
+
+#[tokio::test]
+async fn a_service_is_found_in_a_sentence_or_asked_for_once_more() {
+    let fees = "../../doc/verwaltungsgebuehren-calw-regelsatz.yaml";
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(fees);
+    let client = Client::with(vec![Ruleset::load(&path).unwrap()]).await;
+    let start = |message| start_with(&client, "calw.verwaltungsgebuehren", message);
+
+    let answer = start("Ich möchte ein Gewerbe anmelden. Was kostet das bei der Stadt?").await;
+    let answer = client.confirm(&answer).await;
+    assert_eq!(answer["result"]["gebuehr"], 28, "{answer}");
+
+    let answer = start("Was kostet eine Kopie meiner Meldebescheinigung?").await;
+    assert_eq!(answer["next_question"]["field"], "leistung");
+    let (failed, error) = client
+        .answer(&answer, "Eine Kopie meiner Meldebescheinigung.")
+        .await;
+    assert!(failed);
+    let hint = error["hint"].as_str().unwrap();
+    assert!(hint.contains("Kopie oder Meldebescheinigung?"), "{hint}");
+    // The second time a human has to decide.
+    let (_, answer) = client.answer(&answer, "Na, die beglaubigte.").await;
+    assert_eq!(answer["status"], "human_decides");
 }

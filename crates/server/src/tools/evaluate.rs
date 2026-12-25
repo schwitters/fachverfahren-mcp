@@ -20,11 +20,14 @@ pub(crate) const NAME: &str = "evaluate";
 
 const DESCRIPTION: &str = "Berechnet und prüft eine Leistung nach dem geltenden Regelsatz. \
 Benutze es, wenn die Person ihren eigenen Fall berechnet haben will. Rechne nie selbst. \
-Rufe es sofort auf, auch ohne Angaben: Der Server weiß, was fehlt, und liefert immer die nächste Frage. Stelle vorher keine eigenen Fragen. \
+Rufe es sofort auf und schicke dabei die Nachricht der Person als message: Der Server entnimmt ihr die Angaben, weiß, was fehlt, und liefert immer die nächste Frage. Stelle vorher keine eigenen Fragen. \
 Schicke die Antwort der Person auf next_question als answer, und zwar in ihren eigenen Worten; der Server versteht sie und fragt nach, wenn etwas ungenau ist. \
 Schicke nur, was die Person ausdrücklich gesagt hat. Erfinde nichts und schließe nichts aus anderen Angaben. \
 Lautet der Status inputs_missing und hat die Person die Antwort auf next_question schon gesagt, rufe sofort erneut auf. Sonst stelle genau die Frage aus next_question und rufe danach erneut auf. Benutze immer dieselbe case_id. \
 Gib answer_text unverändert in Zahlen und Daten wieder.";
+
+const MESSAGE_DESCRIPTION: &str = "Nur beim ersten Aufruf und dann immer: was die Person bisher geschrieben hat, \
+vollständig und Wort für Wort, nichts gekürzt, ergänzt oder umgerechnet.";
 
 const ANSWER_DESCRIPTION: &str = "Die eigenen Worte der Person zur letzten next_question, nur zu dieser einen Frage, \
 unverändert und nicht umgerechnet, z. B. \"seit Ende Februar\". Hat sie dazu nichts gesagt, frage sie zuerst. Beim ersten Aufruf weglassen.";
@@ -43,6 +46,7 @@ struct Arguments {
     service: String,
     #[serde(default)]
     inputs: Option<Map<String, Value>>,
+    message: Option<String>,
     answer: Option<Value>,
     case_id: Option<String>,
     as_of: Option<String>,
@@ -85,6 +89,7 @@ pub(crate) fn definition(services: &ServiceCatalog, caller: Caller) -> Tool {
     }
     let mut properties = json!({
         "service": {"type": "string", "enum": services.ids()},
+        "message": {"type": "string", "description": MESSAGE_DESCRIPTION},
         "answer": {"type": "string", "description": ANSWER_DESCRIPTION},
         "inputs": {"type": "object", "description": inputs},
         "case_id": {"type": "string", "description": CASE_ID_DESCRIPTION},
@@ -131,7 +136,7 @@ pub(crate) fn call(
 ) -> Result<Value, ToolError> {
     let input: Arguments = arguments(
         input,
-        "service, dazu case_id und answer (Antwort auf next_question)",
+        "service, dazu beim ersten Aufruf message, danach case_id und answer (Antwort auf next_question)",
     )?;
     let given = |text: &Option<String>| text.clone().filter(|text| !text.trim().is_empty());
     let as_of = match given(&input.as_of) {
@@ -147,10 +152,12 @@ pub(crate) fn call(
         None => None,
     };
     let case_id = given(&input.case_id);
+    let message = given(&input.message);
     let request = Request {
         service: &input.service,
         case_id: case_id.as_deref().map(str::trim),
         changes: &input.inputs.unwrap_or_default(),
+        message: message.as_deref(),
         answer: input.answer.as_ref(),
         as_of,
         caller,

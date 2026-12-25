@@ -1,26 +1,27 @@
 //! Evaluates cases: merges inputs, selects the version, renders the answer.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
-use fachverfahren_expr::MissingInput;
+use fachverfahren_expr::{Element, MissingInput};
 use fachverfahren_rules::{
     Channel, Evaluation, Field, Input, Inputs, Outcome, Ruleset, comparable_text,
 };
 use serde_json::{Map, Value, json};
 
 use crate::answer;
+use crate::assumptions;
 use crate::caller::Caller;
 use crate::case_inputs::{CaseInputs, Stored};
 use crate::case_store::{Case, CaseStore, StoredCase};
 use crate::drafting;
 use crate::field_value;
 use crate::merge::{Merged, merge};
-use crate::not_given;
 use crate::review::{self, Review};
 use crate::services::ServiceCatalog;
 use crate::tool_error::{ErrorCode, ToolError};
 use crate::tools::propose;
+use crate::understand;
 
 /// How many of the latest cases a search looks at. Each is evaluated anew.
 const MAX_SEARCHED_CASES: u32 = 200;
@@ -41,6 +42,9 @@ pub struct Request<'a> {
     pub case_id: Option<&'a str>,
     /// New or changed inputs by path.
     pub changes: &'a Map<String, Value>,
+    /// What the person wrote before the server asked anything; only looked at
+    /// when a case is created.
+    pub message: Option<&'a str>,
     /// The person's answer to the last question of the case.
     pub answer: Option<&'a Value>,
     /// The day the person asks about.
@@ -175,7 +179,7 @@ impl Evaluator {
             find_field(ruleset, list, field)
                 .is_some_and(|field| field.channels.contains(&caller.channel()))
         });
-        let assumed = not_given::find(ruleset, &case.inputs);
+        let assumed = assumptions::find(ruleset, &case.inputs);
         // The staff know the case from the file and need not confirm anything.
         if drafting::is_computed(&answer)
             && caller.channel() == Channel::Citizen
@@ -183,7 +187,7 @@ impl Evaluator {
         {
             answer = review::question(&case.review, &assumed);
         }
-        not_given::add(&mut answer, &assumed);
+        assumptions::add(&mut answer, &assumed);
         answer.insert("inputs_so_far".to_owned(), json!(visible));
         answer.insert("version".to_owned(), json!(ruleset.version()));
         Ok(answer)
@@ -374,14 +378,27 @@ fn apply(newest: &Ruleset, case: &mut Case, request: &Request<'_>) -> Merged {
     case.as_of = request.as_of.or(case.as_of);
     let channel = request.caller.channel();
     let asked = asked(newest, case, channel);
-    let answer = request.answer.filter(|_| request.case_id.is_some());
     let element = match &asked {
         Some(Asked::Input(missing)) => missing.element.as_ref(),
         Some(Asked::Assumptions) | None => None,
     };
-    let assumed = not_given::find(newest, &case.inputs).len();
-    let mut merged = merge(newest, channel, &mut case.inputs, request.changes, element);
-    let corrected = not_given::find(newest, &case.inputs).len() < assumed;
+    // Before the first question there is nothing to answer.
+    // Later on, some models repeat the whole conversation as the message.
+    let (answer, first) = match request.case_id {
+        Some(_) => (request.answer, [None, None]),
+        None => {
+            let answer = request.answer.and_then(Value::as_str);
+            (None, [request.message, answer])
+        }
+    };
+    let before = labels(newest, case);
+    let mut merged = enter(newest, channel, &mut case.inputs, request.changes, element);
+    if channel == Channel::Citizen {
+        for text in first.into_iter().flatten() {
+            understand(newest, case, text, false);
+        }
+    }
+    let corrected = !labels(newest, case).is_superset(&before);
     if corrected && !matches!(case.review, Review::Confirmed(_)) {
         case.review = Review::Open;
     }
@@ -389,13 +406,19 @@ fn apply(newest: &Ruleset, case: &mut Case, request: &Request<'_>) -> Merged {
     // models sometimes repeat them in the inputs with a mistake.
     if let Some(answer) = answer {
         let refused = match &asked {
-            Some(Asked::Input(missing)) => {
-                let change = Map::from_iter([(missing.to_string(), answer.clone())]);
-                merge(newest, channel, &mut case.inputs, &change, element).refused
-            }
+            Some(Asked::Input(missing)) => take_answer(newest, channel, case, missing, answer),
             // Their answer was about the assumption just corrected.
             Some(Asked::Assumptions) if corrected => None,
-            Some(Asked::Assumptions) => review::take(newest, case, answer),
+            Some(Asked::Assumptions) => {
+                let is_about_one = matches!(case.review, Review::Wrong(_));
+                let text = answer.as_str().filter(|_| !is_about_one);
+                if text.is_some_and(|text| understand(newest, case, text, true)) {
+                    case.review = Review::Open;
+                    None
+                } else {
+                    review::take(newest, case, answer)
+                }
+            }
             // Models send corrections in both arguments now and then.
             None if !request.changes.is_empty() => None,
             None => Some(nothing_asked(answer)),
@@ -403,6 +426,120 @@ fn apply(newest: &Ruleset, case: &mut Case, request: &Request<'_>) -> Merged {
         merged.refused = refused.or(merged.refused);
     }
     merged
+}
+
+/// The assumptions of a case in words, to notice when one is corrected.
+fn labels(ruleset: &Ruleset, case: &Case) -> BTreeSet<String> {
+    let assumed = assumptions::find(ruleset, &case.inputs);
+    assumed.iter().map(assumptions::Assumption::label).collect()
+}
+
+/// Merges inputs somebody entered. What was only understood before and is
+/// changed now needs no confirmation any more.
+fn enter(
+    ruleset: &Ruleset,
+    channel: Channel,
+    inputs: &mut CaseInputs,
+    changes: &Map<String, Value>,
+    asked: Option<&Element>,
+) -> Merged {
+    let understood = std::mem::take(&mut inputs.understood);
+    let before: Vec<_> = understood
+        .into_iter()
+        .map(|path| (inputs.value(&path), path))
+        .collect();
+    let merged = merge(ruleset, channel, inputs, changes, asked);
+    let kept = before
+        .into_iter()
+        .filter(|(value, path)| inputs.value(path) == *value)
+        .map(|(_, path)| path);
+    inputs.understood = kept.collect();
+    merged
+}
+
+/// Looks for further inputs in the person's words; returns whether there are
+/// any. Only inputs not given yet are added, unless `may_replace` is set.
+fn understand(ruleset: &Ruleset, case: &mut Case, text: &str, may_replace: bool) -> bool {
+    let found = understand::find(ruleset, &case.inputs, text);
+    let mut inputs = found.inputs;
+    inputs.retain(|path, _| may_replace || case.inputs.value(path).is_none());
+    // Whatever is refused here will be asked for.
+    merge(ruleset, Channel::Citizen, &mut case.inputs, &inputs, None);
+    let mut has_any = false;
+    for (path, value) in inputs {
+        if case.inputs.value(&path) == Some(value) {
+            case.inputs.understood.insert(path);
+            has_any = true;
+        }
+    }
+    // While the assumptions are discussed, `review` finds out what is meant.
+    if !may_replace
+        && case.review == Review::Open
+        && let Some(path) = found.undated
+    {
+        case.review = Review::Wrong(path);
+    }
+    has_any
+}
+
+/// Takes the answer to a question about an input; returns why it was refused.
+fn take_answer(
+    ruleset: &Ruleset,
+    channel: Channel,
+    case: &mut Case,
+    missing: &MissingInput,
+    answer: &Value,
+) -> Option<ToolError> {
+    let path = missing.to_string();
+    let list = missing
+        .element
+        .as_ref()
+        .map(|element| element.list.as_str());
+    let field = find_field(ruleset, list, &missing.name);
+    let text = answer.as_str().filter(|_| channel == Channel::Citizen);
+    let mut wording = None;
+    if let (Some(field), Some(text)) = (field, text)
+        && field_value::is_unknown_wording(field, text)
+    {
+        wording = understand::wording(field, text);
+        let asks_again = wording.is_none() && field_value::asks_again(field);
+        if asks_again && case.inputs.asked_again.insert(path.clone()) {
+            return Some(unknown_wording(field, &path, text));
+        }
+    }
+    let is_understood = wording.is_some();
+    let value = wording.map_or_else(|| answer.clone(), Value::String);
+    let change = Map::from_iter([(path.clone(), value)]);
+    let element = missing.element.as_ref();
+    let before = case.inputs.value(&path);
+    let refused = enter(ruleset, channel, &mut case.inputs, &change, element).refused;
+    if is_understood {
+        case.inputs.understood.insert(path.clone());
+    }
+    if let Some(text) = text {
+        understand(ruleset, case, text, false);
+    }
+    // `Geboren am 1.5.2020, bei uns seit 1.7.2020` answers both questions.
+    refused.filter(|_| case.inputs.value(&path) == before)
+}
+
+/// Asks once more before the staff have to decide about a wording.
+fn unknown_wording(field: &Field, path: &str, text: &str) -> ToolError {
+    let question = field.question.text.as_deref().unwrap_or_default();
+    let candidates = understand::candidates(field, text);
+    let hint = if candidates.is_empty() {
+        format!("Frage die Person noch einmal, in wenigen Worten: „{question}“")
+    } else {
+        format!(
+            "Frage die Person, was sie meint: {}?",
+            candidates.join(" oder ")
+        )
+    };
+    let hint = format!("{hint} Schicke ihre Antwort als answer mit dieser case_id.");
+    ToolError::new(ErrorCode::ValueNotAllowed, hint)
+        .field(path)
+        .expected("Text")
+        .received(json!(text))
 }
 
 /// What the last question was about.
@@ -420,7 +557,7 @@ fn asked(ruleset: &Ruleset, case: &Case, channel: Channel) -> Option<Asked> {
         }
         Outcome::InterpretationOpen { .. } => None,
         Outcome::Computed(_) => {
-            let assumed = not_given::find(ruleset, &case.inputs);
+            let assumed = assumptions::find(ruleset, &case.inputs);
             let is_pending = review::is_pending(&case.review, &assumed);
             (channel == Channel::Citizen && is_pending).then_some(Asked::Assumptions)
         }

@@ -125,7 +125,7 @@ types:
     # "Namensänderung", "Bescheinigung") steht absichtlich nicht hier.
     # Die Liste ist ein Entwurf und fachlich zu prüfen.
     match_text:
-      unmatched: human_decides
+      unmatched: ask_again      # erst wenn auch das nichts ergibt, entscheidet die Sachbearbeitung
       synonyms:
         unbedenklichkeitsbescheinigung: [Unbedenklichkeitsbescheinigung]
         negativzeugnis: [Negativzeugnis, Negativattest, Vorkaufsrechtsverzicht]
@@ -181,6 +181,8 @@ inputs:
     question: Um welche Leistung der Stadt geht es?
     example: Gewerbeanmeldung
     synonyms: [Bescheinigung, Antrag, Genehmigung, Amtshandlung]
+    from_text:
+      statement: "Es geht um: {}."
   erweitert:
     type: bool
     origin: register
@@ -212,6 +214,9 @@ inputs:
     question: Wie viele Kopien brauchen Sie?
     example: 5
     synonyms: [Anzahl, Stück, Seiten]
+    from_text:
+      statement: "Zahl der Kopien: {}."
+      cues: [Kopie, Kopien, Fotokopie, Fotokopien, Ausdruck, Ausdrucke]
   zahl_der_einheiten:
     type: number
     integer: true

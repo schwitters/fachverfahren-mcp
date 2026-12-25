@@ -5,13 +5,15 @@ use std::collections::HashMap;
 use crate::error::Problems;
 use crate::source::MatchTextSpec;
 
-/// The only supported answer to unknown wordings.
+/// What happens to unknown wordings.
 const HUMAN_DECIDES: &str = "human_decides";
+const ASK_AGAIN: &str = "ask_again";
 
 /// Wordings that denote exactly one value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MatchText {
     values: HashMap<String, String>,
+    asks_again: bool,
 }
 
 impl MatchText {
@@ -21,10 +23,10 @@ impl MatchText {
         location: &str,
         problems: &mut Problems,
     ) -> Self {
-        if spec.unmatched != HUMAN_DECIDES {
+        if ![HUMAN_DECIDES, ASK_AGAIN].contains(&spec.unmatched.as_str()) {
             problems.add(
                 format!("{location}.unmatched"),
-                format!("must be `{HUMAN_DECIDES}`"),
+                format!("must be `{HUMAN_DECIDES}` or `{ASK_AGAIN}`"),
             );
         }
         let mut values: HashMap<String, String> = HashMap::new();
@@ -42,7 +44,16 @@ impl MatchText {
                 }
             }
         }
-        Self { values }
+        Self {
+            values,
+            asks_again: spec.unmatched == ASK_AGAIN,
+        }
+    }
+
+    /// Whether the person is asked once more before a human decides.
+    #[must_use]
+    pub fn asks_again(&self) -> bool {
+        self.asks_again
     }
 
     /// The value a wording denotes, or `None` if it is not clear.

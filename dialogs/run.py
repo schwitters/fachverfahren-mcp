@@ -147,11 +147,25 @@ class Dialog:
             return answer.get("field")
         return answer.get("next_question", {}).get("field")
 
+    @staticmethod
+    def reply(replies, question):
+        """What the person says; some answers only fit a certain question."""
+        for reply in replies:
+            if isinstance(reply, dict) and reply["when"] in question:
+                return reply["say"]
+        plain = [reply for reply in replies if isinstance(reply, str)]
+        if len(plain) > 1:
+            replies.remove(plain[0])
+        return plain[0]
+
     def run(self):
         started = time.time()
+        prepared = ""
         # Calls before the dialog, e.g. of a citizen whose case the staff decide.
         for name, arguments in self.spec.get("setup", []):
-            Mcp(self.mcp.url, self.spec.get("setup_code")).request("tools/call", {"name": name, "arguments": arguments})
+            client = Mcp(self.mcp.url, self.spec.get("setup_code"))
+            result = client.request("tools/call", {"name": name, "arguments": arguments})
+            prepared = result["structuredContent"].get("case_id", "")
         # What the person says once their question is answered.
         then = list(self.spec.get("then", []))
         for _ in range(MAX_TURNS):
@@ -161,7 +175,7 @@ class Dialog:
             field = self.open_field()
             # A list of cases is a proper answer; the person then picks one.
             if self.calls and self.calls[-1][0] == "find_records" and "after_list" in self.spec:
-                self.messages.append({"role": "user", "content": self.spec["after_list"]})
+                self.messages.append({"role": "user", "content": self.spec["after_list"].format(case_id=prepared)})
                 continue
             if field is None and then:
                 # Nothing the person has yet to ask for may have happened.
@@ -179,8 +193,7 @@ class Dialog:
                 self.problems.append(f"unerwartete Frage nach {field}: {text[:160]}")
                 break
             self.told.add(field)
-            reply = replies.pop(0) if len(replies) > 1 else replies[0]
-            self.messages.append({"role": "user", "content": reply})
+            self.messages.append({"role": "user", "content": self.reply(replies, text)})
         else:
             self.problems.append("kein Ende erreicht")
         return self.problems, time.time() - started

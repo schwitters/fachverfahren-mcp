@@ -2,7 +2,8 @@
 
 use fachverfahren_expr::Value as ExprValue;
 use fachverfahren_rules::{
-    Channel, Field, FieldType, Given, Input, InputError, ListInput, Question, comparable_text,
+    Channel, Field, FieldType, Given, Input, InputError, ListInput, MatchText, Question,
+    comparable_text,
 };
 use rust_decimal::Decimal;
 use serde_json::{Number, Value, json};
@@ -115,6 +116,24 @@ pub(crate) fn list_length(value: &Value) -> Option<usize> {
 fn is_worded(field: &Field, channel: Channel) -> bool {
     channel == Channel::Citizen
         && matches!(&field.kind, FieldType::Enum(enumeration) if enumeration.match_text.is_some())
+}
+
+/// Whether the ruleset cannot map a person's words to a value.
+pub(crate) fn is_unknown_wording(field: &Field, text: &str) -> bool {
+    let match_text = match &field.kind {
+        FieldType::Enum(enumeration) => enumeration.match_text.as_ref(),
+        FieldType::Bool
+        | FieldType::Date { .. }
+        | FieldType::Quantity { .. }
+        | FieldType::Text { .. } => None,
+    };
+    match_text.is_some_and(|known| known.find(wording::bare_name(text)).is_none())
+}
+
+/// Whether the ruleset wants the person asked again about an unknown wording.
+pub(crate) fn asks_again(field: &Field) -> bool {
+    matches!(&field.kind, FieldType::Enum(enumeration)
+        if enumeration.match_text.as_ref().is_some_and(MatchText::asks_again))
 }
 
 /// The value without unit. A number that JSON cannot hold exactly is text.

@@ -1,7 +1,7 @@
 //! German rendering of values for answers to citizens.
 
 use chrono::{Datelike, NaiveDate};
-use fachverfahren_expr::{BaseUnit, Unit, Value};
+use fachverfahren_expr::{BaseUnit, Unit, Value, dates};
 use rust_decimal::{Decimal, RoundingStrategy};
 
 const MONTH_NAMES: [&str; 12] = [
@@ -69,6 +69,14 @@ pub(crate) fn annual_day(month: u32, day: u32) -> String {
         .and_then(|index| MONTH_NAMES.get(index))
         .unwrap_or(&"");
     format!("{day}. {name}")
+}
+
+/// A stored input as people write it.
+pub(crate) fn plain(value: &serde_json::Value) -> String {
+    match value.as_str() {
+        Some(text) => dates::parse_iso(text).map_or_else(|| text.to_owned(), date),
+        None => value.to_string(),
+    }
 }
 
 /// Renders a date, e.g. `1. April 2026`.

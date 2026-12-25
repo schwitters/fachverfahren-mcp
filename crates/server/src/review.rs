@@ -11,10 +11,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::ASK_THE_PERSON;
+use crate::assumptions::{self, Assumption, telling_words};
 use crate::case_store::Case;
-use crate::field_value::field_question;
 use crate::merge::merge;
-use crate::not_given::{self, NotGiven, telling_words};
 use crate::tool_error::{ErrorCode, ToolError};
 use crate::wording;
 
@@ -43,7 +42,7 @@ pub(crate) enum Review {
 }
 
 /// Whether the person still has to confirm an assumption.
-pub(crate) fn is_pending(review: &Review, assumed: &[NotGiven<'_>]) -> bool {
+pub(crate) fn is_pending(review: &Review, assumed: &[Assumption<'_>]) -> bool {
     match review {
         Review::Confirmed(paths) => assumed.iter().any(|one| !paths.contains(one.path())),
         Review::Open | Review::Doubted | Review::Wrong(_) => !assumed.is_empty(),
@@ -51,7 +50,7 @@ pub(crate) fn is_pending(review: &Review, assumed: &[NotGiven<'_>]) -> bool {
 }
 
 /// The question that takes the place of the result.
-pub(crate) fn question(review: &Review, assumed: &[NotGiven<'_>]) -> Map<String, Value> {
+pub(crate) fn question(review: &Review, assumed: &[Assumption<'_>]) -> Map<String, Value> {
     let next = match review {
         Review::Doubted => json!({
             "field": WRONG_FIELD,
@@ -60,18 +59,15 @@ pub(crate) fn question(review: &Review, assumed: &[NotGiven<'_>]) -> Map<String,
             "options": options(assumed),
         }),
         Review::Wrong(path) if let Some(one) = find(assumed, path) => {
-            field_question(one.field(), Channel::Citizen, path, one.prefix())
+            one.subject().question(path, one.prefix())
         }
         Review::Open | Review::Wrong(_) | Review::Confirmed(_) => json!({
             "field": FIELD,
             "type": "bool",
-            "question": format!(
-                "Ich gehe davon aus: {} Stimmt das?",
-                not_given::sentences(assumed).join(" ")
-            ),
+            "question": format!("{} Stimmt das?", told(assumed)),
         }),
     };
-    let listed: Vec<Value> = assumed.iter().map(NotGiven::for_the_model).collect();
+    let listed: Vec<Value> = assumed.iter().map(Assumption::for_the_model).collect();
     Map::from_iter([
         ("status".to_owned(), json!("inputs_missing")),
         ("next_question".to_owned(), next),
@@ -83,6 +79,16 @@ pub(crate) fn question(review: &Review, assumed: &[NotGiven<'_>]) -> Map<String,
     ])
 }
 
+/// What was understood, and what is assumed beyond that.
+fn told(assumed: &[Assumption<'_>]) -> String {
+    let parts = [("Ich habe verstanden", true), ("Ich gehe davon aus", false)];
+    let parts = parts.into_iter().filter_map(|(start, is_understood)| {
+        let sentences = assumptions::sentences(assumed, is_understood);
+        (!sentences.is_empty()).then(|| format!("{start}: {}", sentences.join(" ")))
+    });
+    parts.collect::<Vec<_>>().join(" ")
+}
+
 /// Takes the person's answer to [`question`]; returns why it was refused.
 pub(crate) fn take(ruleset: &Ruleset, case: &mut Case, answer: &Value) -> Option<ToolError> {
     let text = match answer {
@@ -91,7 +97,7 @@ pub(crate) fn take(ruleset: &Ruleset, case: &mut Case, answer: &Value) -> Option
             answer.to_string()
         }
     };
-    let assumed = not_given::find(ruleset, &case.inputs);
+    let assumed = assumptions::find(ruleset, &case.inputs);
     let confirmed = || Review::Confirmed(assumed.iter().map(|one| one.path().to_owned()).collect());
     let next = match &case.review {
         Review::Wrong(path) if find(&assumed, path).is_some() => {
@@ -103,6 +109,8 @@ pub(crate) fn take(ruleset: &Ruleset, case: &mut Case, answer: &Value) -> Option
             if merged.refused.is_some() && !is_correct {
                 return merged.refused;
             }
+            // From now on it is what the person entered.
+            case.inputs.understood.remove(path);
             // The person may have named one of several wrong assumptions.
             Review::Open
         }
@@ -125,20 +133,20 @@ pub(crate) fn take(ruleset: &Ruleset, case: &mut Case, answer: &Value) -> Option
     None
 }
 
-fn find<'a, 'b>(assumed: &'b [NotGiven<'a>], path: &str) -> Option<&'b NotGiven<'a>> {
+fn find<'a, 'b>(assumed: &'b [Assumption<'a>], path: &str) -> Option<&'b Assumption<'a>> {
     assumed.iter().find(|one| one.path() == path)
 }
 
-fn options(assumed: &[NotGiven<'_>]) -> Vec<String> {
-    let labels = assumed.iter().map(NotGiven::label);
+fn options(assumed: &[Assumption<'_>]) -> Vec<String> {
+    let labels = assumed.iter().map(Assumption::label);
     labels.chain([ALL_CORRECT.to_owned()]).collect()
 }
 
 /// The only assumption the text can mean: the option itself, or the only one
 /// of which the text has a telling word.
-fn chosen<'a, 'b>(assumed: &'b [NotGiven<'a>], text: &str) -> Option<&'b NotGiven<'a>> {
+fn chosen<'a, 'b>(assumed: &'b [Assumption<'a>], text: &str) -> Option<&'b Assumption<'a>> {
     let wanted = telling_words(text);
-    let is_option = |one: &&NotGiven<'_>| telling_words(&one.label()) == wanted;
+    let is_option = |one: &&Assumption<'_>| telling_words(&one.label()) == wanted;
     let mut options = assumed.iter().filter(is_option);
     if let (Some(one), None) = (options.next(), options.next()) {
         return Some(one);
@@ -167,11 +175,11 @@ fn chosen<'a, 'b>(assumed: &'b [NotGiven<'a>], text: &str) -> Option<&'b NotGive
 
 /// The words of an assumption and the synonyms of its field, without those
 /// that other assumptions contain as well.
-fn own_words(assumed: &[NotGiven<'_>], one: &NotGiven<'_>) -> BTreeSet<String> {
+fn own_words(assumed: &[Assumption<'_>], one: &Assumption<'_>) -> BTreeSet<String> {
     let mut own = one.words();
     for other in assumed
         .iter()
-        .filter(|other| other.field().name != one.field().name)
+        .filter(|other| other.subject().name() != one.subject().name())
     {
         for word in other.words() {
             own.remove(&word);
@@ -180,7 +188,7 @@ fn own_words(assumed: &[NotGiven<'_>], one: &NotGiven<'_>) -> BTreeSet<String> {
     own
 }
 
-fn not_an_option(assumed: &[NotGiven<'_>], answer: &Value) -> ToolError {
+fn not_an_option(assumed: &[Assumption<'_>], answer: &Value) -> ToolError {
     ToolError::new(
         ErrorCode::ValueNotAllowed,
         "Schicke als answer die Annahme aus expected, die nach den Worten der Person nicht stimmt. \

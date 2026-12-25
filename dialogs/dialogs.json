@@ -308,7 +308,10 @@
         "10",
         "§ 11"
       ]
-    }
+    },
+    "told": [
+      "hunde"
+    ]
   },
   {
     "id": "sachbearbeitung",
@@ -410,7 +413,8 @@
     "told": [
       "steuerjahr",
       "hunde[0].rasse",
-      "hunde[0].haltung_beginn"
+      "hunde[0].haltung_beginn",
+      "hunde"
     ],
     "replies": {
       "steuerjahr": [
@@ -465,7 +469,8 @@
     "told": [
       "steuerjahr",
       "hunde[0].rasse",
-      "hunde[0].haltung_ende"
+      "hunde[0].haltung_ende",
+      "hunde"
     ],
     "replies": {
       "steuerjahr": [
@@ -493,8 +498,11 @@
         "Am 10. April 2022."
       ],
       "annahmen": [
-        "Nein, der Hund ist am 10. August 2026 gestorben.",
-        "Ja, sonst stimmt alles."
+        {
+          "when": "dauert an",
+          "say": "Nein, der Hund ist am 10. August 2026 gestorben."
+        },
+        "Ja, das stimmt."
       ],
       "hunde[0].haltung_ende": [
         "Am 10. August 2026."
@@ -523,11 +531,78 @@
     }
   },
   {
+    "id": "tod-ohne-datum",
+    "start": "Unser Beagle ist vor Kurzem gestorben. Was zahlen wir noch für 2026?",
+    "told": [
+      "steuerjahr",
+      "hunde",
+      "hunde[0].rasse"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Beagle."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Juli 2022."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. April 2022."
+      ],
+      "annahmen": [
+        {
+          "when": "dauert an",
+          "say": "Nein, der Hund ist am 10. August 2026 gestorben."
+        },
+        "Ja, das stimmt."
+      ],
+      "hunde[0].haltung_ende": [
+        "Am 10. August 2026."
+      ],
+      "falsche_annahme": [
+        "Dass die Haltung andauert. Der Hund ist ja tot."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "80"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
+        "hunde": 1,
+        "hunde[0].rasse": "Beagle",
+        "hunde[0].haltung_beginn": "2022-07-01",
+        "hunde[0].haltung_ende": "2026-08-10",
+        "hunde[0].geburtsdatum": "2022-04-10"
+      }
+    }
+  },
+  {
     "id": "kampfhund",
     "start": "Was kostet mich mein Bullterrier 2026 an Hundesteuer?",
     "told": [
       "steuerjahr",
-      "hunde[0].rasse"
+      "hunde[0].rasse",
+      "hunde"
     ],
     "replies": {
       "steuerjahr": [
@@ -579,7 +654,10 @@
   {
     "id": "gefaehrlichkeit",
     "start": "Mein Labrador hat neulich jemanden gebissen. Gilt er bei der Steuer jetzt als Kampfhund?",
-    "told": [],
+    "told": [
+      "hunde",
+      "hunde[0].rasse"
+    ],
     "replies": {},
     "expect": {
       "tool": "explain_entity",
@@ -739,7 +817,7 @@
         }
       ]
     ],
-    "after_list": "Ja, genau diesen Fall.",
+    "after_list": "Den Fall {case_id} bitte.",
     "start": "Ich habe neulich angefangen, die Hundesteuer zu berechnen, bin aber nicht fertig geworden. Können wir da weitermachen?",
     "told": [
       "steuerjahr",
@@ -851,6 +929,9 @@
     "replies": {
       "leistung": [
         "Eine Gewerbeanmeldung."
+      ],
+      "annahmen": [
+        "Ja, genau."
       ]
     },
     "expect": {
@@ -881,6 +962,9 @@
       ],
       "zahl_der_kopien": [
         "Sieben Stück."
+      ],
+      "annahmen": [
+        "Ja, genau."
       ]
     },
     "expect": {
@@ -898,6 +982,38 @@
     }
   },
   {
+    "id": "zwei-leistungen",
+    "start": "Was kostet eine Kopie meiner Meldebescheinigung?",
+    "told": [
+      "leistung",
+      "zahl_der_kopien"
+    ],
+    "replies": {
+      "leistung": [
+        "Nur eine Kopie."
+      ],
+      "papierformat": [
+        "Ganz normales A4."
+      ],
+      "in_farbe": [
+        "Nein, schwarz-weiß."
+      ],
+      "zahl_der_kopien": [
+        "Eine."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "0.5"
+      ]
+    }
+  },
+  {
     "id": "meldebescheinigung",
     "start": "Ich brauche eine Meldebescheinigung. Was kostet die?",
     "told": [
@@ -909,6 +1025,9 @@
       ],
       "erweitert": [
         "Nein, die einfache reicht."
+      ],
+      "annahmen": [
+        "Ja, genau."
       ]
     },
     "expect": {
@@ -928,6 +1047,9 @@
     "replies": {
       "leistung": [
         "Vornamen ändern."
+      ],
+      "annahmen": [
+        "Ja, genau."
       ]
     },
     "expect": {
@@ -956,7 +1078,8 @@
     "told": [
       "steuerjahr",
       "hunde[0].rasse",
-      "hunde[0].haltung_ende"
+      "hunde[0].haltung_ende",
+      "hunde"
     ],
     "replies": {
       "steuerjahr": [
@@ -984,8 +1107,11 @@
         "Am 10. April 2022."
       ],
       "annahmen": [
-        "Nein, der Hund ist am 10. August 2026 gestorben.",
-        "Ja, sonst stimmt alles."
+        {
+          "when": "dauert an",
+          "say": "Nein, der Hund ist am 10. August 2026 gestorben."
+        },
+        "Ja, das stimmt."
       ],
       "hunde[0].haltung_ende": [
         "Am 10. August 2026."

@@ -104,6 +104,39 @@ const ARTICLES: [&str; 15] = [
     "unser", "unsere", "unseren", "unserem",
 ];
 
+/// `sieben` or `7`; anything unclear is none.
+pub(crate) fn number_word(word: &str) -> Option<u32> {
+    let named = NUMBER_WORDS.iter().find(|(name, _)| *name == word);
+    named.map_or_else(|| word.parse().ok(), |(_, number)| Some(*number))
+}
+
+pub(crate) fn is_number_doubt(word: &str) -> bool {
+    DOUBTS.contains(&word) || NUMBER_DOUBTS.contains(&word)
+}
+
+pub(crate) fn is_date_doubt(word: &str) -> bool {
+    DOUBTS.contains(&word)
+}
+
+/// The number of a month by its name.
+pub(crate) fn month(word: &str) -> Option<usize> {
+    let word = word
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .to_lowercase();
+    let index = MONTHS.iter().position(|name| *name == word)?;
+    index.checked_add(1)
+}
+
+/// A date at the beginning of the words, and how many of them it takes.
+pub(crate) fn leading_date(words: &[&str]) -> Option<(NaiveDate, usize)> {
+    if let [day, name, year, ..] = words
+        && let Some(month) = month(name)
+    {
+        return day_of(day, &month.to_string(), year).map(|date| (date, 3));
+    }
+    numeric_date(words.first()?).map(|date| (date, 1))
+}
+
 fn words(text: &str) -> Vec<String> {
     text.split(|c: char| c.is_whitespace() || matches!(c, ',' | '!' | ';'))
         .map(|word| word.trim_end_matches('.').to_lowercase())

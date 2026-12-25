@@ -1,10 +1,10 @@
 //! Inputs of a case, addressed by flat field paths such as `hunde[1].rasse`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use fachverfahren_rules::Channel;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// Longest accepted list; bounds the work a single call can cause.
 pub(crate) const MAX_LIST_LENGTH: usize = 50;
@@ -98,6 +98,12 @@ pub(crate) struct CaseInputs {
     pub(crate) fields: BTreeMap<String, Stored>,
     /// Each element holds only the inputs already given.
     pub(crate) lists: BTreeMap<String, Vec<BTreeMap<String, Stored>>>,
+    /// Paths the server found in free text and nobody entered or changed.
+    #[serde(default)]
+    pub(crate) understood: BTreeSet<String>,
+    /// Paths whose question was repeated because of an unknown wording.
+    #[serde(default)]
+    pub(crate) asked_again: BTreeSet<String>,
 }
 
 impl CaseInputs {
@@ -108,6 +114,21 @@ impl CaseInputs {
     pub(crate) fn clear_field(&mut self, field: &str) {
         self.fields.remove(field);
         self.lists.remove(field);
+    }
+
+    /// The value at a path; for a list its length.
+    pub(crate) fn value(&self, path: &str) -> Option<Value> {
+        match FieldPath::parse(path)? {
+            FieldPath::Field(name) => match self.fields.get(&name) {
+                Some(stored) => Some(stored.value.clone()),
+                None => self.list_length(&name).map(|length| json!(length)),
+            },
+            FieldPath::Item { .. } => None,
+            FieldPath::ItemField { list, index, field } => {
+                let stored = self.lists.get(&list)?.get(index)?.get(&field)?;
+                Some(stored.value.clone())
+            }
+        }
     }
 
     /// The length of a list, or `None` if it was not given yet.

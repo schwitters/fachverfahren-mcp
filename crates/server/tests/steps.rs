@@ -33,6 +33,7 @@ impl Dialog<'_> {
             service: SERVICE,
             case_id: self.case_id.as_deref(),
             changes,
+            message: None,
             answer,
             as_of: None,
             caller: self.caller,

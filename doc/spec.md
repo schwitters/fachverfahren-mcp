@@ -156,10 +156,29 @@ Manche Angaben müssen fachlich eingeordnet werden, bei der Hundesteuer die Rass
 
 - `synonyms` nennt je Wert die Schreibweisen, die eindeutig zu ihm gehören.
 - Verglichen wird der ganze Text, ohne Groß- und Kleinschreibung, Akzente, Leerzeichen und Bindestriche; `ä` und `ae` sowie `ß` und `ss` gelten als gleich. Es gibt keine Ähnlichkeitssuche.
-- `unmatched: human_decides` heißt: Was nicht in der Liste steht, ordnet die Sachbearbeitung zu.
+- `unmatched: human_decides` heißt: Was nicht in der Liste steht, ordnet die Sachbearbeitung zu. Mit `unmatched: ask_again` fragt der Server vorher einmal nach und nennt dabei die Möglichkeiten, die er im Text gefunden hat.
 - Die internen Werte selbst nimmt der Server nur im Kanal `caseworker` und in den `tests` an. Im Kanal `citizen` stehen sie auch nicht im Schema; das Feld erscheint dort als Text.
 - Der Fall speichert den Wortlaut. Zugeordnet wird er bei jeder Auswertung neu, damit eine ergänzte Liste sofort wirkt.
 - Beim Laden wird geprüft, dass keine Schreibweise zu zwei Werten gehört.
+
+### Angaben aus freiem Text
+
+Wer schreibt „Mein Dackel ist am 10. August 2026 gestorben. Wie viel Hundesteuer zahle ich noch für 2026?“, soll danach nicht mehr nach Rasse, Zahl der Hunde und Jahr gefragt werden. Das Modell schickt die erste Nachricht als `message`, und der Server sucht darin die Angaben. Welche er finden darf, legt der Regelsatz je Feld mit `from_text` fest:
+
+```yaml
+haltung_ende:
+  type: date
+  from_text:
+    statement: "Ende der Haltung: {}."
+    cues: [gestorben, abgegeben, verkauft]
+```
+
+- `statement` sagt der Person, was verstanden wurde. `{}` steht für den Wert.
+- `cues` sind Wörter, die eine Angabe dem Feld zuordnen: bei einem Datum im selben Satz, bei einer Zahl oder Anzahl direkt daneben. Ein `enum` mit `match_text` braucht keine, dort zählen die Schreibweisen selbst.
+- `unless` nennt Wörter, neben denen die Angabe nicht klar ist, bei der Rasse etwa „Mischling“ oder „Mutter“.
+- Zulässig ist `from_text` für `date` innerhalb einer Liste, ganze Zahlen, Listen und `enum` mit `match_text`, jeweils nur im Kanal `citizen`.
+
+Der Server übernimmt nur Eindeutiges. Zwei Rassen, zwei verschiedene Zahlen, Verneinungen und Wörter wie „vielleicht“ führen dazu, dass er wie sonst fragt. Felder einer Liste findet er nur, wenn sie genau ein Element hat. Auch in Antworten sucht er nach weiteren Angaben, überschreibt dabei aber nichts, was schon eingetragen ist. Alles so Verstandene lässt er vor dem ersten Ergebnis bestätigen (Abschnitt 6). Steht ein Signalwort ohne Datum da („mein Hund ist gestorben“), fragt er vor dem Ergebnis nach dem Tag.
 
 ### Tabellen
 
@@ -318,7 +337,7 @@ Der Server bietet genau neun Werkzeuge. Alle Argumente sind flach. `inputs` in `
 | `explain_entity` | `entity`, `id` | offen | geprüfter Klartext mit Fundstelle, Fassung und Stand |
 | `find_records` | `entity`, `search` (optional), `limit` (höchstens 25, Vorgabe 10) | offen für `service`, `term` und `provision`, sonst Schlüssel | Trefferliste mit `id` und einer Zeile Beschreibung |
 | `get_record` | `entity`, `id` | Schlüssel | ein Fall mit seinem letzten Entwurf, nur erlaubte Felder |
-| `evaluate` | `service`, `answer` (optional), `inputs` (optional), `case_id` (optional), `as_of` (optional) | offen | einen von vier Status (Abschnitt 6) |
+| `evaluate` | `service`, `message` (optional), `answer` (optional), `inputs` (optional), `case_id` (optional), `as_of` (optional) | offen | einen von vier Status (Abschnitt 6) |
 | `propose_submission` | `case_id` | Bürger-Code | `draft_id`, `approval_url`, `valid_until` |
 | `calculate` | `expression` | offen | Ergebnis des Ausdrucks, gekennzeichnet als eigene Rechnung |
 | `calculate_date` | `operation`, `date`, `amount`, `unit`, `date2` (je nach Operation) | offen | ein Datum oder eine Zahl |
@@ -338,6 +357,7 @@ Regeln für die Werkzeuge:
 - Jede Werkzeugbeschreibung beantwortet drei Fragen: wann benutzen, wann nicht, was danach.
 - `entity` und `operation` sind Aufzählungen im Schema. `service` ist eine Aufzählung der geladenen Regelsätze.
 - `evaluate` führt die Angaben im Fall zusammen. Das Modell schickt nur neue oder geänderte Felder. `null` löscht ein Feld.
+- `message` ist, was die Person vor der ersten Frage geschrieben hat, im Wortlaut (Abschnitt 3, „Angaben aus freiem Text“). Der Server wertet es nur beim ersten Aufruf aus.
 - `answer` ist die Antwort der Person auf `next_question` in ihren eigenen Worten, ohne Feldnamen. Der Server weiß, wonach er gefragt hat, und ordnet sie zu. Das Modell muss keinen Pfad bilden. `inputs` dient der Korrektur früherer Angaben. Nennt `inputs` dasselbe Feld, gilt `answer`: Das sind die Worte der Person.
 - Ist keine Frage offen, weist der Server `answer` mit `invalid_format` zurück.
 - Eindeutige Antworten liest der Server selbst: „Ja, privat“, „Nur einen“, „Der Hund ist am 1. Mai 2020 geboren“, „1.5.2020“, „Ein Pudel“. Alles, was Zweifel lässt („Mitte Mai“, „etwa“, zweistellige Jahre, zwei Daten), weist er zurück und fragt nach.
@@ -361,7 +381,7 @@ Regeln für die Werkzeuge:
 
 Beschreibung von `evaluate`, wie sie das Modell sieht:
 
-> Berechnet und prüft eine Leistung nach dem geltenden Regelsatz. Benutze es, wenn die Person ihren eigenen Fall berechnet haben will. Rechne nie selbst. Rufe es sofort auf, auch ohne Angaben: Der Server weiß, was fehlt, und liefert immer die nächste Frage. Stelle vorher keine eigenen Fragen. Schicke die Antwort der Person auf next_question als answer, und zwar in ihren eigenen Worten; der Server versteht sie und fragt nach, wenn etwas ungenau ist. Schicke nur, was die Person ausdrücklich gesagt hat. Erfinde nichts und schließe nichts aus anderen Angaben. Lautet der Status inputs_missing und hat die Person die Antwort auf next_question schon gesagt, rufe sofort erneut auf. Sonst stelle genau die Frage aus next_question und rufe danach erneut auf. Benutze immer dieselbe case_id. Gib answer_text unverändert in Zahlen und Daten wieder. Es berechnet nur dies: calw.hundesteuer: jahressteuer. Für alles andere, auch andere Gebühren, Pflichten und allgemeine Regeln, benutze explain_entity.
+> Berechnet und prüft eine Leistung nach dem geltenden Regelsatz. Benutze es, wenn die Person ihren eigenen Fall berechnet haben will. Rechne nie selbst. Rufe es sofort auf und schicke dabei die Nachricht der Person als message: Der Server entnimmt ihr die Angaben, weiß, was fehlt, und liefert immer die nächste Frage. Stelle vorher keine eigenen Fragen. Schicke die Antwort der Person auf next_question als answer, und zwar in ihren eigenen Worten; der Server versteht sie und fragt nach, wenn etwas ungenau ist. Schicke nur, was die Person ausdrücklich gesagt hat. Erfinde nichts und schließe nichts aus anderen Angaben. Lautet der Status inputs_missing und hat die Person die Antwort auf next_question schon gesagt, rufe sofort erneut auf. Sonst stelle genau die Frage aus next_question und rufe danach erneut auf. Benutze immer dieselbe case_id. Gib answer_text unverändert in Zahlen und Daten wieder. Es berechnet nur dies: calw.hundesteuer: jahressteuer. Für alles andere, auch andere Gebühren, Pflichten und allgemeine Regeln, benutze explain_entity.
 
 Was `evaluate` berechnet, setzt der Server aus den geladenen Regelsätzen ein. Ohne diese Abgrenzung begann das Modell bei der Frage nach einer verlorenen Steuermarke eine Steuerberechnung.
 
@@ -395,6 +415,7 @@ Ein Vorversuch mit Gemma 4 12B stützt diese Fassung. Mit einem bloßen Verbot u
 Nach freiwilligen Angaben (`optional`) fragt der Server nicht einzeln. Damit eine Bemerkung wie „der Hund ist im August gestorben“ nicht still verloren geht, lässt er Bürger und anonyme Personen vor dem ersten Ergebnis die Annahmen bestätigen. Das Modell gibt auch hier nur Fragen und Antworten weiter:
 
 1. „Ich gehe davon aus: Die Haltung dauert an. … Stimmt das?“ Die Sätze stammen aus `empty_means` der nicht genannten freiwilligen Felder des Kanals `citizen`. Das Feld heißt `annahmen`, der Status `inputs_missing`.
+   Angaben aus freiem Text (Abschnitt 3) stehen davor: „Ich habe verstanden: Rasse des Hundes: Dackel. … Ich gehe davon aus: …“ Nennt die Person dabei einen anderen Wert, übernimmt ihn der Server und fragt erneut.
 2. Bei Nein, auch bei „Ja, aber …“, fragt der Server, welche Annahme nicht stimmt (Feld `falsche_annahme`). `options` nennt die Annahmen und „Es stimmt doch alles.“ Lässt sich die gemeinte Annahme schon aus den Worten erkennen, etwa aus „Nein, er ist gestorben“, entfällt diese Frage. Dafür vergleicht der Server mit `empty_means` und den `synonyms` des Feldes.
 3. Dann stellt er die Frage zu diesem Feld aus dem Regelsatz und lässt die übrigen Annahmen noch einmal bestätigen.
 
@@ -635,7 +656,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 28 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 30 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,
@@ -659,6 +680,8 @@ Messung vom 25.12.2026 unter diesen Bedingungen, 28 Dialoge mit je fünf Läufen
 - `gewerbe` und `kopien`: Muse schickte den Satz der Person, etwa „Ich möchte ein Gewerbe anmelden“ oder „sieben Kopien“, statt nach der Leistung zu fragen. `match_text` vergleicht den ganzen Text, also ging der Fall unnötig an die Sachbearbeitung. Das ist eine Lücke des Servers, siehe „Offene Erweiterungen des Kerns“.
 - `welpe`: Muse schloss in zwei Läufen aus „einen Welpen“ auf einen Hund, ohne nachzufragen. Der Betrag stimmte.
 - Einzelne Fehler in bestandenen Dialogen: bei Gemma je einer in `sachbearbeitung` und `befreiung`, bei Muse je einer in `haltungsende` und `begruendung`.
+
+Die Fehler in `wiederaufnahme`, `gewerbe`, `kopien` und `welpe` sind seitdem behoben: Der Server liest Angaben aus freiem Text (Abschnitt 3), und die simulierte Person nennt die Nummer ihres Falls. Ein Probelauf am 26.12.2026 mit ein bis zwei Läufen je Dialog ergab bei Gemma 37 von 38, bei Muse 38 von 38 fehlerfreie Läufe. Die vollständige Messung folgt nach dem Ausbau der Zeitangaben.
 
 Läuft ein Dialog falsch, wird zuerst Feldname, Frage, Beispiel oder Serverantwort verbessert. Ein Zusatz im Prompt ist das letzte Mittel.
 
@@ -685,7 +708,7 @@ Aus dem zweiten Regelsatz. Nichts davon ist umgesetzt; der Regelsatz kommt mit d
 | Der Gesetzestext kennt keine Anlagen mit Nummern wie `4.3.1` und keine Aufzählung mit Buchstaben. Fundstellen im Gebührenverzeichnis lassen sich weder prüfen noch im Wortlaut zeigen | `legal_ref` nennt § 4 Abs. 1. Die Nummer kommt aus einer Tabelle in den Antworttext |
 | Eine Angabe lässt sich nicht gegen Werte aus einer Tabelle prüfen, etwa eine festgesetzte Gebühr gegen ihren Rahmen | eine offene Frage ohne Annahme verhindert das Ergebnis |
 | `human_decides` nennt dem Bürger keine Zwischenwerte. Er erfährt nicht, dass die Gebühr zwischen 42 und 250 Euro liegt | keine |
-| Wortlaut, der nicht in der Liste steht, geht immer an die Sachbearbeitung, auch ganze Sätze wie „Ich möchte ein Gewerbe anmelden“. Besser wäre eine Rückfrage mit den passenden Möglichkeiten | Eingabe `erweitert` bei der Meldebescheinigung |
+| Wortlaut, der mehrere Leistungen meinen kann, wird nur im Fehlerhinweis mit Möglichkeiten beantwortet. Besser wäre eine Rückfrage mit den passenden Möglichkeiten | Eingabe `erweitert` bei der Meldebescheinigung |
 | Der Antworttext kennt keine Bedingungen, etwa für „zuzüglich Fischereiabgabe“ | Leistung weggelassen |
 
 ## 12 Offene Entscheidungen

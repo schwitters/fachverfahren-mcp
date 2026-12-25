@@ -6,6 +6,7 @@ use fachverfahren_expr::{Element, MissingInput, Value};
 
 use crate::error::Problems;
 use crate::field_type::{FieldType, Resolved, TypeResolver};
+use crate::from_text::FromText;
 use crate::source::{Channel, FieldSpec, Origin, TypeSpec};
 
 /// How a person is asked for an input.
@@ -36,6 +37,8 @@ pub struct Field {
     pub default: Option<Value>,
     /// What it means if nothing is given.
     pub empty_means: Option<String>,
+    /// How it is found in free text, if at all.
+    pub from_text: Option<FromText>,
 }
 
 /// An input that is a list of objects.
@@ -51,6 +54,8 @@ pub struct ListInput {
     pub channels: Vec<Channel>,
     /// How a person is asked for the number of elements.
     pub question: Question,
+    /// How that number is found in free text, if at all.
+    pub from_text: Option<FromText>,
 }
 
 /// An input of a ruleset.
@@ -119,6 +124,7 @@ impl Input {
                     item_label: spec.item_label.clone(),
                     channels: spec.channel.clone(),
                     question: question(spec),
+                    from_text: FromText::compile(spec, None, location, problems),
                 }))
             }
         }
@@ -193,6 +199,7 @@ impl Field {
             Some(text) => Some(problems.check(&format!("{location}.default"), kind.parse(text))?),
             None => None,
         };
+        let from_text = FromText::compile(spec, Some(&kind), location, problems);
         let field = Self {
             name: name.to_owned(),
             kind,
@@ -201,6 +208,7 @@ impl Field {
             question: question(spec),
             default,
             empty_means: spec.empty_means.clone(),
+            from_text,
         };
         if let (Some(example), Some(channel)) = (&spec.example, spec.channel.first()) {
             let place = format!("{location}.example");
