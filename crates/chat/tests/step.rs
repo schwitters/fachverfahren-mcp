@@ -50,6 +50,9 @@ async fn mcp(headers: HeaderMap, Json(request): Json<Value>) -> Response {
         _ if request["params"]["arguments"]["id"] == "amt.gebuehr" => {
             json!({"structuredContent": {"name": "Gebühr", "examples": ["Was kostet es?"]}})
         }
+        _ if request["params"]["arguments"]["id"] == "amt.gebuehr/§ 4 Abs. 1" => {
+            json!({"structuredContent": {"answer_text": "Der Wortlaut."}})
+        }
         _ if request["params"]["name"] == "explain_entity" => json!({"structuredContent": {}}),
         _ if request["params"]["name"] == "add" => {
             json!({"isError": false, "structuredContent": {"sum": request["params"]["arguments"]["a"]}})
@@ -166,4 +169,18 @@ async fn the_page_learns_the_procedures_and_the_model_the_choice() {
     let body = json!({"messages": messages, "service": "amt.gebuehr"});
     let (status, _) = send(port, "/step", &body).await;
     assert!(status.contains("200"), "{status}");
+}
+
+#[tokio::test]
+async fn the_wording_of_a_provision_comes_from_the_mcp_server() {
+    let port = start(None).await;
+    for (legal_ref, text) in [
+        ("§ 4 Abs. 1", json!("Der Wortlaut.")),
+        ("§ 99", json!(null)),
+    ] {
+        let body = json!({"service": "amt.gebuehr", "legal_ref": legal_ref});
+        let (status, answer) = send(port, "/law", &body).await;
+        assert!(status.contains("200"), "{status}");
+        assert_eq!(answer, json!({"text": text}));
+    }
 }

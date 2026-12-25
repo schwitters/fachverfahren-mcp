@@ -40,6 +40,8 @@
     border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .user { margin-left: auto; background: var(--accent); color: var(--on-accent); }
   .assistant { background: var(--surface); border: 1px solid var(--line); }
+  .given { display: inline-block; margin-left: 8px; padding: 0 10px; border-radius: 8px;
+    background: var(--accent); color: var(--on-accent); font-weight: 600; }
   .problem { color: var(--bad); border: 1px solid currentColor; }
   .waiting, .empty { color: var(--muted); }
   .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
@@ -64,7 +66,12 @@
   .reasons summary { cursor: pointer; font-weight: 600; }
   .reasons ol { margin: 8px 0 0; padding-left: 1.4em; }
   .reasons li { margin-bottom: 6px; overflow-wrap: anywhere; }
-  .reasons .ref { color: var(--muted); font-size: .85rem; }
+  .reasons .ref { padding: 0; border: 0; border-radius: 2px; background: none; color: var(--accent);
+    font-size: .85rem; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; }
+  #law { position: fixed; margin: 0; width: min(32rem, calc(100vw - 24px)); max-height: 45dvh; overflow-y: auto;
+    padding: 10px 14px; border: 1px solid var(--accent); border-radius: 10px;
+    background: var(--surface); color: inherit; font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere;
+    box-shadow: 0 4px 16px rgb(0 0 0 / .2); }
   .reasons .law { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .call { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; }
   .call > summary { padding: 8px 12px; cursor: pointer; overflow-wrap: anywhere; }
@@ -117,6 +124,7 @@
     <div class="scroll" id="calls"></div>
   </section>
 </main>
+<div id="law" popover role="note" aria-label="Wortlaut der Vorschrift"></div>
 <script>
 "use strict";
 const MAX_STEPS = 10;
@@ -142,6 +150,8 @@ const CODES = { anonymous: null, citizen: "buerger-demo", caseworker: "sachbearb
 let messages = [];
 // The question the server waits for; controls are built from it.
 let openQuestion = null;
+// The message that asks it, unless the conversation has moved on since.
+let questionMessage = null;
 // Answers of an abandoned conversation must not appear in the new one.
 let generation = 0;
 
@@ -203,6 +213,7 @@ function reset() {
   generation += 1;
   messages = [];
   openQuestion = null;
+  questionMessage = null;
   const examples = element("div", "examples");
   examples.append(element("span", "waiting", "Schreiben Sie etwas, oder beginnen Sie mit einem Beispiel:"));
   const chosen = services.find((one) => one.id === service.value);
@@ -221,10 +232,21 @@ function reset() {
 
 const MAX_BUTTONS = 6;
 
+// Longer texts say more than the answer and keep a message of their own.
+const MAX_GIVEN_LENGTH = 80;
+
+/** Shows an answer right behind its question. */
+function give(message, text) {
+  const given = element("span", "given", text);
+  message.append(given);
+  return given;
+}
+
 function choice(label, text) {
   const button = element("button", "", label);
   button.type = "button";
-  button.onclick = () => ask(text);
+  // Without an open question it is a request, not an answer.
+  button.onclick = () => ask(text, openQuestion !== null);
   return button;
 }
 
@@ -283,6 +305,76 @@ function nextControls(call) {
   return [];
 }
 
+const law = document.getElementById("law");
+const HOVER_DELAY = 250;
+const HIDE_DELAY = 300;
+const wordings = new Map();
+let lawTimer = 0;
+// Opened by click or key; stays until the person closes it.
+let isPinned = false;
+
+/** A reference to the law that shows the wording on hover, click, and Enter. */
+function reference(service, legalRef) {
+  const button = element("button", "ref", legalRef);
+  button.type = "button";
+  button.setAttribute("aria-haspopup", "dialog");
+  button.onclick = () => {
+    clearTimeout(lawTimer);
+    isPinned = true;
+    showLaw(button, service, legalRef);
+  };
+  button.onpointerenter = (event) => {
+    if (event.pointerType !== "mouse" || isPinned) return;
+    clearTimeout(lawTimer);
+    lawTimer = setTimeout(() => showLaw(button, service, legalRef), HOVER_DELAY);
+  };
+  button.onpointerleave = hideLawSoon;
+  return button;
+}
+
+async function showLaw(button, service, legalRef) {
+  const key = `${service}/${legalRef}`;
+  law.dataset.key = key;
+  law.textContent = wordings.get(key) ?? "Wortlaut wird geladen …";
+  if (!law.matches(":popover-open")) law.showPopover();
+  placeLaw(button);
+  if (wordings.has(key)) return;
+  let text;
+  try {
+    text = (await post("/law", { service, legal_ref: legalRef })).text ?? "Der Wortlaut ist nicht hinterlegt.";
+    wordings.set(key, text);
+  } catch (error) {
+    text = "Der Wortlaut ist nicht abrufbar: " + error.message;
+  }
+  // Meanwhile the person may have moved on to another reference.
+  if (law.dataset.key !== key) return;
+  law.textContent = text;
+  placeLaw(button);
+}
+
+/** Below the reference, or above it if there is more room. */
+function placeLaw(button) {
+  const GAP = 6;
+  const MARGIN = 12;
+  const at = button.getBoundingClientRect();
+  const height = law.offsetHeight;
+  const fitsBelow = at.bottom + GAP + height + MARGIN <= innerHeight;
+  const top = fitsBelow ? at.bottom + GAP : at.top - GAP - height;
+  law.style.top = Math.max(MARGIN, top) + "px";
+  law.style.left = Math.max(MARGIN, Math.min(at.left, innerWidth - law.offsetWidth - MARGIN)) + "px";
+}
+
+function hideLawSoon() {
+  clearTimeout(lawTimer);
+  if (!isPinned) lawTimer = setTimeout(() => law.hidePopover(), HIDE_DELAY);
+}
+
+// The mouse may enter the text, e.g. to scroll it.
+law.onpointerenter = () => clearTimeout(lawTimer);
+law.onpointerleave = hideLawSoon;
+law.ontoggle = (event) => { if (event.newState === "closed") isPinned = false; };
+chat.addEventListener("scroll", () => { if (law.matches(":popover-open")) law.hidePopover(); });
+
 /** How the server came to its decision, in its own words, not the model's. */
 function showReasons(turn) {
   const answer = turn.findLast((call) => call.name === "evaluate" || call.name === "get_record")?.answer;
@@ -295,7 +387,7 @@ function showReasons(turn) {
   const list = element("ol");
   for (const step of steps) {
     const item = element("li", "", step.text + " ");
-    item.append(element("span", "ref", step.legal_ref));
+    item.append(reference(answer.version.split("@")[0], step.legal_ref));
     list.append(item);
   }
   if (steps.length > 0) box.append(list);
@@ -318,7 +410,7 @@ function showControls(turn) {
   form.append(...controls.filter((one) => one !== words));
   form.onsubmit = (event) => {
     event.preventDefault();
-    if (words) ask(words());
+    if (words) ask(words(), true);
   };
   chat.append(form);
   chat.scrollTop = chat.scrollHeight;
@@ -364,13 +456,18 @@ async function answerOf(response) {
   throw new Error(reason);
 }
 
-async function ask(text) {
+/** Sends what the person says; `isAnswer` if it surely answers the open question. */
+async function ask(text, isAnswer = false) {
   if (send.disabled) return;
   const mine = generation;
   const turn = [];
   chat.querySelector(".examples")?.remove();
   chat.querySelector(".choices")?.remove();
-  say("user", text);
+  const asked = openQuestion;
+  const asking = questionMessage;
+  const isGiven = isAnswer && asking !== null;
+  const said = isGiven ? give(asking, text) : say("user", text);
+  questionMessage = null;
   // If the turn fails, the conversation continues from here.
   const before = messages;
   messages = [...messages, { role: "user", content: text }];
@@ -392,12 +489,25 @@ async function ask(text) {
       done = result.calls.length === 0;
     }
     waiting.remove();
-    if (done) say("assistant", messages.at(-1).content || "(leere Antwort)");
+    // Whether typed words were an answer shows only now.
+    const isTaken = turn.some((call) => call.name === "evaluate" && !call.failed && call.arguments.answer);
+    if (!isGiven && asking && isTaken && openQuestion?.field !== asked?.field && text.length <= MAX_GIVEN_LENGTH) {
+      said.remove();
+      give(asking, text);
+    }
+    if (done) {
+      const reply = say("assistant", messages.at(-1).content || "(leere Antwort)");
+      if (openQuestion && turn.some((call) => call.name === "evaluate")) questionMessage = reply;
+    }
     else say("problem", "Das Modell hat nur Werkzeuge aufgerufen und nicht geantwortet.");
   } catch (error) {
     if (mine !== generation) return;
     messages = before;
     waiting.remove();
+    // The question is still open and can be answered again.
+    openQuestion = asked;
+    questionMessage = asking;
+    if (isGiven) said.remove();
     say("problem", "Das hat nicht geklappt: " + error.message + ". Schicken Sie die Nachricht noch einmal.");
   }
   showReasons(turn);

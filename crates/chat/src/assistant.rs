@@ -104,6 +104,19 @@ impl Assistant {
         Ok(services)
     }
 
+    /// The wording of a provision, or `None` if the server does not have it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StepError`] if the MCP server fails.
+    pub async fn law(&self, service: &str, legal_ref: &str) -> Result<Option<String>, StepError> {
+        let id = format!("{service}/{legal_ref}");
+        let arguments = json!({"entity": "provision", "id": id});
+        let found = self.entity("explain_entity", arguments).await?;
+        let text = text_at(&found, "/answer_text");
+        Ok((!text.is_empty()).then(|| text.to_owned()))
+    }
+
     async fn entity(&self, tool: &str, arguments: Value) -> Result<Value, StepError> {
         let params = json!({"name": tool, "arguments": arguments});
         let result = self.mcp("tools/call", params, None).await?;

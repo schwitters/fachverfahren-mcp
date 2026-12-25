@@ -35,11 +35,18 @@ struct Conversation {
     service: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct Provision {
+    service: String,
+    legal_ref: String,
+}
+
 /// Builds the HTTP application.
 pub fn app(assistant: Assistant) -> Router {
     Router::new()
         .route("/", get(page))
         .route("/services", get(services))
+        .route("/law", post(law))
         .route("/step", post(step))
         .layer(DefaultBodyLimit::max(MAX_CONVERSATION_BYTES))
         .with_state(Arc::new(assistant))
@@ -53,6 +60,17 @@ async fn page() -> impl IntoResponse {
 async fn services(State(assistant): State<Arc<Assistant>>) -> Response {
     match assistant.services().await {
         Ok(services) => Json(services).into_response(),
+        Err(error) => failure(&error),
+    }
+}
+
+async fn law(
+    State(assistant): State<Arc<Assistant>>,
+    Json(provision): Json<Provision>,
+) -> Response {
+    let found = assistant.law(&provision.service, &provision.legal_ref);
+    match found.await {
+        Ok(text) => Json(json!({"text": text})).into_response(),
         Err(error) => failure(&error),
     }
 }
