@@ -25,10 +25,12 @@
     font: 16px/1.5 system-ui, sans-serif;
   }
   header {
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
     padding: 10px 20px; border-bottom: 1px solid var(--line);
   }
   h1 { font-size: 1.05rem; margin: 0; }
+  .controls h1 label { color: inherit; }
+  .controls select { max-width: 100%; }
   h2 { font-size: .9rem; margin: 0; padding: 12px 20px 0; color: var(--muted); font-weight: 600; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
   section { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -52,6 +54,18 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .examples { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; }
   .examples button { text-align: left; }
+  .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; }
+  .choices input { flex: 0 1 12rem; }
+  .choices .label { flex-basis: 100%; }
+  .choices button, .choices a { min-height: 44px; }
+  .choices a { display: inline-flex; align-items: center; padding: 8px 12px; border-radius: 8px;
+    background: var(--accent); color: var(--on-accent); text-decoration: none; }
+  .reasons { max-width: 85%; margin: -2px 0 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .reasons summary { cursor: pointer; font-weight: 600; }
+  .reasons ol { margin: 8px 0 0; padding-left: 1.4em; }
+  .reasons li { margin-bottom: 6px; overflow-wrap: anywhere; }
+  .reasons .ref { color: var(--muted); font-size: .85rem; }
+  .reasons .law { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .call { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; }
   .call > summary { padding: 8px 12px; cursor: pointer; overflow-wrap: anywhere; }
   .call > div { padding: 0 12px 10px; }
@@ -65,6 +79,7 @@
   .label { font-size: .8rem; color: var(--muted); }
   @media (max-width: 760px) {
     body { height: auto; }
+    .controls { justify-content: flex-start; }
     main { grid-template-columns: minmax(0, 1fr); }
     section { height: 65dvh; }
     section + section { border-left: 0; border-top: 1px solid var(--line); height: auto; }
@@ -73,7 +88,11 @@
 </head>
 <body>
 <header>
-  <h1>Fachverfahren ausprobieren</h1>
+  <div class="controls">
+    <h1><label for="service">Fachverfahren ausprobieren:</label></h1>
+    <strong id="only-service" hidden></strong>
+    <select id="service" hidden></select>
+  </div>
   <div class="controls">
     <label for="person">Ich bin</label>
     <select id="person">
@@ -101,18 +120,10 @@
 <script>
 "use strict";
 const MAX_STEPS = 10;
+// In addition to the examples of the procedure, which are for citizens.
 const EXAMPLES = {
-  anonymous: [
-    "Hallo, was kostet mich die Hundesteuer für meinen Hund?",
-    "Was zahle ich 2026 für meinen Staffordshire-Mischling?",
-    "Was ist eigentlich ein Kampfhund?",
-    "Ich habe die Steuermarke verloren. Was kostet eine neue?",
-  ],
-  citizen: [
-    "Was zahle ich 2026 für meinen Staffordshire-Mischling?",
-    "Ich möchte für meinen Hund einen Antrag stellen.",
-    "Welche Fälle habe ich gespeichert?",
-  ],
+  anonymous: [],
+  citizen: ["Welche Fälle habe ich gespeichert?"],
   caseworker: [
     "Welche Fälle warten auf eine Entscheidung?",
     "Zeig mir alle Fälle.",
@@ -123,9 +134,14 @@ const calls = document.getElementById("calls");
 const input = document.getElementById("input");
 const send = document.getElementById("send");
 const person = document.getElementById("person");
+const service = document.getElementById("service");
+// The procedures of the MCP server, from their rulesets.
+let services = [];
 // The fixed demo codes of the MCP server; they are no secrets.
 const CODES = { anonymous: null, citizen: "buerger-demo", caseworker: "sachbearbeitung-demo" };
 let messages = [];
+// The question the server waits for; controls are built from it.
+let openQuestion = null;
 // Answers of an abandoned conversation must not appear in the new one.
 let generation = 0;
 
@@ -186,9 +202,12 @@ function showCall(call) {
 function reset() {
   generation += 1;
   messages = [];
+  openQuestion = null;
   const examples = element("div", "examples");
   examples.append(element("span", "waiting", "Schreiben Sie etwas, oder beginnen Sie mit einem Beispiel:"));
-  for (const text of EXAMPLES[person.value]) {
+  const chosen = services.find((one) => one.id === service.value);
+  const own = person.value === "caseworker" ? [] : chosen?.examples ?? [];
+  for (const text of [...own, ...EXAMPLES[person.value]]) {
     const button = element("button", "", text);
     button.type = "button";
     button.onclick = () => ask(text);
@@ -200,12 +219,144 @@ function reset() {
   input.focus();
 }
 
+const MAX_BUTTONS = 6;
+
+function choice(label, text) {
+  const button = element("button", "", label);
+  button.type = "button";
+  button.onclick = () => ask(text);
+  return button;
+}
+
+/** A field with a button; `worded` turns its value into the person's words. */
+function field(node, label, worded) {
+  node.setAttribute("aria-label", label);
+  node.required = true;
+  return [node, element("button", "main", "Übernehmen"), () => worded(node.value)];
+}
+
+/** Controls for the type of a question, or nothing if words are needed. */
+function questionControls(question) {
+  const options = (question.options ?? []).map((value) => String(value));
+  const worded = (value) => value.replaceAll("_", " ");
+  if (question.type === "bool") return [choice("Ja", "Ja"), choice("Nein", "Nein")];
+  if (options.length > 0 && options.length <= MAX_BUTTONS) {
+    return options.map((value) => choice(worded(value), worded(value)));
+  }
+  if (options.length > 0) {
+    const select = element("select");
+    select.append(new Option("Bitte wählen", ""),
+      ...options.map((value) => new Option(worded(value), worded(value))));
+    return field(select, question.question, (value) => value);
+  }
+  const input = element("input");
+  if (question.type === "date") {
+    input.type = "date";
+    const long = { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" };
+    return field(input, question.question, (value) => new Date(value).toLocaleDateString("de-DE", long));
+  }
+  if (["number", "amount", "quantity"].includes(question.type)) {
+    input.type = "number";
+    input.step = "any";
+    input.min = "0";
+    return field(input, question.question, (value) => value.replace(".", ","));
+  }
+  return [];
+}
+
+/** What the person can do next, as far as the last tool answer tells. */
+function nextControls(call) {
+  const answer = call?.answer ?? {};
+  if (openQuestion) return questionControls(openQuestion);
+  if (answer.approval_url) {
+    const review = link(answer.approval_url);
+    review.textContent = "Entwurf prüfen und freigeben";
+    return [review];
+  }
+  if (answer.entity === "case") {
+    return answer.records.slice(0, MAX_BUTTONS).map((record) =>
+      choice(`Fall öffnen: ${record.wording ?? record.description ?? record.service} (…${record.id.slice(-4)})`, `Zeig mir den Fall ${record.id}.`));
+  }
+  if (answer.status === "computed" && person.value === "citizen" && !answer.draft) {
+    return [choice("Antrag stellen", "Ich möchte den Antrag stellen.")];
+  }
+  return [];
+}
+
+/** How the server came to its decision, in its own words, not the model's. */
+function showReasons(turn) {
+  const answer = turn.findLast((call) => call.name === "evaluate" || call.name === "get_record")?.answer;
+  if (!answer) return;
+  const steps = answer.status === "computed" ? answer.explanation ?? [] : [];
+  const law = answer.status === "computed" ? [] : [answer.law ?? []].flat();
+  if (steps.length === 0 && law.length === 0) return;
+  const box = element("details", "reasons");
+  box.append(element("summary", "", steps.length > 0 ? "So kommt das Ergebnis zustande" : "Maßgebliche Vorschrift"));
+  const list = element("ol");
+  for (const step of steps) {
+    const item = element("li", "", step.text + " ");
+    item.append(element("span", "ref", step.legal_ref));
+    list.append(item);
+  }
+  if (steps.length > 0) box.append(list);
+  for (const one of law) {
+    box.append(element("p", "law", `${one.legal_ref} ${one.title}\n${one.text}`));
+  }
+  chat.append(box);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function showControls(turn) {
+  const controls = nextControls(turn.at(-1));
+  if (controls.length === 0) return;
+  const form = element("form", "choices");
+  const words = controls.find((one) => typeof one === "function");
+  // The question is not in the last message if the person asked something else.
+  if (openQuestion && !turn.some((call) => call.name === "evaluate")) {
+    form.append(element("span", "label", openQuestion.question));
+  }
+  form.append(...controls.filter((one) => one !== words));
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    if (words) ask(words());
+  };
+  chat.append(form);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+/** An answer that was not understood leaves the question open. */
+function follow(call) {
+  if (call.answer.next_question) openQuestion = call.answer.next_question;
+  else if (call.name === "evaluate" && !(call.failed && call.answer.field === openQuestion?.field)) {
+    openQuestion = null;
+  }
+}
+
+/** The name of the only procedure, or a choice between several. */
+async function loadServices() {
+  try {
+    services = await answerOf(await fetch("/services"));
+  } catch (error) {
+    say("problem", "Die Fachverfahren sind nicht abrufbar: " + error.message + ". Laden Sie die Seite neu.");
+    return;
+  }
+  service.replaceChildren(...services.map((one) => new Option(one.name, one.id)));
+  const only = document.getElementById("only-service");
+  only.textContent = services[0]?.name ?? "";
+  only.hidden = services.length !== 1;
+  service.hidden = services.length < 2;
+  if (messages.length === 0) reset();
+}
+
 async function post(path, body) {
-  const response = await fetch(path, {
+  return answerOf(await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  });
+  }));
+}
+
+async function answerOf(response) {
   const text = await response.text();
   if (response.ok) return JSON.parse(text);
   let reason = text;
@@ -216,7 +367,9 @@ async function post(path, body) {
 async function ask(text) {
   if (send.disabled) return;
   const mine = generation;
+  const turn = [];
   chat.querySelector(".examples")?.remove();
+  chat.querySelector(".choices")?.remove();
   say("user", text);
   // If the turn fails, the conversation continues from here.
   const before = messages;
@@ -226,10 +379,16 @@ async function ask(text) {
   try {
     let done = false;
     for (let count = 0; count < MAX_STEPS && !done; count += 1) {
-      const result = await post("/step", { messages, code: CODES[person.value] });
+      const result = await post("/step", {
+        messages, code: CODES[person.value], service: service.value || null,
+      });
       if (mine !== generation) return;
       messages = [...messages, ...result.messages];
-      result.calls.forEach(showCall);
+      for (const call of result.calls) {
+        showCall(call);
+        follow(call);
+        turn.push(call);
+      }
       done = result.calls.length === 0;
     }
     waiting.remove();
@@ -241,12 +400,16 @@ async function ask(text) {
     waiting.remove();
     say("problem", "Das hat nicht geklappt: " + error.message + ". Schicken Sie die Nachricht noch einmal.");
   }
+  showReasons(turn);
+  showControls(turn);
   send.disabled = false;
   input.focus();
 }
 
 // A new person must not see the conversation of the previous one.
 person.onchange = reset;
+// Nor may a question about one procedure be read as one about another.
+service.onchange = reset;
 document.getElementById("reset").onclick = reset;
 document.getElementById("form").onsubmit = (event) => {
   event.preventDefault();
@@ -256,6 +419,7 @@ document.getElementById("form").onsubmit = (event) => {
   ask(text);
 };
 reset();
+loadServices();
 </script>
 </body>
 </html>

@@ -128,6 +128,16 @@ fn outputs_deadlines_and_questions() {
         ),
         ("{gesamt}", "{satz}", &["outputs.answer_template", "satz"]),
         (
+            "outputs:\n",
+            "explanation:\n  - { legal_ref: § 1, text: \"{fehlt}\" }\noutputs:\n",
+            &["explanation[0].text", "fehlt"],
+        ),
+        (
+            "outputs:\n",
+            "explanation:\n  - { legal_ref: § 1, text: a, applies_when: 1 + 1 }\noutputs:\n",
+            &["explanation[0].applies_when"],
+        ),
+        (
             "{gesamt}",
             "{gesamt",
             &["outputs.answer_template", "not closed"],

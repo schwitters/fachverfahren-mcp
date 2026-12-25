@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::caller::Caller;
 use crate::case_inputs::CaseInputs;
 use crate::draft_store;
+use crate::review::Review;
 
 /// How long an anonymous case is kept after its last change.
 const LIFETIME: TimeDelta = TimeDelta::hours(24);
@@ -74,6 +75,9 @@ pub(crate) struct Case {
     pub(crate) inputs: CaseInputs,
     /// The day the person asked about, if they named one.
     pub(crate) as_of: Option<NaiveDate>,
+    /// Cases stored by earlier versions do not have it.
+    #[serde(default)]
+    pub(crate) review: Review,
 }
 
 /// A case as it is listed.

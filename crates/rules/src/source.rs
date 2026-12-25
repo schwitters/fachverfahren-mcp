@@ -287,6 +287,8 @@ pub(crate) struct Source {
     pub(crate) rules: Entries<RuleSpec>,
     pub(crate) outputs: OutputSpec,
     #[serde(default)]
+    pub(crate) explanation: Vec<StepSpec>,
+    #[serde(default)]
     pub(crate) deadlines: Entries<DeadlineSpec>,
     pub(crate) human_decision: HumanDecisionSpec,
     #[serde(default)]
@@ -299,6 +301,10 @@ pub(crate) struct Source {
 pub(crate) struct HeaderSpec {
     pub(crate) id: String,
     pub(crate) title: String,
+    pub(crate) name: Option<String>,
+    pub(crate) summary: Option<String>,
+    #[serde(default)]
+    pub(crate) examples: Vec<String>,
     pub(crate) issuer: String,
     pub(crate) enacted: Option<String>,
     pub(crate) valid_from: String,
@@ -386,6 +392,15 @@ pub(crate) struct OutputSpec {
     #[serde(default)]
     pub(crate) derived: Vec<String>,
     pub(crate) answer_template: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StepSpec {
+    pub(crate) text: String,
+    pub(crate) legal_ref: String,
+    pub(crate) for_each: Option<String>,
+    pub(crate) applies_when: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]

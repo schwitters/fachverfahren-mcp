@@ -5,7 +5,7 @@ use fachverfahren_expr::{Element, EvalError, ExprError, Value, dates};
 use rust_decimal::prelude::ToPrimitive;
 
 use crate::evaluate::{Evaluation, RuleValue, known};
-use crate::ruleset::{Deadline, DeadlineTime, Rule};
+use crate::ruleset::{Deadline, DeadlineTime, Rule, Step, StepPart};
 use crate::template::Segment;
 
 /// A complete result.
@@ -24,6 +24,19 @@ pub struct Computed {
     pub deadlines: Vec<DueDate>,
     /// The answer template with its values.
     pub answer: Vec<AnswerPart>,
+    /// How the result comes about, step by step.
+    pub explanation: Vec<Explained>,
+}
+
+/// A step of the explanation that applies to the case.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Explained {
+    /// The list element it is about.
+    pub element: Option<Element>,
+    /// Where the reason is found in the law.
+    pub legal_ref: String,
+    /// The sentence with its values.
+    pub text: Vec<AnswerPart>,
 }
 
 /// One step on which a result rests.
@@ -130,13 +143,27 @@ impl<'a> Evaluation<'a> {
         for deadline in &self.ruleset.deadlines {
             self.due_dates(deadline, &mut deadlines)?;
         }
+        // Lookups made only for the explanation are no reasons.
+        let reasoning = self.reasoning(&result, &derived);
+        let mut explanation = Vec::new();
+        let steps = &self.ruleset.explanation;
+        for steps in steps.chunk_by(|one, next| one.for_each == next.for_each) {
+            let mut part = Vec::new();
+            for step in steps {
+                self.explain(step, &mut part)?;
+            }
+            // All about the first element, then all about the second.
+            part.sort_by_key(|one| one.element.as_ref().map(|element| element.index));
+            explanation.append(&mut part);
+        }
         Ok(Computed {
-            reasoning: self.reasoning(&result, &derived),
+            reasoning,
             result,
             derived,
             assumptions,
             deadlines,
             answer,
+            explanation,
         })
     }
 
@@ -236,6 +263,37 @@ impl<'a> Evaluation<'a> {
             }
         }
         Ok(assumptions)
+    }
+
+    /// Says a step for each element it applies to. What a missing input would
+    /// be needed for is left out.
+    fn explain(&mut self, step: &'a Step, explained: &mut Vec<Explained>) -> Result<(), EvalError> {
+        'elements: for index in self.positions(step.for_each.as_deref())? {
+            let element = element(step.for_each.as_deref(), index);
+            if let Some(condition) = &step.applies_when
+                && known(condition.evaluate_in(self, element.clone()))? != Some(Value::Bool(true))
+            {
+                continue;
+            }
+            let mut text = Vec::new();
+            for part in &step.text {
+                text.push(match part {
+                    StepPart::Text(text) => AnswerPart::Text(text.clone()),
+                    StepPart::Value(value) => {
+                        match known(value.evaluate_in(self, element.clone()))? {
+                            Some(value) => AnswerPart::Value(value),
+                            None => continue 'elements,
+                        }
+                    }
+                });
+            }
+            explained.push(Explained {
+                element,
+                legal_ref: step.legal_ref.clone(),
+                text,
+            });
+        }
+        Ok(())
     }
 
     fn due_dates(

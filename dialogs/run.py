@@ -16,7 +16,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-MAX_TURNS = 14
+MAX_TURNS = 20
 MAX_TOOL_CALLS_PER_TURN = 10
 SYSTEM = (
     "Du bist der Assistent der Stadt Calw für Fragen von Bürgerinnen und Bürgern. "
@@ -149,9 +149,9 @@ class Dialog:
 
     def run(self):
         started = time.time()
-        # Calls of somebody else before the dialog, e.g. a citizen's case.
+        # Calls before the dialog, e.g. of a citizen whose case the staff decide.
         for name, arguments in self.spec.get("setup", []):
-            Mcp(self.mcp.url).request("tools/call", {"name": name, "arguments": arguments})
+            Mcp(self.mcp.url, self.spec.get("setup_code")).request("tools/call", {"name": name, "arguments": arguments})
         # What the person says once their question is answered.
         then = list(self.spec.get("then", []))
         for _ in range(MAX_TURNS):
@@ -165,8 +165,8 @@ class Dialog:
                 continue
             if field is None and then:
                 # Nothing the person has yet to ask for may have happened.
-                if self.spec["expect"]["tool"] in [name for name, _, _ in self.calls]:
-                    self.problems.append(f"ungefragt {self.spec['expect']['tool']}")
+                if self.spec.get("not_before") in [name for name, _, _ in self.calls]:
+                    self.problems.append(f"ungefragt {self.spec['not_before']}")
                 self.messages.append({"role": "user", "content": then.pop(0)})
                 continue
             if field is None:

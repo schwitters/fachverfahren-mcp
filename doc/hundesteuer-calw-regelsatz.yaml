@@ -24,6 +24,15 @@ uses: [levy/1, deadlines/1]
 ruleset:
   id: calw.hundesteuer
   title: Satzung über die Erhebung der Hundesteuer
+  name: Hundesteuer Calw
+  examples:
+    - Hallo, was kostet mich die Hundesteuer für meinen Hund?
+    - Mein Dackel ist am 10. August 2026 gestorben. Wie viel Hundesteuer zahle ich noch für 2026?
+    - Was ist eigentlich ein Kampfhund?
+    - Ich habe die Steuermarke verloren. Was kostet eine neue?
+  summary: >
+    Höhe der Hundesteuer für ein Kalenderjahr, auch mit Zwingersteuer oder Steuerbefreiung,
+    aber nicht, was eine neue Steuermarke kostet
   issuer: Stadt Calw, Gemeinderat
   enacted: 2025-12-18
   valid_from: 2026-01-01
@@ -638,6 +647,80 @@ outputs:
   answer_template: >
     Für {steuerjahr} beträgt die Hundesteuer {jahressteuer} Euro.
     Das ist eine unverbindliche Berechnung. Verbindlich ist der Steuerbescheid.
+
+# ---------------------------------------------------------------------------
+# Herleitung des Ergebnisses in Sätzen für die Bürger. In den Klammern stehen
+# Ausdrücke; gezeigt wird ein Satz nur, wenn applies_when zutrifft.
+explanation:
+  - legal_ref: § 1 Abs. 2, 3
+    for_each: hunde
+    applies_when: not steuerbar
+    text: Für diesen Hund fällt in Calw keine Hundesteuer an.
+  - legal_ref: § 5 Abs. 3
+    for_each: hunde
+    applies_when: steuerbar and not ist_kampfhund
+    text: Der Hund gilt nicht als Kampfhund.
+  - legal_ref: § 5 Abs. 3
+    for_each: hunde
+    applies_when: steuerbar and ist_kampfhund
+    text: Der Hund gilt als Kampfhund.
+  - legal_ref: § 6
+    for_each: hunde
+    applies_when: steuerbar and steuerbefreit
+    text: Der Hund ist auf Antrag von der Steuer befreit. Für ihn fällt keine Steuer an.
+  - legal_ref: § 3 Abs. 1
+    for_each: hunde
+    applies_when: steuerbar and not steuerbefreit and steuerpflicht_beginn <= jahresanfang
+    text: Die Steuerpflicht besteht seit dem {steuerpflicht_beginn}.
+  - legal_ref: § 3 Abs. 1
+    for_each: hunde
+    applies_when: steuerbar and not steuerbefreit and steuerpflicht_beginn > jahresanfang
+    text: >
+      Die Haltung begann am {haltung_beginn}, drei Monate alt wurde der Hund am
+      {date_add(geburtsdatum, 3, month)}. Die Steuerpflicht beginnt deshalb am {steuerpflicht_beginn}.
+  - legal_ref: § 3 Abs. 2
+    for_each: hunde
+    applies_when: steuerbar and not steuerbefreit and is_set(haltung_ende)
+    text: >
+      Die Haltung endete am {haltung_ende}. Die Steuerpflicht endet mit Ablauf dieses Monats,
+      am {steuerpflicht_ende}.
+  - legal_ref: § 4 Abs. 1
+    for_each: hunde
+    applies_when: steuerbar and not steuerbefreit
+    text: >
+      Steuerpflichtige Monate im Jahr {steuerjahr}:
+      {count(monate, steuerpflicht_beginn <= first and steuerpflicht_ende >= last)}.
+  - legal_ref: § 5 Abs. 1
+    applies_when: count(monate, kampfhunde_im_monat = 0 and andere_hunde_im_monat > 0) > 0
+    text: Der Jahressatz für den ersten Hund beträgt {lookup(steuersatz, "hund", "erster")} Euro.
+  - legal_ref: § 5 Abs. 1
+    applies_when: count(monate, kampfhunde_im_monat > 0) > 0
+    text: Der Jahressatz für den ersten Kampfhund beträgt {lookup(steuersatz, "kampfhund", "erster")} Euro.
+  - legal_ref: § 5 Abs. 2
+    applies_when: count(monate, kampfhunde_im_monat > 1) > 0
+    text: Der Jahressatz für jeden weiteren Kampfhund beträgt {lookup(steuersatz, "kampfhund", "weiterer")} Euro.
+  - legal_ref: § 5 Abs. 2
+    applies_when: >
+      count(monate, andere_hunde_im_monat > 1
+        or (kampfhunde_im_monat > 0 and andere_hunde_im_monat > 0)) > 0
+    text: Der Jahressatz für jeden weiteren Hund beträgt {lookup(steuersatz, "hund", "weiterer")} Euro.
+  - legal_ref: § 5 Abs. 4
+    applies_when: count(monate, zwingerhunde_im_monat > 0) > 0
+    text: Für die Hunde im Zwinger gilt die Zwingersteuer von {zwingersatz} Euro im Jahr je angefangene {zwinger_gruppengroesse} Hunde.
+  # Ein einzelner Hund hat in jedem Monat denselben Satz, also lässt sich der
+  # Rechenweg als Produkt zeigen.
+  - legal_ref: § 5 Abs. 1 Satz 3
+    applies_when: >
+      count(hunde, steuerbar) = 1 and count(hunde, zaehlt_einzeln) = 1 and jahressteuer > 0 EUR
+    text: >
+      Je steuerpflichtigem Monat wird ein Zwölftel des Jahressatzes fällig:
+      {count(monate, monatsbetrag > 0 EUR)} × {jahressteuer / count(monate, monatsbetrag > 0 EUR)} Euro
+      = {jahressteuer} Euro.
+  - legal_ref: § 5 Abs. 1 Satz 3
+    applies_when: count(hunde, steuerbar) > 1 and jahressteuer > 0 EUR
+    text: >
+      Je Monat wird ein Zwölftel der Jahressätze für die Hunde fällig, die dann steuerpflichtig sind.
+      Über das Jahr sind das {jahressteuer} Euro.
 
 # ---------------------------------------------------------------------------
 deadlines:

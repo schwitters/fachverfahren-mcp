@@ -23,6 +23,13 @@ pub struct Header {
     pub id: String,
     /// Official title.
     pub title: String,
+    /// Short name for lists; the title without one.
+    pub name: String,
+    /// Questions citizens typically ask.
+    pub examples: Vec<String>,
+    /// What can be computed, in the words of citizens. The title alone does
+    /// not tell a model which requests belong here.
+    pub summary: Option<String>,
     /// Who enacted the rules.
     pub issuer: String,
     /// Day of the resolution.
@@ -95,6 +102,26 @@ pub struct Outputs {
     pub derived: Vec<String>,
     /// The wording of the answer.
     pub answer_template: Vec<Segment>,
+}
+
+/// A sentence that explains the result.
+#[derive(Debug, Clone)]
+pub struct Step {
+    /// Where the reason is found in the law.
+    pub legal_ref: String,
+    /// The list for whose elements it is said.
+    pub for_each: Option<String>,
+    /// It is said only if this is true.
+    pub applies_when: Option<Expression>,
+    /// Text and expressions in turn.
+    pub(crate) text: Vec<StepPart>,
+}
+
+/// A piece of the sentence.
+#[derive(Debug, Clone)]
+pub(crate) enum StepPart {
+    Text(String),
+    Value(Expression),
 }
 
 /// When a deadline ends.
@@ -178,6 +205,8 @@ pub struct Ruleset {
     pub rules: BTreeMap<String, Rule>,
     /// What an answer contains.
     pub outputs: Outputs,
+    /// How a result comes about, in the order of the file.
+    pub explanation: Vec<Step>,
     /// Deadlines in the order of the file.
     pub deadlines: Vec<Deadline>,
     /// Steps a human always decides.

@@ -30,9 +30,13 @@ impl ServiceCatalog {
         ids
     }
 
-    /// Whether any service depends on the day of the request.
-    pub(crate) fn uses_as_of(&self) -> bool {
-        self.rulesets.iter().any(|one| !one.has_version_date())
+    /// The services that depend on the day of the request.
+    pub(crate) fn with_as_of(&self) -> Vec<&str> {
+        let newest = self.ids().into_iter().filter_map(|id| self.newest(id));
+        newest
+            .filter(|one| !one.has_version_date())
+            .map(|one| one.header.id.as_str())
+            .collect()
     }
 
     /// All versions of a service, oldest first.

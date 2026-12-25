@@ -16,7 +16,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-pub use assistant::{Assistant, Step, StepError, ToolCall};
+pub use assistant::{Assistant, Service, Step, StepError, ToolCall};
 pub use http_client::HttpError;
 
 const PAGE: &str = include_str!("page.html");
@@ -31,12 +31,15 @@ struct Conversation {
     messages: Vec<Value>,
     /// The person's code. It goes to the MCP server, never to the model.
     code: Option<String>,
+    /// The procedure chosen on the page.
+    service: Option<String>,
 }
 
 /// Builds the HTTP application.
 pub fn app(assistant: Assistant) -> Router {
     Router::new()
         .route("/", get(page))
+        .route("/services", get(services))
         .route("/step", post(step))
         .layer(DefaultBodyLimit::max(MAX_CONVERSATION_BYTES))
         .with_state(Arc::new(assistant))
@@ -47,12 +50,21 @@ async fn page() -> impl IntoResponse {
     (headers, Html(PAGE))
 }
 
+async fn services(State(assistant): State<Arc<Assistant>>) -> Response {
+    match assistant.services().await {
+        Ok(services) => Json(services).into_response(),
+        Err(error) => failure(&error),
+    }
+}
+
 async fn step(
     State(assistant): State<Arc<Assistant>>,
     Json(conversation): Json<Conversation>,
 ) -> Response {
     let code = conversation.code.as_deref();
-    match assistant.step(&conversation.messages, code).await {
+    let service = conversation.service.as_deref();
+    let step = assistant.step(&conversation.messages, code, service).await;
+    match step {
         Ok(step) => Json(step).into_response(),
         Err(error) => failure(&error),
     }

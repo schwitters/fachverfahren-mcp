@@ -77,7 +77,10 @@ impl Record<'_> {
     fn description(&self) -> &str {
         match self.subject {
             Subject::Term(term) => &term.description,
-            Subject::Service => &self.ruleset.header.title,
+            Subject::Service => {
+                let header = &self.ruleset.header;
+                header.summary.as_ref().unwrap_or(&header.title)
+            }
             Subject::Provision(section) => &section.title,
         }
     }
@@ -168,6 +171,8 @@ impl Record<'_> {
             Subject::Service => {
                 let more = json!({
                     "title": header.title,
+                    "name": header.name,
+                    "examples": header.examples,
                     "issuer": header.issuer,
                     "legal_basis": header.legal_basis,
                     "answer_text": format!(

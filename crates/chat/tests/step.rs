@@ -27,6 +27,7 @@ async fn model(Json(request): Json<Value>) -> Json<Value> {
         assert_eq!(request["tools"][0]["function"]["name"], "add");
         let system = request["messages"][0]["content"].as_str().unwrap();
         assert!(system.ends_with("Nur vermitteln."));
+        assert_eq!(last["content"] == "chosen", system.contains("amt.gebuehr"));
         let call = json!({"name": last["content"], "arguments": "{\"a\": 1}"});
         json!({"content": null, "tool_calls": [{"id": "x", "function": call}]})
     };
@@ -43,6 +44,13 @@ async fn mcp(headers: HeaderMap, Json(request): Json<Value>) -> Response {
     let result = match request["method"].as_str().unwrap() {
         "initialize" => json!({"instructions": "Nur vermitteln."}),
         "tools/list" => json!({"tools": [{"name": "add", "description": "", "inputSchema": {}}]}),
+        _ if request["params"]["name"] == "find_records" => {
+            json!({"structuredContent": {"records": [{"id": "amt.gebuehr"}, {"id": "amt.steuer"}]}})
+        }
+        _ if request["params"]["arguments"]["id"] == "amt.gebuehr" => {
+            json!({"structuredContent": {"name": "Gebühr", "examples": ["Was kostet es?"]}})
+        }
+        _ if request["params"]["name"] == "explain_entity" => json!({"structuredContent": {}}),
         _ if request["params"]["name"] == "add" => {
             json!({"isError": false, "structuredContent": {"sum": request["params"]["arguments"]["a"]}})
         }
@@ -61,6 +69,10 @@ async fn send(port: u16, path: &str, body: &Value) -> (String, Value) {
         "POST {path} HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     );
+    exchange(port, &request).await
+}
+
+async fn exchange(port: u16, request: &str) -> (String, Value) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     stream.write_all(request.as_bytes()).await.unwrap();
     let mut response = String::new();
@@ -135,4 +147,23 @@ async fn a_code_reaches_only_the_mcp_server() {
         let (status, _) = send(port, "/step", &with_code(code)).await;
         assert!(status.contains("401"), "{code:?}: {status}");
     }
+}
+
+#[tokio::test]
+async fn the_page_learns_the_procedures_and_the_model_the_choice() {
+    let port = start(None).await;
+    let (status, services) = exchange(port, "GET /services HTTP/1.0\r\n\r\n").await;
+    assert!(status.contains("200"), "{status}");
+    assert_eq!(
+        services,
+        json!([
+            {"id": "amt.gebuehr", "name": "Gebühr", "examples": ["Was kostet es?"]},
+            {"id": "amt.steuer", "name": "amt.steuer", "examples": []},
+        ])
+    );
+    // The invented model checks what it is told.
+    let messages = json!([{"role": "user", "content": "chosen"}]);
+    let body = json!({"messages": messages, "service": "amt.gebuehr"});
+    let (status, _) = send(port, "/step", &body).await;
+    assert!(status.contains("200"), "{status}");
 }

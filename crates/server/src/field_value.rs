@@ -49,8 +49,17 @@ pub(crate) fn accept(field: &Field, channel: Channel, value: &Value) -> Result<V
                 let found = match_text.find(&text).map(str::to_owned);
                 found.filter(|_| channel == Channel::Caseworker)
             };
+            // `Ja, als Assistenzhund.`
+            let by_mention = || {
+                let is_plain = enumeration.match_text.is_none();
+                let found = is_plain.then(|| wording::mentioned(&text, &enumeration.values))?;
+                found.map(str::to_owned)
+            };
             let known = known.filter(|_| !is_worded(field, channel));
-            known.or_else(by_wording).unwrap_or(text)
+            known
+                .or_else(by_wording)
+                .or_else(by_mention)
+                .unwrap_or(text)
         }
         FieldType::Date { .. } => wording::date(&text).map_or(text, |day| day.to_string()),
         FieldType::Text { .. } => text,

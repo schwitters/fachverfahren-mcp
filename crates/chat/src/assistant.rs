@@ -57,6 +57,15 @@ pub struct ToolCall {
     answer: Value,
 }
 
+/// A procedure the MCP server offers.
+#[derive(Debug, Serialize)]
+pub struct Service {
+    id: String,
+    name: String,
+    /// Questions to begin with.
+    examples: Vec<String>,
+}
+
 /// What one step added to the conversation.
 #[derive(Debug, Serialize)]
 pub struct Step {
@@ -67,6 +76,41 @@ pub struct Step {
 }
 
 impl Assistant {
+    /// Lists the procedures the MCP server offers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StepError`] if the MCP server fails.
+    pub async fn services(&self) -> Result<Vec<Service>, StepError> {
+        let arguments = json!({"entity": "service"});
+        let found = self.entity("find_records", arguments).await?;
+        let mut services = Vec::new();
+        for record in list_at(&found, "/records") {
+            let id = text_at(record, "/id").to_owned();
+            let arguments = json!({"entity": "service", "id": id});
+            let service = self.entity("explain_entity", arguments).await?;
+            let examples = list_at(&service, "/examples").iter();
+            services.push(Service {
+                name: match text_at(&service, "/name") {
+                    "" => id.clone(),
+                    name => name.to_owned(),
+                },
+                examples: examples
+                    .filter_map(|one| Some(one.as_str()?.to_owned()))
+                    .collect(),
+                id,
+            });
+        }
+        Ok(services)
+    }
+
+    async fn entity(&self, tool: &str, arguments: Value) -> Result<Value, StepError> {
+        let params = json!({"name": tool, "arguments": arguments});
+        let result = self.mcp("tools/call", params, None).await?;
+        let answer = result.get("structuredContent");
+        Ok(answer.cloned().unwrap_or(Value::Null))
+    }
+
     /// Asks the model once and runs the tools it calls.
     ///
     /// # Errors
@@ -76,6 +120,7 @@ impl Assistant {
         &self,
         conversation: &[Value],
         code: Option<&str>,
+        service: Option<&str>,
     ) -> Result<Step, StepError> {
         let client = json!({
             "protocolVersion": PROTOCOL_VERSION,
@@ -86,8 +131,9 @@ impl Assistant {
         let instructions = text_at(&server, "/instructions");
         let tools = self.mcp("tools/list", json!({}), code).await?;
 
-        let mut messages =
-            vec![json!({"role": "system", "content": format!("{ROLE}{instructions}")})];
+        let chosen = service.map(chosen).unwrap_or_default();
+        let system = format!("{ROLE}{chosen}{instructions}");
+        let mut messages = vec![json!({"role": "system", "content": system})];
         messages.extend_from_slice(conversation);
         let answer = self.ask_model(&messages, &tools).await?;
         let message = answer
@@ -208,6 +254,21 @@ impl Assistant {
             }),
         }
     }
+}
+
+/// Tells the model which procedure the person has chosen on the page. Cases of
+/// other procedures must stay accessible, so it is only the default.
+fn chosen(service: &str) -> String {
+    format!(
+        "Die Person hat auf der Seite das Fachverfahren {service} gewählt; darauf beziehen sich ihre \
+         Fragen, solange sie nichts anderes sagt. "
+    )
+}
+
+/// The list at a JSON pointer, or an empty list.
+fn list_at<'a>(value: &'a Value, pointer: &str) -> &'a [Value] {
+    let list = value.pointer(pointer).and_then(Value::as_array);
+    list.map(Vec::as_slice).unwrap_or_default()
 }
 
 /// The text at a JSON pointer, or an empty text.

@@ -12,7 +12,7 @@ use crate::german;
 use crate::records::law;
 
 /// Comes with every question, because small models tend to answer it themselves.
-const ASK_THE_PERSON: &str = "Hat die Person das noch nicht gesagt, stelle ihr jetzt diese Frage und \
+pub(crate) const ASK_THE_PERSON: &str = "Hat die Person das noch nicht gesagt, stelle ihr jetzt diese Frage und \
 warte auf ihre Antwort. Beantworte sie nie selbst, auch nicht mit einer naheliegenden Annahme.";
 
 /// The same for findings, which are up to the staff.
@@ -64,7 +64,7 @@ pub(crate) fn render(
             })
         }
         Outcome::InterpretationOpen { question } => open_question(ruleset, question),
-        Outcome::Computed(computed) => render_computed(computed),
+        Outcome::Computed(computed) => render_computed(ruleset, &length_of, computed),
     });
     // The one provision on which a refusal rests. A result rests on many;
     // their wording is available from explain_entity.
@@ -177,7 +177,11 @@ fn open_question(ruleset: &Ruleset, id: &str) -> Value {
     })
 }
 
-fn render_computed(computed: &Computed) -> Value {
+fn render_computed(
+    ruleset: &Ruleset,
+    length_of: &impl Fn(&str) -> Option<usize>,
+    computed: &Computed,
+) -> Value {
     let result: Map<String, Value> = computed
         .result
         .iter()
@@ -196,12 +200,23 @@ fn render_computed(computed: &Computed) -> Value {
         .iter()
         .map(|one| json!({"question": one.question, "assumption": one.assumption}))
         .collect();
-    let answer_text: String = computed
-        .answer
+    let explanation: Vec<Value> = computed
+        .explanation
         .iter()
-        .map(|part| match part {
-            AnswerPart::Text(text) => text.clone(),
-            AnswerPart::Value(value) => german::bare_value(value),
+        .map(|step| {
+            let list = step
+                .element
+                .as_ref()
+                .and_then(|one| ruleset.input(&one.list));
+            let list = match list {
+                Some(Input::List(list)) => Some(list),
+                Some(Input::Field(_)) | None => None,
+            };
+            let prefix = item_prefix(list, step.element.as_ref(), length_of);
+            json!({
+                "text": format!("{prefix}{}", filled(&step.text)),
+                "legal_ref": step.legal_ref,
+            })
         })
         .collect();
     json!({
@@ -210,9 +225,22 @@ fn render_computed(computed: &Computed) -> Value {
         "derived": derived,
         "reasoning": computed.reasoning.iter().map(reason).collect::<Vec<_>>(),
         "assumptions": assumptions,
-        "answer_text": answer_text.split_whitespace().collect::<Vec<_>>().join(" "),
+        "answer_text": filled(&computed.answer),
+        "explanation": explanation,
         "deadlines": computed.deadlines.iter().map(deadline).collect::<Vec<_>>(),
     })
+}
+
+/// A template with its values, on a single line.
+fn filled(parts: &[AnswerPart]) -> String {
+    let text: String = parts
+        .iter()
+        .map(|part| match part {
+            AnswerPart::Text(text) => text.clone(),
+            AnswerPart::Value(value) => german::bare_value(value),
+        })
+        .collect();
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn rule_value<T>(value: &RuleValue<T>, show: impl Fn(&T) -> Value) -> Value {

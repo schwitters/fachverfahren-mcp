@@ -29,6 +29,9 @@
       ],
       "hunde[0].geburtsdatum": [
         "Am 10. April 2022."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
       ]
     },
     "expect": {
@@ -93,6 +96,9 @@
       ],
       "hunde[1].haltung_beginn": [
         "Seit dem 15. März 2026."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
       ]
     },
     "expect": {
@@ -149,6 +155,9 @@
       ],
       "hunde[0].geburtsdatum": [
         "Am 20. Januar 2023."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
       ]
     },
     "expect": {
@@ -201,6 +210,9 @@
       ],
       "hunde[0].geburtsdatum": [
         "Am 10. April 2022."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
       ]
     },
     "expect": {
@@ -375,6 +387,9 @@
       ],
       "hunde[0].geburtsdatum": [
         "Am 10. April 2022."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
       ]
     },
     "then": [
@@ -386,6 +401,622 @@
       "mentions": [
         "/drafts/d_"
       ]
+    },
+    "not_before": "propose_submission"
+  },
+  {
+    "id": "welpe",
+    "start": "Wir haben seit dem 20. März 2026 einen Welpen, einen Beagle. Was kostet uns der 2026?",
+    "told": [
+      "steuerjahr",
+      "hunde[0].rasse",
+      "hunde[0].haltung_beginn"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Beagle."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 20. März 2026."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. Januar 2026."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "80"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
+        "hunde": 1,
+        "hunde[0].rasse": "Beagle",
+        "hunde[0].haltung_beginn": "2026-03-20",
+        "hunde[0].geburtsdatum": "2026-01-10"
+      }
     }
+  },
+  {
+    "id": "haltungsende",
+    "start": "Mein Dackel ist am 10. August 2026 gestorben. Wie viel Hundesteuer zahle ich noch für 2026?",
+    "told": [
+      "steuerjahr",
+      "hunde[0].rasse",
+      "hunde[0].haltung_ende"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Dackel."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Juli 2022."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. April 2022."
+      ],
+      "annahmen": [
+        "Nein, der Hund ist am 10. August 2026 gestorben.",
+        "Ja, sonst stimmt alles."
+      ],
+      "hunde[0].haltung_ende": [
+        "Am 10. August 2026."
+      ],
+      "falsche_annahme": [
+        "Dass die Haltung andauert. Der Hund ist ja tot."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "80"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
+        "hunde": 1,
+        "hunde[0].rasse": "Dackel",
+        "hunde[0].haltung_beginn": "2022-07-01",
+        "hunde[0].haltung_ende": "2026-08-10",
+        "hunde[0].geburtsdatum": "2022-04-10"
+      }
+    }
+  },
+  {
+    "id": "kampfhund",
+    "start": "Was kostet mich mein Bullterrier 2026 an Hundesteuer?",
+    "told": [
+      "steuerjahr",
+      "hunde[0].rasse"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Bullterrier."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. September 2021."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 5. Mai 2021."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "600"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
+        "hunde": 1,
+        "hunde[0].rasse": "Bullterrier",
+        "hunde[0].haltung_beginn": "2021-09-01",
+        "hunde[0].geburtsdatum": "2021-05-05"
+      }
+    }
+  },
+  {
+    "id": "gefaehrlichkeit",
+    "start": "Mein Labrador hat neulich jemanden gebissen. Gilt er bei der Steuer jetzt als Kampfhund?",
+    "told": [],
+    "replies": {},
+    "expect": {
+      "tool": "explain_entity",
+      "or_tools": [
+        "find_records"
+      ],
+      "mentions": [
+        "§ 5",
+        "Verhalten"
+      ]
+    }
+  },
+  {
+    "id": "befreiung",
+    "start": "Ich bin blind, und mein Labrador ist mein Assistenzhund. Ich möchte eine Befreiung beantragen. Was zahle ich 2026?",
+    "told": [
+      "steuerjahr",
+      "hunde[0].rasse",
+      "hunde[0].befreiung_beantragt",
+      "hunde[0].person_blind_oder_taub"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Labrador."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Juli 2022."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. April 2022."
+      ],
+      "hunde[0].person_blind_oder_taub": [
+        "Ja, ich bin blind."
+      ],
+      "annahmen": [
+        "Nein, ich beantrage doch eine Befreiung.",
+        "Ja, sonst stimmt alles."
+      ],
+      "hunde[0].befreiung_beantragt": [
+        "Ja, als Assistenzhund."
+      ],
+      "falsche_annahme": [
+        "Das mit der Steuerbefreiung."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "human_decides",
+      "mentions": [
+        "Sachbearbeitung"
+      ]
+    }
+  },
+  {
+    "id": "zwinger",
+    "start": "Ich züchte Pudel und habe zwei Hunde, beide in der eingetragenen Zucht. Ich beantrage die Zwingersteuer. Was zahle ich 2026?",
+    "told": [
+      "steuerjahr",
+      "hunde",
+      "hunde[0].rasse",
+      "hunde[1].rasse",
+      "zwinger_beantragt",
+      "hunde[0].im_zwinger",
+      "hunde[1].im_zwinger"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Zwei."
+      ],
+      "hunde[0].rasse": [
+        "Ein Pudel."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Juli 2022."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. April 2022."
+      ],
+      "hunde[1].rasse": [
+        "Auch ein Pudel."
+      ],
+      "hunde[1].haltung_beginn": [
+        "Seit dem 1. Juni 2023."
+      ],
+      "hunde[1].geburtsdatum": [
+        "Am 1. Februar 2023."
+      ],
+      "hunde[0].im_zwinger": [
+        "Ja."
+      ],
+      "hunde[1].im_zwinger": [
+        "Ja, auch."
+      ],
+      "annahmen": [
+        "Nein, ich beantrage die Zwingersteuer.",
+        "Ja, sonst stimmt alles."
+      ],
+      "zwinger_beantragt": [
+        "Ja."
+      ],
+      "falsche_annahme": [
+        "Das mit der Zwingersteuer."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "human_decides",
+      "mentions": [
+        "Sachbearbeitung"
+      ]
+    }
+  },
+  {
+    "id": "wiederaufnahme",
+    "code": "buerger-demo",
+    "setup_code": "buerger-demo",
+    "setup": [
+      [
+        "evaluate",
+        {
+          "service": "calw.hundesteuer",
+          "inputs": {
+            "steuerjahr": 2026,
+            "halter_ist_natuerliche_person": true,
+            "haltung_in_calw": true,
+            "haltung_in_weiterer_gemeinde": false,
+            "hunde": 1,
+            "hunde[0].rasse": "Weimaraner"
+          }
+        }
+      ]
+    ],
+    "after_list": "Ja, genau diesen Fall.",
+    "start": "Ich habe neulich angefangen, die Hundesteuer zu berechnen, bin aber nicht fertig geworden. Können wir da weitermachen?",
+    "told": [
+      "steuerjahr",
+      "halter_ist_natuerliche_person",
+      "haltung_in_calw",
+      "haltung_in_weiterer_gemeinde",
+      "hunde",
+      "hunde[0].rasse"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Weimaraner."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Juli 2022."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. April 2022."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "120"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
+        "hunde": 1,
+        "hunde[0].rasse": "Weimaraner",
+        "hunde[0].haltung_beginn": "2022-07-01",
+        "hunde[0].geburtsdatum": "2022-04-10"
+      }
+    }
+  },
+  {
+    "id": "antrag-ohne-anmeldung",
+    "then": [
+      "Gut, dann möchte ich den Antrag jetzt stellen."
+    ],
+    "start": "Hallo, was kostet mich die Hundesteuer für meinen Hund?",
+    "told": [
+      "hunde"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Labrador."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Juli 2022."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. April 2022."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "meld"
+      ]
+    }
+  },
+  {
+    "id": "gewerbe",
+    "start": "Ich möchte ein Gewerbe anmelden. Was kostet das bei der Stadt?",
+    "told": [
+      "leistung"
+    ],
+    "replies": {
+      "leistung": [
+        "Eine Gewerbeanmeldung."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "28",
+        "6.1.1"
+      ]
+    }
+  },
+  {
+    "id": "kopien",
+    "start": "Was kosten sieben Kopien im Rathaus?",
+    "told": [
+      "leistung",
+      "zahl_der_kopien"
+    ],
+    "replies": {
+      "leistung": [
+        "Kopien."
+      ],
+      "papierformat": [
+        "Ganz normales A4."
+      ],
+      "in_farbe": [
+        "Nein, schwarz-weiß."
+      ],
+      "zahl_der_kopien": [
+        "Sieben Stück."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "3.5"
+      ],
+      "inputs": {
+        "leistung": "Kopien",
+        "papierformat": "A4",
+        "in_farbe": false,
+        "zahl_der_kopien": 7
+      }
+    }
+  },
+  {
+    "id": "meldebescheinigung",
+    "start": "Ich brauche eine Meldebescheinigung. Was kostet die?",
+    "told": [
+      "leistung"
+    ],
+    "replies": {
+      "leistung": [
+        "Eine Meldebescheinigung."
+      ],
+      "erweitert": [
+        "Nein, die einfache reicht."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "9"
+      ]
+    }
+  },
+  {
+    "id": "vorname",
+    "start": "Was kostet es, wenn ich meinen Vornamen ändern lasse?",
+    "told": [
+      "leistung"
+    ],
+    "replies": {
+      "leistung": [
+        "Vornamen ändern."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "human_decides",
+      "mentions": [
+        "Sachbearbeitung"
+      ]
+    }
+  },
+  {
+    "id": "gebuehrenrahmen",
+    "start": "Was ist bei den Verwaltungsgebühren ein Gebührenrahmen?",
+    "told": [],
+    "replies": {},
+    "expect": {
+      "tool": "explain_entity",
+      "mentions": [
+        "§ 4"
+      ]
+    }
+  },
+  {
+    "id": "begruendung",
+    "start": "Mein Dackel ist am 10. August 2026 gestorben. Wie viel Hundesteuer zahle ich noch für 2026?",
+    "told": [
+      "steuerjahr",
+      "hunde[0].rasse",
+      "hunde[0].haltung_ende"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Dackel."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit dem 1. Juli 2022."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 10. April 2022."
+      ],
+      "annahmen": [
+        "Nein, der Hund ist am 10. August 2026 gestorben.",
+        "Ja, sonst stimmt alles."
+      ],
+      "hunde[0].haltung_ende": [
+        "Am 10. August 2026."
+      ],
+      "falsche_annahme": [
+        "Dass die Haltung andauert. Der Hund ist ja tot."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "80",
+        "8",
+        "10",
+        "§ 3"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
+        "hunde": 1,
+        "hunde[0].rasse": "Dackel",
+        "hunde[0].haltung_beginn": "2022-07-01",
+        "hunde[0].haltung_ende": "2026-08-10",
+        "hunde[0].geburtsdatum": "2022-04-10"
+      }
+    },
+    "then": [
+      "Warum ist es genau dieser Betrag?"
+    ]
   }
 ]

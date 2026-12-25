@@ -29,8 +29,8 @@ Gib answer_text unverändert in Zahlen und Daten wieder.";
 const ANSWER_DESCRIPTION: &str = "Die eigenen Worte der Person zur letzten next_question, nur zu dieser einen Frage, \
 unverändert und nicht umgerechnet, z. B. \"seit Ende Februar\". Hat sie dazu nichts gesagt, frage sie zuerst. Beim ersten Aufruf weglassen.";
 
-const INPUTS_DESCRIPTION: &str = "Nur um eine frühere Angabe zu korrigieren: ein flaches Objekt, \
-Schlüssel ist der Feldname aus inputs_so_far. Sonst weglassen und answer benutzen.";
+const INPUTS_DESCRIPTION: &str = "Nur um eine frühere Angabe zu korrigieren oder eine aus not_given nachzutragen, \
+zu der die Person etwas gesagt hat: ein flaches Objekt, Schlüssel ist der Feldname aus inputs_so_far oder not_given. Sonst weglassen und answer benutzen.";
 
 const CASE_ID_DESCRIPTION: &str =
     "Nur die case_id aus einer früheren Antwort des Servers. Beim ersten Aufruf weglassen.";
@@ -90,20 +90,24 @@ pub(crate) fn definition(services: &ServiceCatalog, caller: Caller) -> Tool {
         "case_id": {"type": "string", "description": CASE_ID_DESCRIPTION},
     });
     // An argument without effect would only invite mistakes.
-    if services.uses_as_of()
+    let with_as_of = services.with_as_of();
+    if !with_as_of.is_empty()
         && let Some(properties) = properties.as_object_mut()
     {
-        let as_of = json!({"type": "string", "description": AS_OF_DESCRIPTION});
+        let as_of = json!({"type": "string", "description": format!(
+            "Nur für {}, sonst immer weglassen. {AS_OF_DESCRIPTION}",
+            with_as_of.join(", ")
+        )});
         properties.insert("as_of".to_owned(), as_of);
     }
     let computed: Vec<String> = services
         .ids()
         .into_iter()
         .filter_map(|id| {
-            Some(format!(
-                "{id}: {}",
-                services.newest(id)?.outputs.result.join(", ")
-            ))
+            let ruleset = services.newest(id)?;
+            let summary = ruleset.header.summary.clone();
+            let summary = summary.unwrap_or_else(|| ruleset.outputs.result.join(", "));
+            Some(format!("{id}: {}", summary.trim_end_matches('.')))
         })
         .collect();
     let description = format!(

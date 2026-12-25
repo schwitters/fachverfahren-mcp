@@ -1,0 +1,634 @@
+# Verwaltungsgebührensatzung der Stadt Calw als ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Satzung und ihres Gebührenverzeichnisses in
+# der Fassung vom 01.08.2025, kein Ersatz für ihren Text. Bei Abweichung gilt
+# die Satzung. Keine Rechtsberatung.
+#
+# Form: Spezifikation "Fachverfahren-MCP (Prototyp)", Abschnitte 3 und 4.
+#
+# Abgebildet ist eine Auswahl aus dem Gebührenverzeichnis, die jede Art von
+# Gebühr enthält: feste Sätze, Sätze je Stück und je Einheit, Wertstufen,
+# Stundensätze, Gebührenrahmen und Gebührenfreiheit. Nennt die Person eine
+# andere Leistung, ordnet die Sachbearbeitung sie ein (human_decides).
+# Nicht abgebildet sind insbesondere:
+#   - Gebühren nach Baukosten, Bodenrichtwert oder Gegenstandswert (Nr. 14, 16 bis 18)
+#   - Fischereischeine (Nr. 20): Die Abgabe des Landes steht nicht in der Satzung
+#   - Ablehnung und Rücknahme eines Antrags (§ 4 Abs. 4, 5)
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.verwaltungsgebuehren
+  title: Satzung über die Erhebung von Verwaltungsgebühren
+  name: Verwaltungsgebühren Calw
+  examples:
+    - Ich möchte ein Gewerbe anmelden. Was kostet das?
+    - Was kosten sieben Kopien im Rathaus?
+    - Ich brauche eine Meldebescheinigung. Was kostet die?
+    - Was ist ein Gebührenrahmen?
+  summary: >
+    Was diese Leistungen der Stadt kosten: Gewerbe anmelden, ummelden oder
+    abmelden, Meldebescheinigung, Melderegisterauskunft, Kopien, Beglaubigung
+    einer Unterschrift, Namensänderung, Kirchenaustritt, Fundsache, Bauakte,
+    Baulast, Waffenschein, Gaststättenerlaubnis, Archivrecherche, Trauung an
+    einem externen Ort und weitere Bescheinigungen
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2006-12-15
+  valid_from: 2025-08-01
+  valid_to: null
+  replaces: Verwaltungsgebührensatzung vom 2006-12-15 in der Fassung vom 2014-12-18
+  legal_basis:
+    - GemO BW § 4
+    - KAG BW §§ 2, 11
+    - LGebG BW
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: verwaltungsgebuehren-calw-satzung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  verwaltungsgebuehr:
+    legal_ref: § 1
+    description: >
+      Geldbetrag für eine öffentliche Leistung, die die Stadt auf Veranlassung
+      oder im Interesse Einzelner vornimmt. Keine Steuer und kein Bußgeld.
+    synonyms: [Verwaltungsgebühren, Bearbeitungsgebühr]
+  gebuehrenrahmen:
+    legal_ref: § 4 Abs. 2
+    description: >
+      Spanne, innerhalb der die Sachbearbeitung die Gebühr festlegt.
+      Maßgeblich sind der Verwaltungsaufwand und die Bedeutung der Leistung
+      für den Gebührenschuldner. Kein Preis, aus dem man wählen kann.
+    synonyms: [Rahmengebühr, Gebührenspanne]
+  gebuehrenschuldner:
+    legal_ref: § 3
+    description: >
+      Wer die Gebühr zahlen muss. Das ist in der Regel, wem die Leistung
+      zuzurechnen ist. Mehrere Schuldner haften als Gesamtschuldner.
+  gebuehrenfreiheit:
+    legal_ref: § 2
+    description: >
+      Für bestimmte Angelegenheiten und bestimmte öffentliche Stellen werden
+      keine Gebühren erhoben. Eine Befreiung wegen geringen Einkommens
+      enthält die Satzung nicht.
+    synonyms: [Gebührenbefreiung]
+  auslagen:
+    legal_ref: § 7
+    description: >
+      Kosten, die der Stadt bei einer Leistung entstehen, zum Beispiel für
+      Reisen oder Sachverständige. In der Gebühr enthalten, solange sie das
+      übliche Maß nicht erheblich übersteigen.
+
+# ---------------------------------------------------------------------------
+types:
+  stundensatz: { type: quantity, unit: EUR/h }
+
+  leistung:
+    type: enum
+    values:
+      # fester Satz
+      - unbedenklichkeitsbescheinigung
+      - negativzeugnis
+      - steuer_id_auskunft
+      - kirchenaustritt
+      - leichenpass
+      - trauung_an_externem_ort
+      - gewerbeanmeldung
+      - gewerbeummeldung
+      - gewerbeabmeldung
+      - gewerbebestaetigung
+      - gewerberegisterauskunft
+      - befreiung_vom_feiertagsgesetz
+      - einsicht_in_bauakte
+      - kleiner_waffenschein
+      # gebührenfrei
+      - meldung_des_wohnsitzes
+      - spendenbescheinigung
+      # nach Umfang, Stück, Einheit oder Wert
+      - meldebescheinigung
+      - melderegisterauskunft
+      - kopie
+      - abgeschlossenheitsbescheinigung
+      - fundsache
+      # nach Stunden
+      - archivrecherche
+      - recherche_personenstand
+      - gaststaettenerlaubnis
+      - reisegewerbekarte
+      - strassenrechtliche_erlaubnis
+      # im Gebührenrahmen
+      - beglaubigung_unterschrift
+      - aenderung_familienname
+      - aenderung_vorname
+      - eintragung_baulast
+    # Verglichen wird der ganze Text, ohne Groß- und Kleinschreibung,
+    # Leerzeichen und Bindestriche. Mehrdeutiges ("Beglaubigung",
+    # "Namensänderung", "Bescheinigung") steht absichtlich nicht hier.
+    # Die Liste ist ein Entwurf und fachlich zu prüfen.
+    match_text:
+      unmatched: human_decides
+      synonyms:
+        unbedenklichkeitsbescheinigung: [Unbedenklichkeitsbescheinigung]
+        negativzeugnis: [Negativzeugnis, Negativattest, Vorkaufsrechtsverzicht]
+        steuer_id_auskunft: [Auskunft über die Steuer-ID, Steuer-ID, Steueridentifikationsnummer]
+        kirchenaustritt: [Kirchenaustritt, Austritt aus der Kirche]
+        leichenpass: [Leichenpass]
+        trauung_an_externem_ort: [Trauung an einem externen Ort, externer Trauraum, Nutzung externer Trauräume]
+        gewerbeanmeldung: [Gewerbeanmeldung, Gewerbe anmelden, Anmeldung eines Gewerbes]
+        gewerbeummeldung: [Gewerbeummeldung, Gewerbe ummelden, Ummeldung eines Gewerbes]
+        gewerbeabmeldung: [Gewerbeabmeldung, Gewerbe abmelden, Abmeldung eines Gewerbes]
+        gewerbebestaetigung: [nachträgliche Bestätigung der Gewerbeanzeige, Zweitschrift der Gewerbeanmeldung]
+        gewerberegisterauskunft: [Gewerberegisterauskunft, Auskunft aus dem Gewerberegister]
+        befreiung_vom_feiertagsgesetz: [Befreiung vom Feiertagsgesetz, Befreiung von Sonn- und Feiertagsgesetzen]
+        einsicht_in_bauakte: [Einsicht in eine Bauakte, Einsicht in die Bauakte, Bauakte, Akteneinsicht Bauakte]
+        kleiner_waffenschein: [kleiner Waffenschein, kleinen Waffenschein]
+        meldung_des_wohnsitzes: [Wohnsitz anmelden, Wohnsitz ummelden, Wohnung anmelden, Ummeldung der Wohnung, Anmeldung der Wohnung, Meldebestätigung]
+        spendenbescheinigung: [Spendenbescheinigung, Zuwendungsbestätigung, Spendenquittung]
+        meldebescheinigung: [Meldebescheinigung, einfache Meldebescheinigung, erweiterte Meldebescheinigung]
+        melderegisterauskunft: [Melderegisterauskunft, Auskunft aus dem Melderegister, einfache Melderegisterauskunft, erweiterte Melderegisterauskunft]
+        kopie: [Kopie, Kopien, Fotokopie, Fotokopien, Ausdruck, Ausdrucke, Plot]
+        abgeschlossenheitsbescheinigung: [Abgeschlossenheitsbescheinigung]
+        fundsache: [Fundsache, Abholung einer Fundsache, Fundsache abholen]
+        archivrecherche: [Archivrecherche, Recherche im Stadtarchiv, Recherche durch das Stadtarchiv]
+        recherche_personenstand: [Recherche bei Personenstandseinträgen, Recherche im Personenstandsregister]
+        gaststaettenerlaubnis: [Gaststättenerlaubnis, Gaststättenkonzession, Schankerlaubnis, Gestattung nach dem Gaststättengesetz]
+        reisegewerbekarte: [Reisegewerbekarte]
+        strassenrechtliche_erlaubnis: [straßenrechtliche Erlaubnis, straßenrechtliche Genehmigung]
+        beglaubigung_unterschrift: [Beglaubigung einer Unterschrift, Unterschriftsbeglaubigung, Unterschrift beglaubigen]
+        aenderung_familienname: [Änderung des Familiennamens, Änderung des Nachnamens, Nachnamen ändern]
+        aenderung_vorname: [Änderung des Vornamens, Vornamen ändern]
+        eintragung_baulast: [Baulast, Baulasterklärung, Eintragung einer Baulast]
+
+  papierformat: { type: enum, values: [A4, A3, A2, A1, A0] }
+
+  fundart:
+    type: enum
+    values: [handy, grosser_gegenstand, sonstiges]
+    match_text:
+      unmatched: human_decides
+      synonyms:
+        handy: [Handy, Smartphone, Mobiltelefon]
+        grosser_gegenstand: [Fahrrad, E-Bike, Roller, Kinderwagen]
+        sonstiges: [Geldbeutel, Portemonnaie, Geldbörse, Schlüssel, Schlüsselbund, Tasche, Handtasche, Rucksack, Jacke, Brille, Schmuck, Ring, Armband, Kette, Uhr, Regenschirm]
+
+  grenze: { type: enum, values: [untere, obere] }
+
+# ---------------------------------------------------------------------------
+inputs:
+  leistung:
+    type: leistung
+    origin: register
+    channel: [citizen, caseworker]
+    question: Um welche Leistung der Stadt geht es?
+    example: Gewerbeanmeldung
+    synonyms: [Bescheinigung, Antrag, Genehmigung, Amtshandlung]
+  erweitert:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Brauchen Sie die erweiterte Form, die mehr als Name und aktuelle Anschrift enthält?
+    example: false
+    synonyms: [einfach, ausführlich]
+  papierformat:
+    type: papierformat
+    origin: register
+    channel: [citizen, caseworker]
+    question: Welches Papierformat brauchen Sie, A4, A3, A2, A1 oder A0?
+    example: A4
+    synonyms: [DIN, Größe, Format]
+  in_farbe:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Soll die Kopie in Farbe sein?
+    example: false
+    synonyms: [farbig, schwarz-weiß]
+  zahl_der_kopien:
+    type: number
+    integer: true
+    min: 1
+    max: 10000
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Kopien brauchen Sie?
+    example: 5
+    synonyms: [Anzahl, Stück, Seiten]
+  zahl_der_einheiten:
+    type: number
+    integer: true
+    min: 1
+    max: 1000
+    origin: register
+    channel: [citizen, caseworker]
+    question: Für wie viele Einheiten brauchen Sie die Bescheinigung?
+    example: 3
+    synonyms: [Wohnungen, Wohneinheiten]
+  fundart:
+    type: fundart
+    origin: register
+    channel: [citizen, caseworker]
+    question: Was für ein Gegenstand ist die Fundsache?
+    example: Schlüssel
+    synonyms: [verloren, gefunden]
+  wert_der_fundsache:
+    type: amount
+    min: 0
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viel Euro ist die Fundsache ungefähr wert?
+    example: 150
+    synonyms: [Wert, Preis]
+  # --- Feststellungen der Sachbearbeitung -----------------------------------
+  aufwand:
+    type: quantity
+    unit: h
+    min: 0
+    origin: human
+    channel: [caseworker]
+    question: Wie viele Stunden hat die Leistung gedauert?
+  gebuehr_im_rahmen:
+    type: amount
+    min: 0
+    origin: human
+    channel: [caseworker]
+    question: Welche Gebühr in Euro setzen Sie innerhalb des Gebührenrahmens fest?
+  gebuehrenbefreit:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Es ist keine Gebührenbefreiung festgestellt.
+    origin: human
+    channel: [caseworker]
+    question: Ist die Person oder Stelle nach § 2 von der Gebühr befreit?
+
+# ---------------------------------------------------------------------------
+# Die Nummern in den Kommentaren sind die des Gebührenverzeichnisses.
+tables:
+  fester_satz:
+    legal_ref: § 4 Abs. 1
+    result: amount
+    axes:
+      - name: leistung
+        type: leistung
+        match: exact
+        keys:
+          - unbedenklichkeitsbescheinigung    # 2.6
+          - negativzeugnis                    # 2.7
+          - steuer_id_auskunft                # 4.3.3
+          - kirchenaustritt                   # 5.1
+          - leichenpass                       # 5.4
+          - trauung_an_externem_ort           # 5.6
+          - gewerbeanmeldung                  # 6.1.1
+          - gewerbeummeldung                  # 6.1.2
+          - gewerbeabmeldung                  # 6.1.3
+          - gewerbebestaetigung               # 6.1.4
+          - gewerberegisterauskunft           # 6.1.5
+          - befreiung_vom_feiertagsgesetz     # 10.1
+          - einsicht_in_bauakte               # 18.14.1
+          - kleiner_waffenschein              # 19.10
+          - meldung_des_wohnsitzes            # 4.1.1
+          - spendenbescheinigung              # 2.5
+    cells: [20, 80, 9, 42, 42, 100, 28, 28, 14, 5, 14, 63, 15, 85, 0, 0]
+
+  meldewesen:                                 # 4.2.1, 4.2.2, 4.3.1, 4.3.2
+    legal_ref: § 4 Abs. 1
+    result: amount
+    axes:
+      - { name: leistung,  type: leistung, match: exact, keys: [melderegisterauskunft, meldebescheinigung] }
+      - { name: erweitert, type: bool,     match: exact, keys: [false, true] }
+    cells:
+      - [9, 13]
+      - [9, 12]
+
+  kopien:                                     # 3.1
+    legal_ref: § 4 Abs. 1
+    result: amount
+    axes:
+      - { name: papierformat, type: papierformat, match: exact, keys: [A4, A3, A2, A1, A0] }
+      - { name: in_farbe,     type: bool,         match: exact, keys: [false, true] }
+    cells:
+      - ["0.50", "1.50"]
+      - [1, 2]
+      - [5, 5]
+      - [10, 10]
+      - [15, 15]
+
+  fundsachen_nach_wert:                       # 8.1 bis 8.3
+    legal_ref: § 4 Abs. 1
+    result: amount
+    axes:
+      - { name: wert, type: amount, match: range, bounds: [200, 1000] }
+    cells: [5, 10, 30]
+
+  stundensaetze:
+    legal_ref: § 4 Abs. 1
+    result: stundensatz
+    axes:
+      - name: leistung
+        type: leistung
+        match: exact
+        keys:
+          - archivrecherche                   # 21.1
+          - recherche_personenstand           # 5.3
+          - gaststaettenerlaubnis             # 7.1
+          - reisegewerbekarte                 # 6.10
+          - strassenrechtliche_erlaubnis      # 11.1
+        otherwise: 0
+    cells: [86, 85, 84, 84, 84]
+
+  rahmen:
+    legal_ref: § 4 Abs. 2
+    result: amount
+    axes:
+      - name: leistung
+        type: leistung
+        match: exact
+        keys:
+          - beglaubigung_unterschrift         # 2.1
+          - aenderung_familienname            # 5.5
+          - aenderung_vorname                 # 5.5
+          - eintragung_baulast                # 18.10.1
+        otherwise: 0
+      - { name: grenze, type: grenze, match: exact, keys: [untere, obere] }
+    cells:
+      - ["2.50", 250]
+      - [42, 1000]
+      - [42, 250]
+      - [150, 1000]
+
+  nummer_im_verzeichnis:
+    legal_ref: § 4 Abs. 1
+    result: { type: text }
+    axes:
+      - name: leistung
+        type: leistung
+        match: exact
+        keys:
+          - unbedenklichkeitsbescheinigung
+          - negativzeugnis
+          - steuer_id_auskunft
+          - kirchenaustritt
+          - leichenpass
+          - trauung_an_externem_ort
+          - gewerbeanmeldung
+          - gewerbeummeldung
+          - gewerbeabmeldung
+          - gewerbebestaetigung
+          - gewerberegisterauskunft
+          - befreiung_vom_feiertagsgesetz
+          - einsicht_in_bauakte
+          - kleiner_waffenschein
+          - meldung_des_wohnsitzes
+          - spendenbescheinigung
+          - meldebescheinigung
+          - melderegisterauskunft
+          - kopie
+          - abgeschlossenheitsbescheinigung
+          - fundsache
+          - archivrecherche
+          - recherche_personenstand
+          - gaststaettenerlaubnis
+          - reisegewerbekarte
+          - strassenrechtliche_erlaubnis
+          - beglaubigung_unterschrift
+          - aenderung_familienname
+          - aenderung_vorname
+          - eintragung_baulast
+    cells:
+      ["2.6", "2.7", "4.3.3", "5.1", "5.4", "5.6", "6.1.1", "6.1.2", "6.1.3", "6.1.4", "6.1.5", "10.1",
+       "18.14.1", "19.10", "4.1.1", "2.5", "4.3", "4.2", "3.1", "18.8.1", "8", "21.1", "5.3", "7.1",
+       "6.10", "11.1", "2.1", "5.5", "5.5", "18.10.1"]
+
+parameters:
+  abgeschlossenheit_grundgebuehr: { type: amount, value: 100, legal_ref: § 4 Abs. 1 }   # 18.8.1
+  abgeschlossenheit_je_einheit:   { type: amount, value: 100, legal_ref: § 4 Abs. 1 }   # 18.8.1
+  fundsache_handy:                { type: amount, value: 20,  legal_ref: § 4 Abs. 1 }   # 8.4
+  fundsache_gross:                { type: amount, value: 50,  legal_ref: § 4 Abs. 1 }   # 8.5
+
+# ---------------------------------------------------------------------------
+rules:
+  nummer:
+    legal_ref: § 4 Abs. 1
+    type: text
+    value: lookup(nummer_im_verzeichnis, leistung)
+
+  satz_je_stunde:
+    legal_ref: § 4 Abs. 1
+    type: stundensatz
+    value: lookup(stundensaetze, leistung)
+
+  rahmen_von:
+    legal_ref: § 4 Abs. 2
+    type: amount
+    value: lookup(rahmen, leistung, "untere")
+
+  rahmen_bis:
+    legal_ref: § 4 Abs. 2
+    type: amount
+    value: lookup(rahmen, leistung, "obere")
+
+  gebuehr_fundsache:
+    legal_ref: § 4 Abs. 1
+    type: amount
+    value: >
+      if(fundart = "handy", fundsache_handy,
+      if(fundart = "grosser_gegenstand", fundsache_gross,
+      lookup(fundsachen_nach_wert, wert_der_fundsache)))
+
+  gebuehr_nach_menge:
+    legal_ref: § 4 Abs. 1
+    type: amount
+    value: >
+      if(leistung = "kopie", lookup(kopien, papierformat, in_farbe) * zahl_der_kopien,
+      abgeschlossenheit_grundgebuehr + abgeschlossenheit_je_einheit * zahl_der_einheiten)
+
+  gebuehr_nach_verzeichnis:
+    legal_ref: § 4 Abs. 1, 2
+    type: amount
+    value: >
+      if(satz_je_stunde > 0 EUR/h, satz_je_stunde * aufwand,
+      if(rahmen_bis > 0 EUR, gebuehr_im_rahmen,
+      if(leistung = "fundsache", gebuehr_fundsache,
+      if(leistung = "kopie" or leistung = "abgeschlossenheitsbescheinigung", gebuehr_nach_menge,
+      if(leistung = "meldebescheinigung" or leistung = "melderegisterauskunft",
+      lookup(meldewesen, leistung, erweitert),
+      lookup(fester_satz, leistung))))))
+
+  gebuehr:
+    legal_ref: § 2, § 4
+    type: amount
+    value: if(gebuehrenbefreit, 0 EUR, gebuehr_nach_verzeichnis)
+
+outputs:
+  result:
+    - gebuehr
+  derived:
+    - nummer
+    - satz_je_stunde
+    - rahmen_von
+    - rahmen_bis
+  answer_template: >
+    Die Verwaltungsgebühr beträgt {gebuehr} Euro (Gebührenverzeichnis Nr. {nummer}).
+    Das ist eine unverbindliche Auskunft. Verbindlich ist der Gebührenbescheid.
+
+# ---------------------------------------------------------------------------
+explanation:
+  - legal_ref: § 4 Abs. 1
+    text: Die Leistung steht im Gebührenverzeichnis unter Nr. {nummer}.
+  - legal_ref: § 4 Abs. 1
+    applies_when: satz_je_stunde > 0 EUR/h
+    text: >
+      Die Gebühr richtet sich nach dem Zeitaufwand: {aufwand} Stunden zu je {satz_je_stunde} Euro.
+  - legal_ref: § 4 Abs. 2
+    applies_when: rahmen_bis > 0 EUR
+    text: >
+      Es gilt ein Gebührenrahmen von {rahmen_von} bis {rahmen_bis} Euro. Die Sachbearbeitung hat
+      {gebuehr_im_rahmen} Euro festgesetzt.
+  - legal_ref: § 4 Abs. 1
+    applies_when: leistung = "kopie"
+    text: >
+      Gerechnet wird je Kopie: {zahl_der_kopien} × {lookup(kopien, papierformat, in_farbe)} Euro
+      = {gebuehr_nach_menge} Euro.
+  - legal_ref: § 4 Abs. 1
+    applies_when: leistung = "abgeschlossenheitsbescheinigung"
+    text: >
+      Die Grundgebühr beträgt {abgeschlossenheit_grundgebuehr} Euro, dazu kommen
+      {zahl_der_einheiten} × {abgeschlossenheit_je_einheit} Euro für die Einheiten.
+  - legal_ref: § 4 Abs. 1
+    applies_when: leistung = "fundsache"
+    text: Für diese Fundsache sind {gebuehr_fundsache} Euro vorgesehen.
+  - legal_ref: § 4 Abs. 1
+    applies_when: >
+      satz_je_stunde = 0 EUR/h and rahmen_bis = 0 EUR and leistung != "kopie"
+      and leistung != "abgeschlossenheitsbescheinigung" and leistung != "fundsache"
+    text: Dafür ist eine feste Gebühr von {gebuehr_nach_verzeichnis} Euro vorgesehen.
+  - legal_ref: § 2
+    applies_when: gebuehrenbefreit
+    text: Es besteht eine Gebührenbefreiung, deshalb wird keine Gebühr erhoben.
+
+# ---------------------------------------------------------------------------
+human_decision:
+  fields:
+    - aufwand
+    - gebuehr_im_rahmen
+    - gebuehrenbefreit
+  steps:
+    - Einordnung von Leistungen, die der Regelsatz nicht kennt (§ 4 Abs. 1 Satz 3)
+    - Ermäßigung bei Ablehnung und Rücknahme eines Antrags (§ 4 Abs. 4, 5)
+    - Jeder Gebührenbescheid (§ 6 Abs. 1)
+
+# ---------------------------------------------------------------------------
+open_questions:
+  - id: V1
+    legal_ref: § 8
+    question: Fällt für die Leistung zusätzlich Umsatzsteuer an?
+    affects: [gebuehr]
+    applies_when: gebuehr > 0 EUR
+    assumption: Es fällt keine Umsatzsteuer an.
+  - id: V2
+    legal_ref: § 7 Abs. 1
+    question: Übersteigen die Auslagen das übliche Maß erheblich?
+    affects: [gebuehr]
+    assumption: Die Auslagen sind in der Gebühr enthalten. Ein Versand kostet zusätzlich.
+  # Ohne Annahme: Außerhalb des Rahmens gibt der Server kein Ergebnis aus.
+  - id: V3
+    legal_ref: § 4 Abs. 2
+    question: Die eingegebene Gebühr liegt außerhalb des Gebührenrahmens. Welche Gebühr gilt?
+    affects: [gebuehr]
+    applies_when: >
+      rahmen_bis > 0 EUR and not gebuehrenbefreit
+      and (gebuehr_im_rahmen < rahmen_von or gebuehr_im_rahmen > rahmen_bis)
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: G01
+    title: Gewerbeanmeldung, fester Satz
+    inputs: { leistung: gewerbeanmeldung }
+    expected: { status: computed, gebuehr: 28, nummer: 6.1.1 }
+  - id: G02
+    title: Leistung im Wortlaut der Person
+    channel: citizen
+    inputs: { leistung: Gewerbe abmelden }
+    expected: { status: computed, gebuehr: 14 }
+  - id: G03
+    title: Wohnsitz anmelden ist gebührenfrei
+    inputs: { leistung: meldung_des_wohnsitzes }
+    expected: { status: computed, gebuehr: 0 }
+  - id: G04
+    title: Einfache Meldebescheinigung
+    inputs: { leistung: meldebescheinigung, erweitert: false }
+    expected: { status: computed, gebuehr: 9 }
+  - id: G05
+    title: Erweiterte Meldebescheinigung
+    inputs: { leistung: meldebescheinigung, erweitert: true }
+    expected: { status: computed, gebuehr: 12 }
+  - id: G06
+    title: Erweiterte Melderegisterauskunft
+    inputs: { leistung: melderegisterauskunft, erweitert: true }
+    expected: { status: computed, gebuehr: 13 }
+  - id: G07
+    title: Meldebescheinigung ohne Angabe der Form
+    inputs: { leistung: meldebescheinigung }
+    expected: { status: inputs_missing, field: erweitert }
+  - id: G08
+    title: 7 Kopien A4 schwarz-weiß
+    inputs: { leistung: kopie, papierformat: A4, in_farbe: false, zahl_der_kopien: 7 }
+    expected: { status: computed, gebuehr: "3.50" }
+  - id: G09
+    title: 2 Pläne A2, Farbe ohne Einfluss
+    inputs: { leistung: kopie, papierformat: A2, in_farbe: true, zahl_der_kopien: 2 }
+    expected: { status: computed, gebuehr: 10 }
+  - id: G10
+    title: Abgeschlossenheitsbescheinigung für 3 Einheiten
+    inputs: { leistung: abgeschlossenheitsbescheinigung, zahl_der_einheiten: 3 }
+    expected: { status: computed, gebuehr: 400 }
+  - id: G11
+    title: Fundsache im Wert von genau 200 Euro
+    inputs: { leistung: fundsache, fundart: sonstiges, wert_der_fundsache: 200 }
+    expected: { status: computed, gebuehr: 5 }
+  - id: G12
+    title: Fundsache knapp über 200 Euro
+    inputs: { leistung: fundsache, fundart: sonstiges, wert_der_fundsache: "200.01" }
+    expected: { status: computed, gebuehr: 10 }
+  - id: G13
+    title: Fundsache über 1.000 Euro
+    inputs: { leistung: fundsache, fundart: sonstiges, wert_der_fundsache: 1500 }
+    expected: { status: computed, gebuehr: 30 }
+  - id: G14
+    title: Handy, der Wert zählt nicht
+    inputs: { leistung: fundsache, fundart: handy }
+    expected: { status: computed, gebuehr: 20 }
+  - id: G15
+    title: Fahrrad
+    inputs: { leistung: fundsache, fundart: grosser_gegenstand }
+    expected: { status: computed, gebuehr: 50 }
+  - id: G16
+    title: Archivrecherche von anderthalb Stunden
+    inputs: { leistung: archivrecherche, aufwand: "1.5" }
+    expected: { status: computed, gebuehr: 129 }
+  - id: G17
+    title: Den Zeitaufwand stellt die Sachbearbeitung fest
+    channel: citizen
+    inputs: { leistung: Archivrecherche }
+    expected: { status: human_decides, field: aufwand }
+  - id: G18
+    title: Änderung des Vornamens im Rahmen
+    inputs: { leistung: aenderung_vorname, gebuehr_im_rahmen: 180 }
+    expected: { status: computed, gebuehr: 180, rahmen_von: 42, rahmen_bis: 250 }
+  - id: G19
+    title: Gebühr über dem Rahmen
+    inputs: { leistung: aenderung_vorname, gebuehr_im_rahmen: 300 }
+    expected: { status: interpretation_open }
+  - id: G20
+    title: Rahmengebühr legt die Sachbearbeitung fest
+    channel: citizen
+    inputs: { leistung: Vornamen ändern }
+    expected: { status: human_decides, field: gebuehr_im_rahmen }
+  - id: G21
+    title: Leistung, die der Regelsatz nicht kennt
+    channel: citizen
+    inputs: { leistung: Reisepass }
+    expected: { status: human_decides, field: leistung }
+  - id: G22
+    title: Befreite Stelle
+    inputs: { leistung: einsicht_in_bauakte, gebuehrenbefreit: true }
+    expected: { status: computed, gebuehr: 0 }

@@ -175,7 +175,7 @@ fn element_of<'a>(
     // {"0": {...}, "1": {...}}
     let numbered: Option<Vec<_>> = item
         .iter()
-        .map(|(key, value)| Some((key.parse().ok()?, value.as_object()?)))
+        .map(|(key, value)| Some((key.trim_matches('"').parse().ok()?, value.as_object()?)))
         .collect();
     if let Some(numbered) = numbered.filter(|numbered| !numbered.is_empty()) {
         return numbered;
@@ -286,10 +286,12 @@ fn stored(
     match field_value::accept(field, channel, value) {
         Ok(value) => {
             // Models like to fill in "false" for findings nobody made. That
-            // is what the ruleset assumes anyway, so it is no finding.
+            // is what the ruleset assumes anyway, so it is no finding. In the
+            // name of a citizen it would bypass confirming the assumptions.
             let is_finding = !field.channels.contains(&Channel::Citizen);
+            let is_unsure = is_finding || channel == Channel::Citizen;
             let default = field.default.as_ref().map(field_value::plain);
-            let says_nothing = is_finding && default.as_ref() == Some(&value);
+            let says_nothing = is_unsure && default.as_ref() == Some(&value);
             Ok((!says_nothing).then_some(Stored { value, channel }))
         }
         Err(ErrorCode::FieldNotAllowed) => Err(field_not_allowed(path)),

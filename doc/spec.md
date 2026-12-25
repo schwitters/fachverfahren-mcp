@@ -58,7 +58,7 @@ Ein Regelsatz ist eine YAML-Datei mit festen Schlüsselwörtern. Der Kern ist f�
 | --- | --- | --- |
 | `language` | Version des Kerns, z. B. `admin-rules/1` | ja |
 | `uses` | Liste der genutzten Bausteine, z. B. `[levy/1, deadlines/1]` | nein |
-| `ruleset` | `id`, `title`, `issuer`, `enacted`, `valid_from`, `valid_to`, `version_date`, `replaces`, `legal_basis`, `source`, `text_file` | ja |
+| `ruleset` | `id`, `title`, optional `name`, `examples` und `summary`, `issuer`, `enacted`, `valid_from`, `valid_to`, `version_date`, `replaces`, `legal_basis`, `source`, `text_file` | ja |
 | `terms` | je Begriff: `description` (mit Abgrenzung), `legal_ref`, `synonyms` | ja |
 | `types` | benannte Typen, die Eingaben, Parameter, Tabellen und Regeln wiederverwenden | nein |
 | `inputs` | je Feld: `type`, `origin`, `channel`, `question`, `example`, `synonyms`, `optional`, `default`, `empty_means`, bei Listen `item_label` | ja |
@@ -66,6 +66,7 @@ Ein Regelsatz ist eine YAML-Datei mit festen Schlüsselwörtern. Der Kern ist f�
 | `tables` | Tabellen mit einer bis drei Achsen, z. B. Gebührenverzeichnisse und Staffeln | nein |
 | `rules` | je Regel: `legal_ref`, `type`, `kind`, und entweder `when` (Bedingung) oder `value` (Ausdruck) | ja |
 | `outputs` | welche Regeln als Ergebnis und Nebenwert ausgegeben werden, mit `answer_template` | ja |
+| `explanation` | Herleitung in Sätzen, je Schritt: `text`, `legal_ref`, `for_each`, `applies_when` | nein |
 | `deadlines` | je Frist: `legal_ref`, `for_each`, `applies_when`, `from` und `duration` oder `annual`, `form`, `note` | nein |
 | `human_decision` | Felder und Schritte, die ein Mensch entscheidet | ja |
 | `open_questions` | je Frage: `id`, `legal_ref`, `question`, `affects`, `applies_when`, `assumption` | nein |
@@ -79,6 +80,10 @@ Gesetzestext:
 - Jede Zeile ist ein Baustein: `## § 5 Überschrift`, ein Absatz `(2) …`, eine Nummer `1. …` oder, eingerückt, die Fortsetzung einer Nummer. Was vor dem ersten Paragrafen steht, liest der Server nicht.
 - Beim Laden muss jede `legal_ref` des Regelsatzes zu einer Stelle im Text führen. Sonst wird er abgewiesen. Ob eine genannte Satznummer stimmt, prüft der Server nicht; er liefert dann den ganzen Absatz.
 - Der Text dient der Auskunft. Gerechnet wird nur mit den Regeln.
+
+`name` ist der kurze Name für Auswahllisten, `examples` sind typische Fragen der Bürger. Beide zeigt die Chatseite.
+
+`summary` sagt in den Worten der Bürger, was der Regelsatz berechnet. Der Text steht in der Beschreibung von `evaluate`, denn aus dem amtlichen Titel erkennt ein Modell nicht, dass „Gewerbe anmelden“ zu den Verwaltungsgebühren gehört.
 
 Festlegungen zu den Eingaben:
 
@@ -387,6 +392,14 @@ Ein Vorversuch mit Gemma 4 12B stützt diese Fassung. Mit einem bloßen Verbot u
 | `human_decides` | das Ergebnis hängt von einer Wertung, einer Zuordnung oder einem Nachweis der Sachbearbeitung ab | sagen, dass die Sachbearbeitung entscheidet, und was maßgeblich ist |
 | `interpretation_open` | der Regelsatz lässt die Frage offen | sagen, dass keine Berechnung möglich ist, und die offene Frage nennen |
 
+Nach freiwilligen Angaben (`optional`) fragt der Server nicht einzeln. Damit eine Bemerkung wie „der Hund ist im August gestorben“ nicht still verloren geht, lässt er Bürger und anonyme Personen vor dem ersten Ergebnis die Annahmen bestätigen. Das Modell gibt auch hier nur Fragen und Antworten weiter:
+
+1. „Ich gehe davon aus: Die Haltung dauert an. … Stimmt das?“ Die Sätze stammen aus `empty_means` der nicht genannten freiwilligen Felder des Kanals `citizen`. Das Feld heißt `annahmen`, der Status `inputs_missing`.
+2. Bei Nein, auch bei „Ja, aber …“, fragt der Server, welche Annahme nicht stimmt (Feld `falsche_annahme`). `options` nennt die Annahmen und „Es stimmt doch alles.“ Lässt sich die gemeinte Annahme schon aus den Worten erkennen, etwa aus „Nein, er ist gestorben“, entfällt diese Frage. Dafür vergleicht der Server mit `empty_means` und den `synonyms` des Feldes.
+3. Dann stellt er die Frage zu diesem Feld aus dem Regelsatz und lässt die übrigen Annahmen noch einmal bestätigen.
+
+Eine spätere Korrektur braucht keine neue Bestätigung, solange keine neue Annahme hinzukommt. Die Sachbearbeitung wird nicht gefragt. `computed` nennt die Annahmen weiter im `answer_text` und die Felder dazu in `not_given`, damit eine Korrektur auch danach möglich ist.
+
 Felder, die jede Antwort trägt: `status`, `case_id`, `inputs_so_far`, `version`, `today`, `binding` (im Prototyp immer `false`).
 
 ```json
@@ -469,7 +482,8 @@ Festlegungen:
 - Wertungen, die jeden Fall betreffen könnten, brauchen ein `default`, sonst wäre kein Fall berechenbar. Beispiel: Ohne Feststellung gilt ein Hund nicht als gefährlich nach Verhalten. Diese Annahme wird ausgewiesen.
 - Hat die Sachbearbeitung das Feld gesetzt, rechnet `evaluate` weiter.
 - Ergebnisse von Regeln mit `for_each` sind Listen in der Reihenfolge der Elemente. Ein Datum, das nur aus einem `default` folgt, erscheint in `derived` als `null`, denn es steht für „unbefristet“. Wahrheitswerte erscheinen mit ihrem Wert. Fehlt für einen Nebenwert eine Angabe, ist er ebenfalls `null`; er löst keine Rückfrage aus.
-- `reasoning` enthält die gelesenen Tabellenzellen und die Regeln aus `outputs`, nicht jeden Zwischenschritt.
+- `reasoning` enthält die gelesenen Tabellenzellen und die Regeln aus `outputs`, nicht jeden Zwischenschritt. Es ist für Programme gedacht.
+- `explanation` leitet das Ergebnis für Menschen her: Sätze aus dem Regelsatz mit eingesetzten Werten, je mit Fundstelle. In den Klammern eines `text` steht ein beliebiger Ausdruck, etwa `{lookup(steuersatz, "hund", "erster")}`. Aufeinanderfolgende Schritte derselben Liste erscheinen je Element zusammen. Ein Schritt entfällt, wenn `applies_when` nicht zutrifft oder eine Angabe dafür fehlt. Fragt die Person nach dem Grund, gibt das Modell diese Schritte wieder und begründet nichts selbst.
 - Bei `human_decides` und `interpretation_open` bildet der Server `answer_text` selbst. Er nennt den Wortlaut oder die Fundstelle. Die maßgebliche Vorschrift steht im Volltext in `law`. Bei `computed` stehen nur die Fundstellen in der Begründung, weil es viele sind; den Text liefert `explain_entity`.
 - Eine offene Frage mit `assumption` führt zu `computed` mit einem Eintrag in `assumptions`. Ohne `assumption` führt sie zu `interpretation_open`, sobald der Fall sie berührt. Ob er sie berührt, sagt `applies_when`; `affects` dient nur der Dokumentation.
 - Die Fassung bestimmt `version_date` aus dem Regelsatz. Nur wenn es fehlt, gilt `as_of`, und ohne `as_of` das heutige Datum. Bei der Hundesteuer zählt also das Steuerjahr, `as_of` bleibt ohne Wirkung.
@@ -581,7 +595,7 @@ Der Prototyp gilt als fertig, wenn sechs Testgruppen grün sind.
 
 | Gruppe | Was geprüft wird | Umfang |
 | --- | --- | --- |
-| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 20 Fälle der Hundesteuer, die erwarteten Beträge unten und vier Fälle zu anderen Status |
+| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 23 Fälle der Hundesteuer, 22 der Verwaltungsgebühren, die erwarteten Beträge unten und vier Fälle zu anderen Status |
 | Ausdrucksmaschine | Rechnen, Vergleiche, Datumsfunktionen, Fehlerfälle | je Funktion mindestens 3 Fälle, dazu Monatsenden und Schaltjahr |
 | Typen und Tabellen | Typfehler und fehlerhafte Tabellen werden beim Laden abgewiesen | je Regel der Typprüfung und je Ladeprüfung der Tabellen ein fehlerhafter Regelsatz; dazu `lookup` an jeder Stufengrenze |
 | Werkzeuge | jede Antwortform und jeder Fehlercode aus Abschnitt 6 und 9 | je Werkzeug Gutfall und Fehlerfälle |
@@ -643,11 +657,24 @@ Die Umsetzung läuft in sieben Abschnitten. Jeder endet mit grünen Tests und is
 1. **Ausdrucksmaschine.** Parser, Dezimalrechnung, Datumsfunktionen. Dazu `calculate` und `calculate_date` als erste Werkzeuge. Namen, Listen und was einen Regelsatz braucht (`count`, `sum`, `lookup`, `months_of`, `is_set`, `in`, Bausteine) folgen in Abschnitt 2. Ein vorläufiges `evaluate` mit fest vorgegebenen Antworten erlaubte erste Dialogtests; seit Abschnitt 3 ist es ersetzt. Fertig, wenn die Tests der Maschine grün sind und ein MCP-Client beide Werkzeuge aufrufen kann.
 2. **Regelsatz laden.** Schema für den Kern, Lader, Prüfer. Grundlage ist der vorhandene Regelsatz der Hundesteuer. Fertig, wenn alle Testfälle des Regelsatzes beim Start grün sind und ein fehlerhafter Regelsatz mit klarer Meldung abgewiesen wird.
 3. **evaluate mit Fallspeicher.** Vier Status, eine Frage je Antwort, Zusammenführen der Angaben, Begründung, Antworttext. Fertig, wenn sich jeder Testfall Schritt für Schritt über einzelne Angaben erreichen lässt.
-   Dazu gehört eine Chatseite zum Ausprobieren (`crates/chat`). Sie zeigt das Gespräch mit dem Modell und daneben jeden Werkzeugaufruf. Sie ist ein Entwicklungswerkzeug, kein Teil des Servers: Sie spricht ihn wie jeder andere MCP-Client an, hat keine Anmeldung und speichert nichts. Ein Auswahlfeld legt fest, ob man anonym, als Bürger oder als Sachbearbeiter spricht. Sie ist im lokalen Netz erreichbar (`0.0.0.0:8760`), der MCP-Server selbst bleibt auf den eigenen Rechner beschränkt.
+   Dazu gehört eine Chatseite zum Ausprobieren (`crates/chat`). Sie zeigt das Gespräch mit dem Modell und daneben jeden Werkzeugaufruf. Sie ist ein Entwicklungswerkzeug, kein Teil des Servers: Sie spricht ihn wie jeder andere MCP-Client an, hat keine Anmeldung und speichert nichts. Im Kopf steht der Name des Fachverfahrens. Kennt der Server mehrere, wählt man dort eines aus; das Modell erfährt die Wahl als Vorgabe, Fälle anderer Verfahren bleiben erreichbar. Ein Auswahlfeld legt fest, ob man anonym, als Bürger oder als Sachbearbeiter spricht. Zu jeder offenen Frage bietet sie statt Tippen ein passendes Bedienelement an: Knöpfe für Ja und Nein und für kurze Auswahllisten, sonst Auswahl-, Datums- oder Zahlenfeld. Sie entstehen allein aus `type` und `options` in `next_question`. Was man damit wählt, geht als gewöhnliche Nachricht an das Modell. Unter einem Ergebnis lässt sich die Herleitung aus `explanation` aufklappen, unter `human_decides` und `interpretation_open` die maßgebliche Vorschrift aus `law`. Beides kommt unverändert vom Server. Sie ist im lokalen Netz erreichbar (`0.0.0.0:8760`), der MCP-Server selbst bleibt auf den eigenen Rechner beschränkt.
 4. **Auskunftswerkzeuge.** `list_entities`, `describe_entity`, `explain_entity`, `find_records`. Alles aus dem Regelsatz erzeugt. Fertig, wenn kein Text zur Hundesteuer im Code steht.
 5. **Rollen und Rechte.** Zwei feste Codes, Kanäle, Rechte je Feld, Eigentum an Fällen, `get_record`, Protokoll, Rollenauswahl auf der Chatseite. Fertig, wenn die Rechtetests grün sind.
 6. **Entwurf und Freigabe.** `propose_submission`, Freigabeseite mit simulierter Anmeldung, Verfall. Fertig, wenn ein Antrag nur über die Seite entstehen kann.
 7. **Dialogtests und zweiter Regelsatz.** 20 Dialoge mit dem kleinen Modell. Danach die Verwaltungsgebührensatzung als zweiter Regelsatz. Fertig, wenn der zweite Regelsatz ohne Änderung am Code läuft. Was dafür am Kern fehlt, wird als Erweiterung des Kerns festgehalten, nicht als Sonderfall im Code.
+   Ergebnis: Der [zweite Regelsatz](verwaltungsgebuehren-calw-regelsatz.yaml) bildet 30 Leistungen aus dem Gebührenverzeichnis ab, von jeder Gebührenart mindestens eine. Er lud ohne Änderung am Code. Die Dialogtests führten danach zu zwei allgemeinen Ergänzungen, `summary` (Abschnitt 3) und die Bestätigung der Annahmen (Abschnitt 6).
+
+### Offene Erweiterungen des Kerns
+
+Aus dem zweiten Regelsatz. Nichts davon ist umgesetzt; der Regelsatz kommt mit den genannten Notlösungen aus.
+
+| Was fehlt | Notlösung im Regelsatz |
+| --- | --- |
+| Der Gesetzestext kennt keine Anlagen mit Nummern wie `4.3.1` und keine Aufzählung mit Buchstaben. Fundstellen im Gebührenverzeichnis lassen sich weder prüfen noch im Wortlaut zeigen | `legal_ref` nennt § 4 Abs. 1. Die Nummer kommt aus einer Tabelle in den Antworttext |
+| Eine Angabe lässt sich nicht gegen Werte aus einer Tabelle prüfen, etwa eine festgesetzte Gebühr gegen ihren Rahmen | eine offene Frage ohne Annahme verhindert das Ergebnis |
+| `human_decides` nennt dem Bürger keine Zwischenwerte. Er erfährt nicht, dass die Gebühr zwischen 42 und 250 Euro liegt | keine |
+| Mehrdeutiger Wortlaut geht immer an die Sachbearbeitung. Besser wäre eine Rückfrage mit den passenden Möglichkeiten | Eingabe `erweitert` bei der Meldebescheinigung |
+| Der Antworttext kennt keine Bedingungen, etwa für „zuzüglich Fischereiabgabe“ | Leistung weggelassen |
 
 ## 12 Offene Entscheidungen
 

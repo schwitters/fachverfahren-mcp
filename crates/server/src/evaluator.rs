@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
 use fachverfahren_expr::MissingInput;
-use fachverfahren_rules::{Evaluation, Field, Input, Inputs, Outcome, Ruleset, comparable_text};
+use fachverfahren_rules::{
+    Channel, Evaluation, Field, Input, Inputs, Outcome, Ruleset, comparable_text,
+};
 use serde_json::{Map, Value, json};
 
 use crate::answer;
@@ -13,7 +15,9 @@ use crate::case_inputs::{CaseInputs, Stored};
 use crate::case_store::{Case, CaseStore, StoredCase};
 use crate::drafting;
 use crate::field_value;
-use crate::merge::merge;
+use crate::merge::{Merged, merge};
+use crate::not_given;
+use crate::review::{self, Review};
 use crate::services::ServiceCatalog;
 use crate::tool_error::{ErrorCode, ToolError};
 use crate::tools::propose;
@@ -22,8 +26,11 @@ use crate::tools::propose;
 const MAX_SEARCHED_CASES: u32 = 200;
 
 /// Comes with a citizen's result, because models like to offer more.
-const AFTER_A_RESULT: &str = "Gib answer_text wieder. Nur wenn die Person ausdrücklich einen Antrag \
+const AFTER_A_RESULT: &str = "Nur wenn die Person ausdrücklich einen Antrag \
 stellen will, rufe propose_submission mit dieser case_id auf.";
+
+const WHEN_ASKED_WHY: &str = "Fragt die Person nach dem Grund oder Rechenweg, gib die Schritte aus \
+explanation mit den Fundstellen wieder und begründe nichts selbst.";
 
 /// One call of `evaluate`.
 #[derive(Debug)]
@@ -83,28 +90,7 @@ impl Evaluator {
             .services
             .newest(service)
             .ok_or_else(|| self.unknown_service(service))?;
-        let change = |case: &mut Case| {
-            case.as_of = request.as_of.or(case.as_of);
-            let asked = asked_input(newest, &case.inputs);
-            let answer = request.answer.filter(|_| request.case_id.is_some());
-            let channel = request.caller.channel();
-            let element = asked.as_ref().and_then(|asked| asked.element.as_ref());
-            let inputs = &mut case.inputs;
-            let mut merged = merge(newest, channel, inputs, request.changes, element);
-            // The answer comes last: these are the person's words, whereas
-            // models sometimes repeat them in the inputs with a mistake.
-            if let Some(answer) = answer {
-                let refused = match &asked {
-                    Some(asked) => {
-                        let change = Map::from_iter([(asked.to_string(), answer.clone())]);
-                        merge(newest, channel, inputs, &change, element).refused
-                    }
-                    None => Some(nothing_asked(answer)),
-                };
-                merged.refused = refused.or(merged.refused);
-            }
-            merged
-        };
+        let change = |case: &mut Case| apply(newest, case, request);
         let updated = self
             .store
             .update(request.case_id, service, request.caller, now, change)
@@ -120,8 +106,15 @@ impl Evaluator {
             .and_then(|ruleset| self.answer(request.caller, ruleset, &case))
             .map_err(|error| error.case_id(case_id.as_str()))?;
         self.remember_shown(request.caller, &case_id, &answer)?;
+        if drafting::is_computed(&answer) {
+            let before = answer.get("hint").and_then(Value::as_str);
+            let hint = [before.unwrap_or_default(), WHEN_ASKED_WHY].join(" ");
+            answer.insert("hint".to_owned(), json!(hint.trim()));
+        }
         if request.caller == Caller::Citizen && drafting::is_computed(&answer) {
-            answer.insert("hint".to_owned(), json!(AFTER_A_RESULT));
+            let before = answer.get("hint").and_then(Value::as_str);
+            let hint = [before.unwrap_or_default(), AFTER_A_RESULT].join(" ");
+            answer.insert("hint".to_owned(), json!(hint.trim()));
         }
         answer.insert("case_id".to_owned(), json!(case_id));
         answer.insert("today".to_owned(), json!(today.to_string()));
@@ -182,6 +175,15 @@ impl Evaluator {
             find_field(ruleset, list, field)
                 .is_some_and(|field| field.channels.contains(&caller.channel()))
         });
+        let assumed = not_given::find(ruleset, &case.inputs);
+        // The staff know the case from the file and need not confirm anything.
+        if drafting::is_computed(&answer)
+            && caller.channel() == Channel::Citizen
+            && review::is_pending(&case.review, &assumed)
+        {
+            answer = review::question(&case.review, &assumed);
+        }
+        not_given::add(&mut answer, &assumed);
         answer.insert("inputs_so_far".to_owned(), json!(visible));
         answer.insert("version".to_owned(), json!(ruleset.version()));
         Ok(answer)
@@ -361,19 +363,67 @@ fn nothing_asked(answer: &Value) -> ToolError {
     ToolError::new(
         ErrorCode::InvalidFormat,
         "Es ist keine Frage offen. Für eine Korrektur schicke inputs mit dem Feldnamen aus \
-         inputs_so_far, für einen neuen Fall lass case_id weg.",
+         inputs_so_far oder not_given, für einen neuen Fall lass case_id weg.",
     )
     .field("answer")
     .received(answer.clone())
 }
 
-/// The input the last question was about. It follows from the inputs, so it
-/// need not be stored.
-fn asked_input(ruleset: &Ruleset, inputs: &CaseInputs) -> Option<MissingInput> {
-    let inputs = restore(ruleset, inputs);
+/// Applies one call to a case.
+fn apply(newest: &Ruleset, case: &mut Case, request: &Request<'_>) -> Merged {
+    case.as_of = request.as_of.or(case.as_of);
+    let channel = request.caller.channel();
+    let asked = asked(newest, case, channel);
+    let answer = request.answer.filter(|_| request.case_id.is_some());
+    let element = match &asked {
+        Some(Asked::Input(missing)) => missing.element.as_ref(),
+        Some(Asked::Assumptions) | None => None,
+    };
+    let assumed = not_given::find(newest, &case.inputs).len();
+    let mut merged = merge(newest, channel, &mut case.inputs, request.changes, element);
+    let corrected = not_given::find(newest, &case.inputs).len() < assumed;
+    if corrected && !matches!(case.review, Review::Confirmed(_)) {
+        case.review = Review::Open;
+    }
+    // The answer comes last: these are the person's words, whereas
+    // models sometimes repeat them in the inputs with a mistake.
+    if let Some(answer) = answer {
+        let refused = match &asked {
+            Some(Asked::Input(missing)) => {
+                let change = Map::from_iter([(missing.to_string(), answer.clone())]);
+                merge(newest, channel, &mut case.inputs, &change, element).refused
+            }
+            // Their answer was about the assumption just corrected.
+            Some(Asked::Assumptions) if corrected => None,
+            Some(Asked::Assumptions) => review::take(newest, case, answer),
+            // Models send corrections in both arguments now and then.
+            None if !request.changes.is_empty() => None,
+            None => Some(nothing_asked(answer)),
+        };
+        merged.refused = refused.or(merged.refused);
+    }
+    merged
+}
+
+/// What the last question was about.
+enum Asked {
+    Input(MissingInput),
+    Assumptions,
+}
+
+/// The last question follows from the case, so it need not be stored.
+fn asked(ruleset: &Ruleset, case: &Case, channel: Channel) -> Option<Asked> {
+    let inputs = restore(ruleset, &case.inputs);
     match Evaluation::new(ruleset, &inputs).outcome().ok()? {
-        Outcome::InputsMissing(field) | Outcome::HumanDecides { field, .. } => Some(field),
-        Outcome::InterpretationOpen { .. } | Outcome::Computed(_) => None,
+        Outcome::InputsMissing(field) | Outcome::HumanDecides { field, .. } => {
+            Some(Asked::Input(field))
+        }
+        Outcome::InterpretationOpen { .. } => None,
+        Outcome::Computed(_) => {
+            let assumed = not_given::find(ruleset, &case.inputs);
+            let is_pending = review::is_pending(&case.review, &assumed);
+            (channel == Channel::Citizen && is_pending).then_some(Asked::Assumptions)
+        }
     }
 }
 

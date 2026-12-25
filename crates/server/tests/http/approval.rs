@@ -70,6 +70,7 @@ async fn computed_case(client: &Client) -> Value {
         "hunde[0].haltung_beginn": "2020-05-01", "hunde[0].geburtsdatum": "2019-11-20",
     });
     let (_, answer) = client.evaluate(None, inputs).await;
+    let answer = client.confirm(&answer).await;
     assert_eq!(answer["status"], "computed");
     answer["case_id"].clone()
 }
@@ -193,13 +194,14 @@ async fn only_citizens_propose_and_only_results_they_know() {
     let (_, answer) = staff.call("evaluate", decision).await;
     assert_eq!(answer["status"], "computed");
     let (_, error) = propose(&citizen, &case_id).await;
-    assert_eq!(error["error"], "result_changed");
+    assert_eq!(error["error"], "case_not_computed");
     let (_, error) = propose(&staff, &case_id).await;
     assert_eq!(error["error"], "role_not_allowed");
     let (_, error) = propose(&anonymous, &case_id).await;
     assert_eq!(error["error"], "key_required");
 
     let (_, answer) = citizen.evaluate(Some(&case_id), json!({})).await;
+    let answer = citizen.confirm(&answer).await;
     assert_eq!(answer["result"]["jahressteuer"], 600);
     let (failed, answer) = propose(&citizen, &case_id).await;
     assert!(!failed, "{answer}");

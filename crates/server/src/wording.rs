@@ -99,7 +99,10 @@ const NUMBER_DOUBTS: [&str; 16] = [
     "weiterer",
 ];
 
-const ARTICLES: [&str; 6] = ["ein", "eine", "einen", "der", "die", "das"];
+const ARTICLES: [&str; 15] = [
+    "ein", "eine", "einen", "der", "die", "das", "den", "mein", "meine", "meinen", "meinem",
+    "unser", "unsere", "unseren", "unserem",
+];
 
 fn words(text: &str) -> Vec<String> {
     text.split(|c: char| c.is_whitespace() || matches!(c, ',' | '!' | ';'))
@@ -117,6 +120,39 @@ pub(crate) fn truth(text: &str) -> Option<bool> {
         (false, true) => Some(false),
         (true, true) | (false, false) => None,
     }
+}
+
+/// Whether somebody agrees to a statement. `Ja, aber …` does not count: what
+/// follows is a correction.
+pub(crate) fn agreement(text: &str) -> Option<bool> {
+    let words = words(text);
+    let has = |options: &[&str]| words.iter().any(|word| options.contains(&word.as_str()));
+    let but = [
+        "nein",
+        "false",
+        "nicht",
+        "falsch",
+        "aber",
+        "außer",
+        "ausser",
+        "allerdings",
+        "jedoch",
+        "doch",
+    ];
+    if has(&but) {
+        return Some(false);
+    }
+    has(&[
+        "ja", "true", "stimmt", "richtig", "korrekt", "genau", "passt",
+    ])
+    .then_some(true)
+}
+
+/// `Es stimmt doch alles.`, but not `Das stimmt alles nicht.`
+pub(crate) fn all_correct(text: &str) -> bool {
+    let words = words(text);
+    let has = |options: &[&str]| words.iter().any(|word| options.contains(&word.as_str()));
+    has(&["alles"]) && !has(&["nein", "nicht", "falsch", "außer", "ausser", "bis"])
 }
 
 /// `Nur den einen.` is 1, `Für 2026.` is 2026. Nothing with two numbers.
@@ -184,6 +220,20 @@ fn day_of(day: &str, month: &str, year: &str) -> Option<NaiveDate> {
     dates::parse_iso(&format!("{year}-{month:02}-{day:02}"))
 }
 
+/// The only one of the names that occurs as a word, unless something is denied.
+pub(crate) fn mentioned<'a>(text: &str, names: &'a [String]) -> Option<&'a str> {
+    let words = words(text);
+    let is_denied = |word: &String| ["nicht", "kein", "oder"].contains(&word.as_str());
+    if words.iter().any(is_denied) {
+        return None;
+    }
+    let mut found = names
+        .iter()
+        .filter(|name| words.contains(&name.to_lowercase()));
+    let name = found.next()?;
+    found.next().is_none().then_some(name)
+}
+
 /// `Ein Labrador.` names the same as `Labrador`.
 pub(crate) fn bare_name(text: &str) -> &str {
     let text = text.trim().trim_end_matches(['.', '!']);
@@ -196,6 +246,34 @@ pub(crate) fn bare_name(text: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_single_name_in_a_sentence_is_found() {
+        let names = ["keine", "assistenzhund", "jagdhund"].map(str::to_owned);
+        let found = |text| mentioned(text, &names);
+        assert_eq!(found("Ja, als Assistenzhund."), Some("assistenzhund"));
+        for text in [
+            "Assistenzhund oder Jagdhund",
+            "kein Jagdhund",
+            "Ja",
+            "Jagdhunde",
+        ] {
+            assert_eq!(found(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn agreement_with_a_correction_is_none() {
+        for text in ["Ja.", "Stimmt", "Ja, sonst stimmt alles.", "true"] {
+            assert_eq!(agreement(text), Some(true), "{text}");
+        }
+        for text in ["Nein", "Ja, aber er ist tot", "Das stimmt nicht."] {
+            assert_eq!(agreement(text), Some(false), "{text}");
+        }
+        assert_eq!(agreement("Er ist gestorben."), None);
+        assert!(all_correct("Es stimmt doch alles."));
+        assert!(!all_correct("Das stimmt alles nicht."));
+    }
 
     #[test]
     fn clear_answers_are_read() {

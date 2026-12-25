@@ -20,11 +20,20 @@ struct Dialog<'a> {
 
 impl Dialog<'_> {
     fn send(&mut self, changes: Map<String, Value>) -> Value {
+        self.call(&changes, None)
+    }
+
+    /// Confirms the assumptions.
+    fn agree(&mut self) -> Value {
+        self.call(&Map::new(), Some(&json!("Ja.")))
+    }
+
+    fn call(&mut self, changes: &Map<String, Value>, answer: Option<&Value>) -> Value {
         let request = Request {
             service: SERVICE,
             case_id: self.case_id.as_deref(),
-            changes: &changes,
-            answer: None,
+            changes,
+            answer,
             as_of: None,
             caller: self.caller,
         };
@@ -115,6 +124,10 @@ fn every_test_case_is_reached_step_by_step() {
                 break;
             };
             answer = dialog.send(Map::from_iter([(path, value)]));
+        }
+        // Everything optional was mentioned at the start.
+        if answer["next_question"]["field"] == "annahmen" {
+            answer = dialog.agree();
         }
         let expected = &test["expected"];
         assert_eq!(answer["status"], expected["status"], "{id}: {answer}");

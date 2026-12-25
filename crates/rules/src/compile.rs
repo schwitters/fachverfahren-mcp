@@ -9,10 +9,13 @@ use crate::field_type::{Resolved, TypeResolver, parse_date};
 use crate::input::Input;
 use crate::law_text::LawText;
 use crate::ruleset::{
-    Deadline, DeadlineTime, Header, OpenQuestion, Outputs, Parameter, Rule, RuleType, Ruleset, Term,
+    Deadline, DeadlineTime, Header, OpenQuestion, Outputs, Parameter, Rule, RuleType, Ruleset,
+    Step, StepPart, Term,
 };
 use crate::scope::{NameKind, Scope};
-use crate::source::{Condition, DeadlineSpec, HeaderSpec, Origin, QuestionSpec, RuleSpec, Source};
+use crate::source::{
+    Condition, DeadlineSpec, HeaderSpec, Origin, QuestionSpec, RuleSpec, Source, StepSpec,
+};
 use crate::table::Table;
 use crate::template::{self, Segment};
 
@@ -69,6 +72,7 @@ pub(crate) fn compile(source: &Source, law: Option<&str>) -> Result<Ruleset, Vec
     });
     let rules = compiler.rules(source, rule_types);
     let outputs = compiler.outputs(source, &rules, &inputs);
+    let explanation = compiler.explanation(source);
     let deadlines = source
         .deadlines
         .iter()
@@ -94,6 +98,7 @@ pub(crate) fn compile(source: &Source, law: Option<&str>) -> Result<Ruleset, Vec
         tables,
         rules,
         outputs,
+        explanation,
         deadlines,
         human_steps: source.human_decision.steps.clone(),
         open_questions,
@@ -129,6 +134,9 @@ fn header(spec: &HeaderSpec, problems: &mut Problems) -> Option<Header> {
     Some(Header {
         id: spec.id.clone(),
         title: spec.title.clone(),
+        name: spec.name.clone().unwrap_or_else(|| spec.title.clone()),
+        examples: spec.examples.clone(),
+        summary: spec.summary.as_deref().map(|text| text.trim().to_owned()),
         issuer: spec.issuer.clone(),
         enacted,
         valid_from,
@@ -186,6 +194,11 @@ fn legal_refs(source: &Source) -> Vec<(String, &str)> {
             Some(spec.legal_ref.as_str()),
         )
     });
+    let steps = source.explanation.iter().enumerate();
+    let steps = steps.map(|(index, spec)| {
+        let location = format!("explanation[{index}].legal_ref");
+        (location, spec.legal_ref.as_str())
+    });
     terms
         .chain(parameters)
         .chain(tables)
@@ -195,6 +208,7 @@ fn legal_refs(source: &Source) -> Vec<(String, &str)> {
         .filter_map(|(kind, name, legal_ref)| {
             Some((format!("{kind}.{name}.legal_ref"), legal_ref?))
         })
+        .chain(steps)
         .collect()
 }
 
@@ -556,6 +570,51 @@ impl Compiler<'_> {
             result: spec.result.clone(),
             derived: spec.derived.clone(),
             answer_template: template,
+        })
+    }
+
+    fn explanation(&mut self, source: &Source) -> Vec<Step> {
+        let steps = source.explanation.iter().enumerate();
+        steps
+            .filter_map(|(index, spec)| self.step(index, spec))
+            .collect()
+    }
+
+    fn step(&mut self, index: usize, spec: &StepSpec) -> Option<Step> {
+        let location = format!("explanation[{index}]");
+        let list = spec.for_each.as_deref();
+        if !self.for_each(list, &location) {
+            return None;
+        }
+        let applies_when = match &spec.applies_when {
+            Some(text) => {
+                let place = format!("{location}.applies_when");
+                Some(self.expression(text, list, Some(&Type::Bool), &place)?)
+            }
+            None => None,
+        };
+        let place = format!("{location}.text");
+        require_text(&place, &spec.text, self.problems);
+        let segments = self.problems.check(&place, template::parse(&spec.text))?;
+        let mut text = Vec::new();
+        for segment in segments {
+            text.push(match segment {
+                Segment::Text(text) => StepPart::Text(text),
+                Segment::Placeholder(value) => {
+                    let value = self.expression(&value, list, None, &place)?;
+                    if matches!(value.result_type(), Type::List | Type::Months) {
+                        self.problems.add(&place, "a list cannot be shown");
+                        return None;
+                    }
+                    StepPart::Value(value)
+                }
+            });
+        }
+        Some(Step {
+            legal_ref: spec.legal_ref.clone(),
+            for_each: spec.for_each.clone(),
+            applies_when,
+            text,
         })
     }
 

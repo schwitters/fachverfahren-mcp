@@ -214,7 +214,7 @@ pub(crate) fn describe(
         }
         (Entity::Service, None) => Ok(json!({
             "entity": "service",
-            "fields": ["id", "title", "issuer", "legal_basis", "source", "version"],
+            "fields": ["id", "name", "title", "examples", "issuer", "legal_basis", "source", "version"],
             "hint": "Mit id nennt describe_entity die Angaben, die eine Leistung braucht.",
         })),
         (Entity::Term, None) => Ok(json!({

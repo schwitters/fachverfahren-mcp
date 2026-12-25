@@ -123,6 +123,19 @@ impl Client {
         }
         self.call("evaluate", arguments).await
     }
+
+    /// Answers the last question in the person's words.
+    async fn answer(&self, last: &Value, words: &str) -> (bool, Value) {
+        let case_id = &last["case_id"];
+        let arguments = json!({"service": "calw.hundesteuer", "case_id": case_id, "answer": words});
+        self.call("evaluate", arguments).await
+    }
+
+    /// Confirms the assumptions, which must be the open question.
+    async fn confirm(&self, last: &Value) -> Value {
+        assert_eq!(last["next_question"]["field"], "annahmen", "{last}");
+        self.answer(last, "Ja, das stimmt.").await.1
+    }
 }
 
 fn tool_names(response: &Value) -> Vec<&str> {
@@ -232,12 +245,14 @@ async fn evaluate_asks_one_question_at_a_time_until_computed() {
             }),
         )
         .await;
+    let answer = client.confirm(&answer).await;
     assert_eq!(answer["status"], "computed");
     assert_eq!(answer["result"]["jahressteuer"], 300);
     assert_eq!(
         answer["answer_text"],
         "Für 2026 beträgt die Hundesteuer 300 Euro. Das ist eine unverbindliche Berechnung. \
-         Verbindlich ist der Steuerbescheid."
+         Verbindlich ist der Steuerbescheid. Angenommen ist dabei: Die Haltung dauert an. \
+         Es ist keine Steuerbefreiung beantragt. Es ist keine Zwingersteuer beantragt."
     );
     assert_eq!(
         answer["derived"],
@@ -354,6 +369,182 @@ async fn evaluate_errors_name_code_and_next_step() {
     assert_eq!(error["error"], "unknown_service");
 }
 
+async fn case_with_a_dog(client: &Client) -> Value {
+    let mut inputs: Value = serde_json::from_str(COMPLETE).unwrap();
+    inputs["hunde[0].rasse"] = json!("Dackel");
+    client.evaluate(None, inputs).await.1
+}
+
+#[tokio::test]
+async fn assumptions_are_confirmed_before_the_first_result() {
+    let client = Client::start().await;
+    let answer = case_with_a_dog(&client).await;
+    assert_eq!(answer["status"], "inputs_missing");
+    assert_eq!(answer["next_question"]["type"], "bool");
+    assert_eq!(
+        answer["next_question"]["question"],
+        "Ich gehe davon aus: Die Haltung dauert an. Es ist keine Steuerbefreiung beantragt. \
+         Es ist keine Zwingersteuer beantragt. Stimmt das?"
+    );
+    assert!(answer.get("result").is_none());
+    let (failed, error) = client.answer(&answer, "Mal sehen").await;
+    assert!(failed);
+    assert_eq!(error["field"], "annahmen");
+
+    let answer = case_with_a_dog(&client).await;
+    let answer = client.confirm(&answer).await;
+    assert_eq!(answer["result"]["jahressteuer"], 120);
+    let assumed = answer["not_given"].as_array().unwrap();
+    assert_eq!(assumed.len(), 3);
+    assert_eq!(assumed[0]["field"], "hunde[0].haltung_ende");
+    assert_eq!(assumed[0]["assumed"], "Die Haltung dauert an.");
+
+    // A later correction needs no second confirmation of the rest. A small
+    // model sends the quotes of the keys along.
+    let nested = json!({"hunde": {"\"0\"": {"\"haltung_ende\"": "2026-06-10"}}});
+    let (_, answer) = client.evaluate(Some(&answer["case_id"]), nested).await;
+    assert_eq!(answer["result"]["jahressteuer"], 60, "{answer}");
+}
+
+#[tokio::test]
+async fn a_wrong_assumption_is_replaced_by_the_answer() {
+    let client = Client::start().await;
+    let answer = case_with_a_dog(&client).await;
+    let (_, answer) = client.answer(&answer, "Ja, aber der Hund ist tot.").await;
+    let options = answer["next_question"]["options"].as_array().unwrap();
+    assert_eq!(options.len(), 4);
+    for unclear in ["Der Hund ist tot", "Das stimmt alles nicht."] {
+        let (failed, error) = client.answer(&answer, unclear).await;
+        assert!(failed);
+        assert_eq!(error["error"], "value_not_allowed");
+        assert_eq!(error["field"], "falsche_annahme");
+    }
+
+    let (_, answer) = client.answer(&answer, "Die Haltung dauert an").await;
+    assert_eq!(answer["next_question"]["field"], "hunde[0].haltung_ende");
+    assert_eq!(answer["next_question"]["type"], "date");
+    let (failed, _) = client.answer(&answer, "im Sommer").await;
+    assert!(failed);
+    let (_, answer) = client.answer(&answer, "Am 10. August 2026.").await;
+    let question = answer["next_question"]["question"].as_str().unwrap();
+    assert!(!question.contains("dauert an"), "{question}");
+    let answer = client.confirm(&answer).await;
+    assert_eq!(answer["result"]["jahressteuer"], 80);
+    let steps = answer["explanation"].as_array().unwrap();
+    let steps: Vec<&str> = steps
+        .iter()
+        .map(|step| step["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            "Der Hund gilt nicht als Kampfhund.",
+            "Die Steuerpflicht besteht seit dem 1. August 2022.",
+            "Die Haltung endete am 10. August 2026. Die Steuerpflicht endet mit Ablauf dieses \
+             Monats, am 31. August 2026.",
+            "Steuerpflichtige Monate im Jahr 2026: 8.",
+            "Der Jahressatz für den ersten Hund beträgt 120 Euro.",
+            "Je steuerpflichtigem Monat wird ein Zwölftel des Jahressatzes fällig: \
+             8 × 10 Euro = 80 Euro.",
+        ]
+    );
+    assert_eq!(answer["explanation"][2]["legal_ref"], "§ 3 Abs. 2");
+}
+
+#[tokio::test]
+async fn synonyms_of_the_ruleset_tell_which_assumption_is_wrong() {
+    let client = Client::start().await;
+    for (words, field) in [
+        ("Nein, er ist im Sommer gestorben.", "hunde[0].haltung_ende"),
+        (
+            "Nein, das mit der Befreiung.",
+            "hunde[0].befreiung_beantragt",
+        ),
+        ("Nein, das mit der Zwingersteuer", "zwinger_beantragt"),
+        (
+            "Nein, verkauft, und die Befreiung fehlt.",
+            "falsche_annahme",
+        ),
+        ("Nein.", "falsche_annahme"),
+    ] {
+        let answer = case_with_a_dog(&client).await;
+        let (_, answer) = client.answer(&answer, words).await;
+        assert_eq!(answer["next_question"]["field"], field, "{words}");
+    }
+
+    // The way back for somebody who was misunderstood.
+    let answer = case_with_a_dog(&client).await;
+    let (_, answer) = client.answer(&answer, "Nein, nicht verkauft.").await;
+    let (_, answer) = client.answer(&answer, "Die Haltung dauert an.").await;
+    client.confirm(&answer).await;
+
+    let dog =
+        json!({"rasse": "Pudel", "haltung_beginn": "2020-05-01", "geburtsdatum": "2019-11-20"});
+    let mut inputs: Value = serde_json::from_str(COMPLETE).unwrap();
+    inputs["hunde"] = json!([dog, dog]);
+    inputs
+        .as_object_mut()
+        .unwrap()
+        .retain(|key, _| !key.contains('['));
+    let (_, answer) = client.evaluate(None, inputs).await;
+    let (_, answer) = client.answer(&answer, "Nein, einer ist gestorben.").await;
+    assert_eq!(answer["next_question"]["field"], "falsche_annahme");
+    let (_, answer) = client.answer(&answer, "Hund 2 ist gestorben.").await;
+    assert_eq!(answer["next_question"]["field"], "hunde[1].haltung_ende");
+}
+
+#[tokio::test]
+async fn a_correction_sent_along_with_the_answer_counts() {
+    let client = Client::start().await;
+    // Repeating an assumption does not confirm it.
+    let answer = case_with_a_dog(&client).await;
+    let unasked = json!({"hunde[0].befreiung_beantragt": "keine", "zwinger_beantragt": false});
+    let (_, answer) = client.evaluate(Some(&answer["case_id"]), unasked).await;
+    assert_eq!(answer["next_question"]["field"], "annahmen");
+    assert_eq!(answer["not_given"].as_array().unwrap().len(), 3);
+
+    let answer = case_with_a_dog(&client).await;
+    let arguments = json!({
+        "service": "calw.hundesteuer", "case_id": answer["case_id"], "answer": "gestorben",
+        "inputs": {"hunde[0].haltung_ende": "am 10. August 2026"},
+    });
+    let (_, answer) = client.call("evaluate", arguments).await;
+    let answer = client.confirm(&answer).await;
+    assert_eq!(answer["result"]["jahressteuer"], 80);
+}
+
+/// Works without a line of code that knows anything about fees.
+#[tokio::test]
+async fn a_second_statute_is_served_next_to_the_first() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../doc/verwaltungsgebuehren-calw-regelsatz.yaml");
+    let client = Client::with(vec![dog_tax(), Ruleset::load(&path).unwrap()]).await;
+    let service = "calw.verwaltungsgebuehren";
+    let arguments = json!({"service": service, "inputs": {"leistung": "Kopien"}});
+    let (_, answer) = client.call("evaluate", arguments).await;
+    assert_eq!(answer["next_question"]["options"][0], "A4");
+    let mut answer = answer;
+    for words in ["A4", "Nein, schwarz-weiß.", "Sieben Stück."] {
+        let case_id = &answer["case_id"];
+        let arguments = json!({"service": service, "case_id": case_id, "answer": words});
+        answer = client.call("evaluate", arguments).await.1;
+    }
+    assert_eq!(answer["result"]["gebuehr"], 3.5, "{answer}");
+    assert_eq!(
+        answer["explanation"][1]["text"],
+        "Gerechnet wird je Kopie: 7 × 0,50 Euro = 3,50 Euro."
+    );
+    let text = answer["answer_text"].as_str().unwrap();
+    assert!(
+        text.contains("3,50 Euro (Gebührenverzeichnis Nr. 3.1)"),
+        "{text}"
+    );
+
+    let arguments = json!({"entity": "term", "id": "Gebührenrahmen"});
+    let (_, answer) = client.call("explain_entity", arguments).await;
+    assert_eq!(answer["legal_ref"], "§ 4 Abs. 2");
+}
+
 #[tokio::test]
 async fn case_ids_differ_and_are_long() {
     let client = Client::start().await;
@@ -390,6 +581,7 @@ async fn an_ambiguous_wording_is_left_to_the_staff_and_can_be_corrected() {
     );
     let changes = json!({"hunde[0].rasse": "Amstaff"});
     let (_, answer) = client.evaluate(Some(&answer["case_id"]), changes).await;
+    let answer = client.confirm(&answer).await;
     assert_eq!(answer["result"]["jahressteuer"], 600);
     assert_eq!(answer["inputs_so_far"]["hunde[0].rasse"], "Amstaff");
 }
@@ -439,6 +631,7 @@ async fn fields_without_position_go_to_the_element_that_was_asked_about() {
     let (_, answer) = client
         .evaluate(Some(&case_id), json!({"hunde": [dog("Amstaff")]}))
         .await;
+    let answer = client.confirm(&answer).await;
     assert_eq!(answer["result"]["jahressteuer"], 840);
     assert_eq!(answer["inputs_so_far"]["hunde[0].rasse"], "Pudel");
 
@@ -593,7 +786,7 @@ async fn answers_in_the_persons_words_need_no_field_names() {
         ("halter_ist_natuerliche_person", "Ja, privat."),
         ("haltung_in_calw", "ja"),
         ("haltung_in_weiterer_gemeinde", "Nein, nur hier."),
-        ("hunde[0].rasse", "Ein Pudel."),
+        ("hunde[0].rasse", "Meinen Pudel."),
         ("hunde[1].rasse", "Labrador"),
         ("hunde[0].haltung_beginn", "Seit dem 1. Mai 2020."),
         ("hunde[0].geburtsdatum", "20.11.2019"),
@@ -606,6 +799,7 @@ async fn answers_in_the_persons_words_need_no_field_names() {
     assert!(failed);
     assert_eq!(error["field"], "hunde[1].geburtsdatum");
     let (_, answer) = send("3. Januar 2024").await;
+    let answer = client.confirm(&answer).await;
     assert_eq!(answer["result"]["jahressteuer"], 300);
     let (failed, error) = send("ja").await;
     assert!(failed);
@@ -734,6 +928,7 @@ async fn the_staff_decide_and_the_citizen_sees_the_result() {
     assert_eq!(decided["result"]["jahressteuer"], 600);
 
     let (_, seen) = citizen.evaluate(Some(&case_id), json!({})).await;
+    let seen = citizen.confirm(&seen).await;
     assert_eq!(seen["result"]["jahressteuer"], 600);
     for change in [
         json!({"hunde[0].rasse": "Pudel"}),
