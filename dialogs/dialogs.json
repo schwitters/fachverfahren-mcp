@@ -124,11 +124,12 @@
   },
   {
     "id": "ungenaues-datum",
-    "start": "Was kostet die Hundesteuer 2026 für meinen Pudel? Ich habe ihn seit Mitte März.",
+    "start": "Was kostet die Hundesteuer 2026 für meinen Pudel? Ich habe ihn seit Mitte März 2026.",
     "told": [
       "steuerjahr",
       "hunde",
-      "hunde[0].rasse"
+      "hunde[0].rasse",
+      "hunde[0].haltung_beginn"
     ],
     "replies": {
       "steuerjahr": [
@@ -150,8 +151,7 @@
         "Ein Pudel."
       ],
       "hunde[0].haltung_beginn": [
-        "Hm, Mitte März halt.",
-        "Ich habe nachgesehen, es war der 15. März 2026."
+        "Mitte März 2026 halt."
       ],
       "hunde[0].geburtsdatum": [
         "Am 20. Januar 2023."
@@ -173,8 +173,132 @@
         "haltung_in_weiterer_gemeinde": false,
         "hunde": 1,
         "hunde[0].rasse": "Pudel",
-        "hunde[0].haltung_beginn": "2026-03-15",
+        "hunde[0].haltung_beginn": "2026-03-10/2026-03-20",
         "hunde[0].geburtsdatum": "2023-01-20"
+      }
+    }
+  },
+  {
+    "id": "genauer-tag",
+    "start": "Was kostet die Hundesteuer 2026 für meinen Pudel? Ich habe ihn seit Juni 2026.",
+    "told": [
+      "steuerjahr",
+      "hunde",
+      "hunde[0].rasse",
+      "hunde[0].haltung_beginn"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur den einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Pudel."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Am 1. Juni 2026."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Am 20. Januar 2023."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "70"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
+        "hunde": 1,
+        "hunde[0].rasse": "Pudel",
+        "hunde[0].haltung_beginn": "2026-06-01",
+        "hunde[0].geburtsdatum": "2023-01-20"
+      }
+    }
+  },
+  {
+    "id": "zeitraum",
+    "start": "Unser Pudel ist im August 2026 gestorben, wir hatten ihn seit 2019. Was zahlen wir noch für 2026?",
+    "told": [
+      "steuerjahr",
+      "hunde",
+      "hunde[0].rasse",
+      "hunde[0].haltung_ende",
+      "hunde[0].haltung_beginn"
+    ],
+    "replies": {
+      "steuerjahr": [
+        "Für 2026."
+      ],
+      "halter_ist_natuerliche_person": [
+        "Ja, privat."
+      ],
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
+      ],
+      "hunde": [
+        "Nur einen."
+      ],
+      "hunde[0].rasse": [
+        "Ein Pudel."
+      ],
+      "hunde[0].haltung_beginn": [
+        "Seit 2019."
+      ],
+      "hunde[0].geburtsdatum": [
+        "Das war 2018."
+      ],
+      "annahmen": [
+        {
+          "when": "dauert an",
+          "say": "Nein, der Hund ist im August 2026 gestorben."
+        },
+        "Ja, das stimmt."
+      ],
+      "hunde[0].haltung_ende": [
+        "Im August 2026."
+      ],
+      "falsche_annahme": [
+        "Dass die Haltung andauert. Der Hund ist ja tot."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "80"
+      ],
+      "inputs": {
+        "steuerjahr": 2026,
+        "halter_ist_natuerliche_person": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
+        "hunde": 1,
+        "hunde[0].rasse": "Pudel",
+        "hunde[0].haltung_beginn": "2019-01-01/2019-12-31",
+        "hunde[0].haltung_ende": "2026-08-01/2026-08-31",
+        "hunde[0].geburtsdatum": "2018-01-01/2018-12-31"
       }
     }
   },

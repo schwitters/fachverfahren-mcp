@@ -280,13 +280,13 @@ async fn a_vague_date_is_refused_but_other_inputs_are_kept() {
     let (failed, error) = client
         .evaluate(
             None,
-            json!({"hunde": 1, "hunde[0].rasse": "Pudel", "hunde[0].haltung_beginn": "Mitte März"}),
+            json!({"hunde": 1, "hunde[0].rasse": "Pudel", "hunde[0].haltung_beginn": "vor Kurzem"}),
         )
         .await;
     assert!(failed);
     assert_eq!(error["error"], "invalid_format");
     assert_eq!(error["field"], "hunde[0].haltung_beginn");
-    assert_eq!(error["received"], "Mitte März");
+    assert_eq!(error["received"], "vor Kurzem");
 
     let (_, answer) = client.evaluate(Some(&error["case_id"]), json!({})).await;
     assert_eq!(
@@ -798,7 +798,7 @@ async fn answers_in_the_persons_words_need_no_field_names() {
         assert_eq!(answer["next_question"]["field"], field);
         (_, answer) = send(text).await;
     }
-    let (failed, error) = send("Anfang Januar 2024").await;
+    let (failed, error) = send("Etwa Anfang Januar 2024").await;
     assert!(failed);
     assert_eq!(error["field"], "hunde[1].geburtsdatum");
     let (_, answer) = send("3. Januar 2024").await;
@@ -1124,7 +1124,7 @@ async fn the_first_message_saves_questions_and_is_confirmed() {
 #[tokio::test]
 async fn a_remark_without_a_day_is_asked_about_before_the_result() {
     let client = Client::start().await;
-    let message = "Mein Hund ist letzte Woche gestorben. Was zahle ich für 2026?";
+    let message = "Mein Hund ist vor Kurzem gestorben. Was zahle ich für 2026?";
     let answer = start_with(&client, "calw.hundesteuer", message).await;
     let mut inputs: Value = serde_json::from_str(COMPLETE).unwrap();
     inputs["hunde[0].rasse"] = json!("Beagle");
@@ -1157,4 +1157,54 @@ async fn a_service_is_found_in_a_sentence_or_asked_for_once_more() {
     // The second time a human has to decide.
     let (_, answer) = client.answer(&answer, "Na, die beglaubigte.").await;
     assert_eq!(answer["status"], "human_decides");
+}
+
+/// A dog kept since 2022, of which only the end is still open.
+async fn ended(client: &Client, end: &str) -> Value {
+    let mut inputs: Value = serde_json::from_str(COMPLETE).unwrap();
+    inputs["hunde[0].rasse"] = json!("Beagle");
+    inputs["hunde[0].haltung_ende"] = json!(end);
+    client.evaluate(None, inputs).await.1
+}
+
+#[tokio::test]
+async fn a_rough_date_suffices_if_every_day_gives_the_same_result() {
+    let client = Client::start().await;
+    // Any day in August ends the tax with that month.
+    let answer = ended(&client, "im August 2026").await;
+    let answer = client.confirm(&answer).await;
+    assert_eq!(answer["result"]["jahressteuer"], 80, "{answer}");
+    let steps = answer["explanation"].to_string();
+    let end = "Die Haltung endete am 1. August 2026 oder später (spätestens 31. August 2026).";
+    assert!(steps.contains(end), "{steps}");
+    // The deadline depends on the day and is left out.
+    let deadlines = answer["deadlines"].to_string();
+    assert!(!deadlines.contains("anzeige_ende"), "{deadlines}");
+    let exact = ended(&client, "2026-08-10").await;
+    let exact = client.confirm(&exact).await;
+    assert!(exact["deadlines"].to_string().contains("anzeige_ende"));
+
+    let answer = ended(&client, "zwischen Juli und August").await;
+    assert_eq!(answer["error"], "invalid_format");
+
+    // Here it matters.
+    let answer = ended(&client, "2026-07-20/2026-08-05").await;
+    let next = &answer["next_question"];
+    assert_eq!(next["field"], "hunde[0].haltung_ende", "{answer}");
+    let question = next["question"].as_str().unwrap();
+    assert!(question.starts_with("Hier kommt es auf den genauen Tag an."));
+    let (_, answer) = client.answer(&answer, "Am 3. August 2026.").await;
+    let answer = client.confirm(&answer).await;
+    assert_eq!(answer["result"]["jahressteuer"], 80);
+}
+
+#[tokio::test]
+async fn an_application_needs_the_exact_day() {
+    let client = Client::start().await.with_code(CITIZEN_CODE);
+    let answer = ended(&client, "im August 2026").await;
+    let answer = client.confirm(&answer).await;
+    let arguments = json!({"case_id": answer["case_id"]});
+    let (failed, error) = client.call("propose_submission", arguments).await;
+    assert!(failed);
+    assert_eq!(error["field"], "hunde[0].haltung_ende");
 }

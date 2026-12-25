@@ -83,6 +83,25 @@ pub(crate) fn render(
     answer
 }
 
+/// Asks for the exact day where the result depends on it.
+pub(crate) fn exact_day(
+    ruleset: &Ruleset,
+    channel: Channel,
+    length_of: impl Fn(&str) -> Option<usize>,
+    day: &MissingInput,
+) -> Map<String, Value> {
+    let missing = Outcome::InputsMissing(day.clone());
+    let mut answer = render(ruleset, channel, length_of, &missing);
+    let question = answer
+        .get_mut("next_question")
+        .and_then(|next| next.get_mut("question"));
+    if let Some(question) = question {
+        let asked = question.as_str().unwrap_or_default();
+        *question = json!(format!("Hier kommt es auf den genauen Tag an. {asked}"));
+    }
+    answer
+}
+
 /// The fields of a JSON object built in this module.
 fn object(value: Value) -> Map<String, Value> {
     let Value::Object(fields) = value else {
@@ -238,6 +257,11 @@ fn filled(parts: &[AnswerPart]) -> String {
         .map(|part| match part {
             AnswerPart::Text(text) => text.clone(),
             AnswerPart::Value(value) => german::bare_value(value),
+            AnswerPart::Days(first, last) => format!(
+                "{} oder später (spätestens {})",
+                german::date(*first),
+                german::date(*last)
+            ),
         })
         .collect();
     text.split_whitespace().collect::<Vec<_>>().join(" ")

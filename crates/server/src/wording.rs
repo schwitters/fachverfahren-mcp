@@ -137,7 +137,7 @@ pub(crate) fn leading_date(words: &[&str]) -> Option<(NaiveDate, usize)> {
     numeric_date(words.first()?).map(|date| (date, 1))
 }
 
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     text.split(|c: char| c.is_whitespace() || matches!(c, ',' | '!' | ';'))
         .map(|word| word.trim_end_matches('.').to_lowercase())
         .filter(|word| !word.is_empty())

@@ -4,6 +4,8 @@ use chrono::{Datelike, NaiveDate};
 use fachverfahren_expr::{BaseUnit, Unit, Value, dates};
 use rust_decimal::{Decimal, RoundingStrategy};
 
+use crate::period::Period;
+
 const MONTH_NAMES: [&str; 12] = [
     "Januar",
     "Februar",
@@ -74,9 +76,31 @@ pub(crate) fn annual_day(month: u32, day: u32) -> String {
 /// A stored input as people write it.
 pub(crate) fn plain(value: &serde_json::Value) -> String {
     match value.as_str() {
-        Some(text) => dates::parse_iso(text).map_or_else(|| text.to_owned(), date),
+        Some(text) => match (dates::parse_iso(text), Period::parse(text)) {
+            (Some(day), _) => date(day),
+            (None, Some(days)) => period(days),
+            (None, None) => text.to_owned(),
+        },
         None => value.to_string(),
     }
+}
+
+/// `März 2026`, `10. bis 20. März 2026`, or both days in full.
+fn period(Period { first, last }: Period) -> String {
+    let ends = (dates::month_start(first), dates::month_end(first));
+    let is_same_year = first.year() == last.year();
+    let is_same_month = is_same_year && first.month() == last.month();
+    if is_same_month && ends == (Ok(first), Ok(last)) {
+        let named = date(first);
+        return named.trim_start_matches("1. ").to_owned();
+    }
+    if is_same_year && (first.ordinal(), last.month(), last.day()) == (1, 12, 31) {
+        return first.year().to_string();
+    }
+    if is_same_month {
+        return format!("{}. bis {}", first.day(), date(last));
+    }
+    format!("{} bis {}", date(first), date(last))
 }
 
 /// Renders a date, e.g. `1. April 2026`.

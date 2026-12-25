@@ -1,5 +1,6 @@
 //! Merges the inputs of one call into a case.
 
+use chrono::NaiveDate;
 use fachverfahren_expr::Element;
 use fachverfahren_rules::{Channel, Field, Input, ListInput, Ruleset};
 use serde_json::{Map, Value, json};
@@ -38,6 +39,7 @@ pub(crate) fn merge(
     inputs: &mut CaseInputs,
     changes: &Map<String, Value>,
     asked: Option<&Element>,
+    today: NaiveDate,
 ) -> Merged {
     let mut merged = Merged::default();
     let mut changes = flatten(changes, inputs, asked, &mut merged);
@@ -55,7 +57,7 @@ pub(crate) fn merge(
             merged.ignored.push(path);
             continue;
         };
-        if let Err(error) = apply(inputs, channel, &path, &target, &value) {
+        if let Err(error) = apply(inputs, (channel, today), &path, &target, &value) {
             merged.refused.get_or_insert(error);
         }
     }
@@ -209,7 +211,7 @@ fn find<'a>(ruleset: &'a Ruleset, path: &FieldPath) -> Option<Target<'a>> {
 
 fn apply(
     inputs: &mut CaseInputs,
-    channel: Channel,
+    (channel, today): (Channel, NaiveDate),
     path: &str,
     target: &Target<'_>,
     value: &Value,
@@ -229,14 +231,14 @@ fn apply(
     }
     let changed = match target {
         Target::Field(field) => {
-            match stored(field, channel, path, value)? {
+            match stored(field, (channel, today), path, value)? {
                 Some(value) => inputs.set_field(&field.name, value),
                 None => inputs.clear_field(&field.name),
             }
             Ok(())
         }
         Target::ItemField(list, index, field) => {
-            let value = stored(field, channel, path, value)?;
+            let value = stored(field, (channel, today), path, value)?;
             inputs.set_item_field(&list.name, *index, &field.name, value)
         }
         Target::List(list) if value.is_null() => {
@@ -276,14 +278,14 @@ fn is_settled(inputs: &CaseInputs, target: &Target<'_>, value: &Value) -> bool {
 /// The value to store, or `None` to clear the field.
 fn stored(
     field: &Field,
-    channel: Channel,
+    (channel, today): (Channel, NaiveDate),
     path: &str,
     value: &Value,
 ) -> Result<Option<Stored>, ToolError> {
     if value.is_null() {
         return Ok(None);
     }
-    match field_value::accept(field, channel, value) {
+    match field_value::accept(field, channel, value, today) {
         Ok(value) => {
             // Models like to fill in "false" for findings nobody made. That
             // is what the ruleset assumes anyway, so it is no finding. In the

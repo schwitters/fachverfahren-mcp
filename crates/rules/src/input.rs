@@ -291,6 +291,20 @@ impl Inputs {
         self.lists.insert(name.to_owned(), elements);
     }
 
+    /// Puts another value in place of one that was given.
+    pub fn replace(&mut self, input: &MissingInput, given: Given) {
+        let fields = match &input.element {
+            Some(element) => self
+                .lists
+                .get_mut(&element.list)
+                .and_then(|items| items.get_mut(element.index)),
+            None => Some(&mut self.fields),
+        };
+        if let Some(value) = fields.and_then(|fields| fields.get_mut(&input.name)) {
+            *value = given;
+        }
+    }
+
     /// What was given for an input, or `None`.
     #[must_use]
     pub fn get(&self, input: &MissingInput) -> Option<&Given> {

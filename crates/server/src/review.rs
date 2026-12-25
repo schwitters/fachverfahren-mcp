@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 
+use chrono::NaiveDate;
 use fachverfahren_rules::{Channel, Ruleset, comparable_text};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -90,7 +91,12 @@ fn told(assumed: &[Assumption<'_>]) -> String {
 }
 
 /// Takes the person's answer to [`question`]; returns why it was refused.
-pub(crate) fn take(ruleset: &Ruleset, case: &mut Case, answer: &Value) -> Option<ToolError> {
+pub(crate) fn take(
+    ruleset: &Ruleset,
+    case: &mut Case,
+    answer: &Value,
+    today: NaiveDate,
+) -> Option<ToolError> {
     let text = match answer {
         Value::String(text) => text.clone(),
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) => {
@@ -102,7 +108,14 @@ pub(crate) fn take(ruleset: &Ruleset, case: &mut Case, answer: &Value) -> Option
     let next = match &case.review {
         Review::Wrong(path) if find(&assumed, path).is_some() => {
             let change = Map::from_iter([(path.clone(), answer.clone())]);
-            let merged = merge(ruleset, Channel::Citizen, &mut case.inputs, &change, None);
+            let merged = merge(
+                ruleset,
+                Channel::Citizen,
+                &mut case.inputs,
+                &change,
+                None,
+                today,
+            );
             let is_correct = wording::all_correct(&text)
                 || chosen(&assumed, &text).is_some_and(|one| one.path() == path);
             // Repeating the assumption is the way back after a mistake.

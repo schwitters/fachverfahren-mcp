@@ -1,5 +1,6 @@
 //! Converts input values between JSON and the types of a ruleset.
 
+use chrono::NaiveDate;
 use fachverfahren_expr::Value as ExprValue;
 use fachverfahren_rules::{
     Channel, Field, FieldType, Given, Input, InputError, ListInput, MatchText, Question,
@@ -10,6 +11,7 @@ use serde_json::{Number, Value, json};
 
 use crate::case_inputs::MAX_LIST_LENGTH;
 use crate::german;
+use crate::period::{self, Period};
 use crate::tool_error::ErrorCode;
 use crate::wording;
 
@@ -23,7 +25,12 @@ const EXACT_DIGITS: usize = 15;
 ///
 /// Models write numbers and truth values as text now and then; that is
 /// accepted as long as it is unambiguous.
-pub(crate) fn accept(field: &Field, channel: Channel, value: &Value) -> Result<Value, ErrorCode> {
+pub(crate) fn accept(
+    field: &Field,
+    channel: Channel,
+    value: &Value,
+    today: NaiveDate,
+) -> Result<Value, ErrorCode> {
     let text = match value {
         Value::String(text) => text.trim().to_owned(),
         Value::Number(number) => number.to_string(),
@@ -62,7 +69,7 @@ pub(crate) fn accept(field: &Field, channel: Channel, value: &Value) -> Result<V
                 .or_else(by_mention)
                 .unwrap_or(text)
         }
-        FieldType::Date { .. } => wording::date(&text).map_or(text, |day| day.to_string()),
+        FieldType::Date { .. } => return time(field, channel, &text, today),
         FieldType::Text { .. } => text,
     };
     match field.accept(channel, &text) {
@@ -77,8 +84,36 @@ pub(crate) fn accept(field: &Field, channel: Channel, value: &Value) -> Result<V
     }
 }
 
+/// A day, or for a citizen the period in which it lies.
+fn time(field: &Field, channel: Channel, text: &str, today: NaiveDate) -> Result<Value, ErrorCode> {
+    let named = || period::in_answer(text, today).map(|time| time.period);
+    let period = Period::parse(text).or_else(named);
+    let period = period.ok_or(ErrorCode::InvalidFormat)?;
+    if period.first != period.last && channel != Channel::Citizen {
+        return Err(ErrorCode::InvalidFormat);
+    }
+    for day in [period.first, period.last] {
+        match field.accept(channel, &day.to_string()) {
+            Ok(_) => {}
+            Err(InputError::NotAllowed) => return Err(ErrorCode::FieldNotAllowed),
+            Err(InputError::Invalid(_)) => return Err(ErrorCode::InvalidFormat),
+        }
+    }
+    Ok(json!(period.stored()))
+}
+
+/// The period stored for a date, or `None` if the day is known.
+pub(crate) fn stored_period(field: &Field, stored: &Value) -> Option<Period> {
+    let is_date = matches!(field.kind, FieldType::Date { .. });
+    stored.as_str().filter(|_| is_date).and_then(Period::parse)
+}
+
 /// Reads a stored value again, or `None` if this ruleset does not accept it.
+/// The first day stands for a period.
 pub(crate) fn restore(field: &Field, channel: Channel, stored: &Value) -> Option<Given> {
+    if let Some(period) = stored_period(field, stored) {
+        return field.accept(channel, &period.first.to_string()).ok();
+    }
     let text = match stored.as_str() {
         Some(text) => text.to_owned(),
         None => stored.to_string(),
@@ -134,6 +169,16 @@ pub(crate) fn is_unknown_wording(field: &Field, text: &str) -> bool {
 pub(crate) fn asks_again(field: &Field) -> bool {
     matches!(&field.kind, FieldType::Enum(enumeration)
         if enumeration.match_text.as_ref().is_some_and(MatchText::asks_again))
+}
+
+/// Whether an answer names a day only in relation to today.
+pub(crate) fn is_relative(field: &Field, answer: &Value, today: NaiveDate) -> bool {
+    let time = answer
+        .as_str()
+        .and_then(|text| period::in_answer(text, today));
+    field.from_text.is_some()
+        && matches!(field.kind, FieldType::Date { .. })
+        && time.is_some_and(|time| time.is_relative)
 }
 
 /// The value without unit. A number that JSON cannot hold exactly is text.
@@ -219,7 +264,9 @@ pub(crate) fn field_question(field: &Field, channel: Channel, path: &str, prefix
         if let (FieldType::Date { .. }, Some(day)) = (&field.kind, wording::date(text)) {
             return json!(german::date(day));
         }
-        accept(field, channel, &json!(text)).unwrap_or_else(|_| json!(text))
+        // Only times depend on the present day.
+        let today = NaiveDate::default();
+        accept(field, channel, &json!(text), today).unwrap_or_else(|_| json!(text))
     });
     let mut question = json!({
         "field": path,

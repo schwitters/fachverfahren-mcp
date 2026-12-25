@@ -120,6 +120,8 @@ pub enum AnswerPart {
     Text(String),
     /// A value to be rendered.
     Value(Value),
+    /// Some day in this period; which one makes no difference.
+    Days(NaiveDate, NaiveDate),
 }
 
 impl<'a> Evaluation<'a> {

@@ -180,6 +180,28 @@ haltung_ende:
 
 Der Server übernimmt nur Eindeutiges. Zwei Rassen, zwei verschiedene Zahlen, Verneinungen und Wörter wie „vielleicht“ führen dazu, dass er wie sonst fragt. Felder einer Liste findet er nur, wenn sie genau ein Element hat. Auch in Antworten sucht er nach weiteren Angaben, überschreibt dabei aber nichts, was schon eingetragen ist. Alles so Verstandene lässt er vor dem ersten Ergebnis bestätigen (Abschnitt 6). Steht ein Signalwort ohne Datum da („mein Hund ist gestorben“), fragt er vor dem Ergebnis nach dem Tag.
 
+### Zeitangaben
+
+Wo ein Datum erwartet wird, versteht der Server auch gewöhnliche Zeitangaben. Er rechnet sie in den Zeitraum um, in dem der Tag liegen muss, ausgehend vom heutigen Tag. Das Modell rechnet nichts um.
+
+| Angabe | Zeitraum |
+| --- | --- |
+| „gestern“, „vor drei Tagen“, „am 3. August“ | ein Tag; ohne Jahr der letzte, der schon war |
+| „letzte Woche“, „letzten Monat“, „letztes Jahr im März“ | die Woche von Montag bis Sonntag, der Monat oder das Jahr |
+| „August 2026“, „2019“ | der ganze Monat, das ganze Jahr |
+| „Anfang“, „Mitte“, „Ende März“ | 1. bis 10., 10. bis 20., 20. bis Monatsende |
+| „vor zwei Jahren im Januar“ | dieser Januar |
+| „vor zwei Wochen“, „vor zwei Monaten“, „seit zwei Jahren“ | der entsprechende Tag und 4 Tage, 15 Tage oder ein halbes Jahr davor und danach |
+
+„Vor Kurzem“, „etwa im März“ oder „Juli oder August“ versteht er nicht; dann fragt er nach.
+
+- Im Fall steht der Zeitraum, etwa `2026-08-01/2026-08-31`. Zeiträume gibt es nur im Kanal `citizen`; die Sachbearbeitung trägt den Tag ein.
+- Der Server wertet den Fall für mehrere Tage des Zeitraums aus: bis zehn Tage jeden einzelnen, sonst Anfang, Ende und jeden Monatswechsel. Mehrere Zeiträume kombiniert er, bis 1500 Kombinationen. Voraussetzung ist, dass Regeln nur an Monatswechseln und an Stichtagen umschlagen, nicht für einzelne Tage mitten im Monat.
+- Kommt überall dasselbe heraus, gilt das Ergebnis. Fristen, die vom Tag abhängen, lässt er weg; die Herleitung nennt den frühesten und den spätesten Tag.
+- Unterscheiden sich die Ergebnisse, fragt er: „Hier kommt es auf den genauen Tag an. …“
+- Hängt die Angabe vom heutigen Tag ab, steht der errechnete Zeitraum in der Bestätigung vor dem Ergebnis.
+- Ein Entwurf (Abschnitt 8) braucht immer den genauen Tag.
+
 ### Tabellen
 
 Eine Tabelle ordnet einer bis drei Eingangsgrößen genau einen Wert zu. Sie ersetzt Ketten von Bedingungen und bildet Gebührenverzeichnisse und Staffeln so ab, wie sie in der Satzung stehen.
@@ -363,7 +385,7 @@ Regeln für die Werkzeuge:
 - Eindeutige Antworten liest der Server selbst: „Ja, privat“, „Nur einen“, „Der Hund ist am 1. Mai 2020 geboren“, „1.5.2020“, „Ein Pudel“. Alles, was Zweifel lässt („Mitte Mai“, „etwa“, zweistellige Jahre, zwei Daten), weist er zurück und fragt nach.
 - Die Pfade sind dieselben wie in `next_question.field`. Das erste Element einer Liste hat den Index 0.
 - Die Länge einer Liste setzt eine Zahl: `"hunde": 2` legt zwei Einträge an. Solange sie fehlt, ist sie eine fehlende Angabe wie jede andere. `"hunde[0]": null` entfernt einen Eintrag, die folgenden rücken auf. Eine kleinere Zahl entfernt nur leere Einträge am Ende. Würde sie Angaben löschen oder liegt ein Pfad hinter dem Ende, antwortet der Server mit `list_conflict`. In einem Aufruf gilt zuerst die Zahl, dann die Pfade.
-- Angaben im Wortlaut: Das Modell schickt alles unverändert, auch Daten. Ungenaues („Mitte März“) weist der Server mit `invalid_format` zurück und liefert die Rückfrage. `YYYY-MM-DD` nimmt er weiterhin an.
+- Angaben im Wortlaut: Das Modell schickt alles unverändert, auch Daten. Zeitangaben wie „Mitte März“ rechnet der Server selbst um (Abschnitt 3). Was er nicht versteht („vor Kurzem“), weist er mit `invalid_format` zurück und liefert die Rückfrage. `YYYY-MM-DD` nimmt er weiterhin an.
 - Eine zurückgewiesene Angabe hält die übrigen nicht auf: Der Server speichert die gültigen und nennt im Fehler die `case_id`.
 - Schlüssel in anderer Schreibweise ordnet der Server zu, wenn genau ein Feld passt: `hunde__0__rasse`, `hunde.0.rasse`.
 - Fehlt die Nummer (`"hunde": {"rasse": "Pudel"}`, `"rasse": "Pudel"`), gilt die Angabe dem einzigen Eintrag, sonst dem, nach dem der Server zuletzt gefragt hat. Ist beides nicht möglich, rät er nicht. Eine Liste mit nur einem Eintrag überschreibt bei zwei Hunden deshalb nicht den ersten.
@@ -508,7 +530,7 @@ Festlegungen:
 - Bei `human_decides` und `interpretation_open` bildet der Server `answer_text` selbst. Er nennt den Wortlaut oder die Fundstelle. Die maßgebliche Vorschrift steht im Volltext in `law`. Bei `computed` stehen nur die Fundstellen in der Begründung, weil es viele sind; den Text liefert `explain_entity`.
 - Eine offene Frage mit `assumption` führt zu `computed` mit einem Eintrag in `assumptions`. Ohne `assumption` führt sie zu `interpretation_open`, sobald der Fall sie berührt. Ob er sie berührt, sagt `applies_when`; `affects` dient nur der Dokumentation.
 - Die Fassung bestimmt `version_date` aus dem Regelsatz. Nur wenn es fehlt, gilt `as_of`, und ohne `as_of` das heutige Datum. Bei der Hundesteuer zählt also das Steuerjahr, `as_of` bleibt ohne Wirkung.
-- Ein Datum, das das Modell nicht eindeutig liefern kann, wird nicht geraten. Der Server weist ungenaue Werte mit einem Fehler nach Abschnitt 9 zurück.
+- Ein Datum wird nicht geraten. Zeitangaben liest der Server (Abschnitt 3, „Zeitangaben“); was er nicht versteht, weist er mit einem Fehler nach Abschnitt 9 zurück.
 
 ## 7 Identität, Rollen und Kanäle
 
@@ -573,7 +595,7 @@ Jeder Fehler sagt dem Modell, wie es weitermachen soll. Ein Fehler ist nie ein S
   "error": "invalid_format",
   "field": "hunde[1].haltung_beginn",
   "expected": "Datum mit Tag, Monat und Jahr",
-  "received": "Mitte März",
+  "received": "vor Kurzem",
   "hint": "Frage die Person nach dem genauen Tag und rufe evaluate erneut auf."
 }
 ```
@@ -656,7 +678,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 30 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 32 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,

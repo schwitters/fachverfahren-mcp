@@ -14,6 +14,7 @@ use serde_json::{Map, Value, json};
 
 use crate::case_inputs::{CaseInputs, item_path};
 use crate::field_value;
+use crate::period::{self, Period};
 use crate::wording;
 
 /// Longest text that is searched, in words.
@@ -70,11 +71,11 @@ struct Word<'a> {
     end: End,
 }
 
-/// A text as words, with the dates in it.
+/// A text as words, with the times in it.
 #[derive(Debug)]
 struct Text<'a> {
     words: Vec<Word<'a>>,
-    dates: Vec<(Range<usize>, NaiveDate)>,
+    times: Vec<(Range<usize>, Period)>,
 }
 
 /// A wording of `match_text` in a text.
@@ -84,8 +85,8 @@ struct Wording {
 }
 
 /// Looks for inputs a citizen has not given yet.
-pub(crate) fn find(ruleset: &Ruleset, inputs: &CaseInputs, text: &str) -> Found {
-    let text = Text::read(text);
+pub(crate) fn find(ruleset: &Ruleset, inputs: &CaseInputs, text: &str, today: NaiveDate) -> Found {
+    let text = Text::read(text).with_times(today);
     let mut found = Found::default();
     for input in &ruleset.inputs {
         match input {
@@ -171,20 +172,32 @@ impl<'a> Text<'a> {
                 last.end = End::Clause;
             }
         }
-        let mut dates = Vec::new();
-        let mut index = 0_usize;
-        while let Some(rest) = words.get(index..).filter(|rest| !rest.is_empty()) {
-            let texts: Vec<&str> = rest.iter().take(3).map(|word| word.text).collect();
-            let length = match wording::leading_date(&texts) {
-                Some((date, length)) => {
-                    dates.push((index..index.saturating_add(length), date));
-                    length
-                }
-                None => 1,
-            };
-            index = index.saturating_add(length);
+        Self {
+            words,
+            times: Vec::new(),
         }
-        Self { words, dates }
+    }
+
+    fn with_times(mut self, today: NaiveDate) -> Self {
+        let lower: Vec<&str> = self.words.iter().map(|word| word.lower.as_str()).collect();
+        let mut times = Vec::new();
+        let mut index = 0_usize;
+        while let Some(rest) = lower.get(index..).filter(|rest| !rest.is_empty()) {
+            // A bare year is mostly the one somebody asks about.
+            let before = index.checked_sub(1).and_then(|before| lower.get(before));
+            let year = || {
+                let word = rest.first().filter(|_| before == Some(&"seit"))?;
+                period::year(word)
+            };
+            let time = period::leading(rest, today).or_else(year);
+            let end = index.saturating_add(time.map_or(1, |time| time.length));
+            if let Some(time) = time {
+                times.push((index..end, time.period));
+            }
+            index = end;
+        }
+        self.times = times;
+        self
     }
 
     /// The words from the last end of at least this kind to the next one.
@@ -293,7 +306,7 @@ impl<'a> Text<'a> {
         }
         let mut found = None;
         for (index, word) in self.words.iter().enumerate() {
-            if self.dates.iter().any(|(range, _)| range.contains(&index)) {
+            if self.times.iter().any(|(range, _)| range.contains(&index)) {
                 continue;
             }
             let is_one = is_list && ONE.contains(&word.lower.as_str());
@@ -398,10 +411,10 @@ impl<'a> Text<'a> {
         }
         let is_date = |field: &&Field| matches!(field.kind, FieldType::Date { .. });
         let dated: Vec<&Field> = list.fields.iter().filter(is_date).collect();
-        for (range, date) in &self.dates {
+        for (range, period) in &self.times {
             let sentence = self.segment(range.start, End::Sentence);
             let others = self
-                .dates
+                .times
                 .iter()
                 .filter(|(other, _)| other.start != range.start && sentence.contains(&other.start));
             let place = if others.count() == 0 {
@@ -417,7 +430,7 @@ impl<'a> Text<'a> {
             }
             if let Some(field) = self.cued(&dated, place) {
                 let path = item_path(&list.name, 0, &field.name);
-                found.inputs.insert(path, json!(date.to_string()));
+                found.inputs.insert(path, json!(period.stored()));
             }
         }
         let is_open = |field: &&Field| {
@@ -455,6 +468,10 @@ mod tests {
 
     use super::*;
 
+    fn today() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, 25).unwrap()
+    }
+
     fn ruleset(name: &str) -> Ruleset {
         let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
         Ruleset::load(&doc.join(name)).unwrap()
@@ -462,7 +479,7 @@ mod tests {
 
     fn dogs(text: &str) -> (Value, Option<String>) {
         let ruleset = ruleset("hundesteuer-calw-regelsatz.yaml");
-        let found = find(&ruleset, &CaseInputs::default(), text);
+        let found = find(&ruleset, &CaseInputs::default(), text, today());
         (json!(found.inputs), found.undated)
     }
 
@@ -492,6 +509,40 @@ mod tests {
             .0,
             json!({"hunde": 1, "hunde[0].rasse": "Beagle", "hunde[0].haltung_beginn": "2026-03-20"})
         );
+    }
+
+    #[test]
+    fn times_need_not_be_exact() {
+        for (text, field, period) in [
+            (
+                "Mein Hund ist letzte Woche gestorben.",
+                "haltung_ende",
+                "2026-12-14/2026-12-20",
+            ),
+            (
+                "Mein Hund ist gestern gestorben.",
+                "haltung_ende",
+                "2026-12-24",
+            ),
+            (
+                "Ich habe meinen Hund seit 2019.",
+                "haltung_beginn",
+                "2019-01-01/2019-12-31",
+            ),
+            (
+                "Vor 2 Jahren im Januar habe ich meinen Hund bekommen.",
+                "haltung_beginn",
+                "2024-01-01/2024-01-31",
+            ),
+            (
+                "Ich habe seit drei Tagen einen Hund.",
+                "haltung_beginn",
+                "2026-12-22",
+            ),
+        ] {
+            let wanted = json!({"hunde": 1, format!("hunde[0].{field}"): period});
+            assert_eq!(dogs(text), (wanted, None), "{text}");
+        }
     }
 
     #[test]
@@ -527,7 +578,7 @@ mod tests {
     fn a_remark_without_a_day_is_noticed() {
         let path = Some("hunde[0].haltung_ende".to_owned());
         assert_eq!(dogs("Mein Hund ist gestorben.").1, path);
-        assert_eq!(dogs("Mein Hund ist letzte Woche gestorben.").1, path);
+        assert_eq!(dogs("Mein Hund ist vor Kurzem gestorben.").1, path);
         assert_eq!(dogs("Mein Hund ist nicht gestorben.").1, None);
         assert_eq!(dogs("Was ist, wenn mein Hund gestorben ist?").1, None);
     }
@@ -535,7 +586,7 @@ mod tests {
     #[test]
     fn the_only_wording_in_a_sentence_counts() {
         let ruleset = ruleset("verwaltungsgebuehren-calw-regelsatz.yaml");
-        let found = |text| json!(find(&ruleset, &CaseInputs::default(), text).inputs);
+        let found = |text| json!(find(&ruleset, &CaseInputs::default(), text, today()).inputs);
         assert_eq!(
             found("Ich möchte ein Gewerbe anmelden. Was kostet das bei der Stadt?"),
             json!({"leistung": "Gewerbe anmelden"})

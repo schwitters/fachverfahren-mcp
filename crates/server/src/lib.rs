@@ -10,6 +10,7 @@ mod audit;
 mod caller;
 mod case_inputs;
 mod case_store;
+mod consensus;
 mod draft_store;
 mod drafting;
 mod evaluator;
@@ -18,6 +19,7 @@ mod german;
 mod mcp;
 mod merge;
 
+mod period;
 mod records;
 mod review;
 mod services;

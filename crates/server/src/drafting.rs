@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 
 use crate::caller::Caller;
 use crate::case_inputs::{CaseInputs, Stored};
+use crate::consensus;
 use crate::draft_store::{Decision, Draft, DraftContent, DraftState, Entry, NewDraft, Origin};
 use crate::evaluator::{Evaluator, internal};
 use crate::field_value;
@@ -52,6 +53,16 @@ impl Evaluator {
             let hint = "Ein Entwurf braucht ein Ergebnis. Rufe evaluate mit dieser case_id auf, \
                         bis der Status computed ist.";
             return Err(ToolError::new(ErrorCode::CaseNotComputed, hint).case_id(case_id));
+        }
+        // An information may rest on a rough date, an application may not.
+        if let Some(day) = consensus::first_rough(ruleset, &stored.case.inputs) {
+            let hint = format!(
+                "Ein Antrag braucht den genauen Tag. Frage die Person danach und schicke ihre Antwort \
+                 mit evaluate in inputs unter {day}. Lege den Entwurf danach an."
+            );
+            return Err(ToolError::new(ErrorCode::CaseNotComputed, hint)
+                .field(day.to_string())
+                .case_id(case_id));
         }
         let fingerprint = fingerprint(&answer);
         if stored.shown.as_ref() != Some(&fingerprint) {

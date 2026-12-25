@@ -3,6 +3,7 @@
 //! A [`Ruleset`] exists only if its file is well-formed, all names and types
 //! fit together, and all of its own test cases pass.
 
+mod agreement;
 mod catalog;
 mod compile;
 mod error;
