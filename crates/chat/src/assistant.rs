@@ -120,18 +120,6 @@ impl Assistant {
         Ok(step)
     }
 
-    /// Asks the MCP server who a code belongs to.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`StepError`] if the code is wrong or the server fails.
-    pub async fn caller(&self, code: &str) -> Result<Value, StepError> {
-        let params = json!({"name": "list_entities", "arguments": {}});
-        let result = self.mcp("tools/call", params, Some(code)).await?;
-        let caller = result.pointer("/structuredContent/caller");
-        Ok(caller.cloned().unwrap_or(Value::Null))
-    }
-
     async fn ask_model(&self, messages: &[Value], tools: &Value) -> Result<Value, StepError> {
         let functions: Vec<Value> = tools
             .get("tools")

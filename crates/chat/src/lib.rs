@@ -33,17 +33,11 @@ struct Conversation {
     code: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct Login {
-    code: String,
-}
-
 /// Builds the HTTP application.
 pub fn app(assistant: Assistant) -> Router {
     Router::new()
         .route("/", get(page))
         .route("/step", post(step))
-        .route("/login", post(login))
         .layer(DefaultBodyLimit::max(MAX_CONVERSATION_BYTES))
         .with_state(Arc::new(assistant))
 }
@@ -60,14 +54,6 @@ async fn step(
     let code = conversation.code.as_deref();
     match assistant.step(&conversation.messages, code).await {
         Ok(step) => Json(step).into_response(),
-        Err(error) => failure(&error),
-    }
-}
-
-/// Tells who the code belongs to.
-async fn login(State(assistant): State<Arc<Assistant>>, Json(login): Json<Login>) -> Response {
-    match assistant.caller(&login.code).await {
-        Ok(caller) => Json(caller).into_response(),
         Err(error) => failure(&error),
     }
 }

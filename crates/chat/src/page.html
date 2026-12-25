@@ -40,14 +40,13 @@
   .assistant { background: var(--surface); border: 1px solid var(--line); }
   .problem { color: var(--bad); border: 1px solid currentColor; }
   .waiting, .empty { color: var(--muted); }
-  #login { flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; padding: 0; border: 0; }
-  #code { width: 11rem; flex: 0 1 auto; }
-  #who { color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+  .controls label { color: var(--muted); }
   form { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
-  input, button { font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: 8px 12px; }
+  input, button, select { font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: 8px 12px; }
   input { flex: 1; min-width: 0; background: var(--surface); color: inherit; }
-  button { background: var(--surface); color: inherit; cursor: pointer; }
-  button:hover { border-color: var(--accent); }
+  button, select { background: var(--surface); color: inherit; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--accent); }
   button.main { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -75,12 +74,15 @@
 <body>
 <header>
   <h1>Fachverfahren ausprobieren</h1>
-  <form id="login">
-    <input id="code" type="password" aria-label="Code" placeholder="Code" autocomplete="off">
-    <span id="who" role="status"></span>
-    <button id="sign">Anmelden</button>
+  <div class="controls">
+    <label for="person">Ich bin</label>
+    <select id="person">
+      <option value="anonymous">anonym</option>
+      <option value="citizen">Bürger</option>
+      <option value="caseworker">Sachbearbeiter</option>
+    </select>
     <button id="reset" type="button">Neues Gespräch</button>
-  </form>
+  </div>
 </header>
 <main>
   <section>
@@ -119,11 +121,9 @@ const chat = document.getElementById("chat");
 const calls = document.getElementById("calls");
 const input = document.getElementById("input");
 const send = document.getElementById("send");
-const sign = document.getElementById("sign");
-const code = document.getElementById("code");
-const who = document.getElementById("who");
-const ANONYMOUS = { role: "anonymous", title: "", code: null };
-let person = ANONYMOUS;
+const person = document.getElementById("person");
+// The fixed demo codes of the MCP server; they are no secrets.
+const CODES = { anonymous: null, citizen: "buerger-demo", caseworker: "sachbearbeitung-demo" };
 let messages = [];
 // Answers of an abandoned conversation must not appear in the new one.
 let generation = 0;
@@ -174,7 +174,7 @@ function reset() {
   messages = [];
   const examples = element("div", "examples");
   examples.append(element("span", "waiting", "Schreiben Sie etwas, oder beginnen Sie mit einem Beispiel:"));
-  for (const text of EXAMPLES[person.role] ?? EXAMPLES.anonymous) {
+  for (const text of EXAMPLES[person.value]) {
     const button = element("button", "", text);
     button.type = "button";
     button.onclick = () => ask(text);
@@ -212,7 +212,7 @@ async function ask(text) {
   try {
     let done = false;
     for (let count = 0; count < MAX_STEPS && !done; count += 1) {
-      const result = await post("/step", { messages, code: person.code });
+      const result = await post("/step", { messages, code: CODES[person.value] });
       if (mine !== generation) return;
       messages = [...messages, ...result.messages];
       result.calls.forEach(showCall);
@@ -232,29 +232,7 @@ async function ask(text) {
 }
 
 // A new person must not see the conversation of the previous one.
-function become(next) {
-  person = next;
-  who.textContent = person.title && "Angemeldet: " + person.title;
-  sign.textContent = person.code ? "Abmelden" : "Anmelden";
-  code.hidden = Boolean(person.code);
-  code.value = "";
-  reset();
-}
-
-document.getElementById("login").onsubmit = async (event) => {
-  event.preventDefault();
-  if (person.code) return become(ANONYMOUS);
-  const entered = code.value.trim();
-  if (!entered) return code.focus();
-  sign.disabled = true;
-  try {
-    become({ ...await post("/login", { code: entered }), code: entered });
-  } catch (error) {
-    who.textContent = error.message + ".";
-    code.select();
-  }
-  sign.disabled = false;
-};
+person.onchange = reset;
 document.getElementById("reset").onclick = reset;
 document.getElementById("form").onsubmit = (event) => {
   event.preventDefault();

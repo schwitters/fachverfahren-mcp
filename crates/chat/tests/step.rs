@@ -46,9 +46,6 @@ async fn mcp(headers: HeaderMap, Json(request): Json<Value>) -> Response {
         _ if request["params"]["name"] == "add" => {
             json!({"isError": false, "structuredContent": {"sum": request["params"]["arguments"]["a"]}})
         }
-        _ if request["params"]["name"] == "list_entities" => {
-            json!({"structuredContent": {"caller": {"title": code}}})
-        }
         _ => return Json(json!({"error": {"code": -32601}})).into_response(),
     };
     Json(json!({"result": result})).into_response()
@@ -129,21 +126,13 @@ async fn an_unreachable_model_is_reported() {
 #[tokio::test]
 async fn a_code_reaches_only_the_mcp_server() {
     let port = start(None).await;
-    let (_, caller) = send(port, "/login", &json!({"code": "gut"})).await;
-    assert_eq!(caller["title"], "Bearer gut");
-    for code in ["falsch", "", "gut\r\nX: y"] {
-        let (status, _) = send(port, "/login", &json!({"code": code})).await;
-        assert!(status.contains("401"), "{code:?}: {status}");
-    }
     let messages = json!([{"role": "user", "content": "add"}]);
-    let (status, answer) = send(port, "/step", &json!({"messages": messages, "code": "gut"})).await;
+    let with_code = |code: &str| json!({"messages": messages, "code": code});
+    let (status, answer) = send(port, "/step", &with_code("gut")).await;
     assert!(status.contains("200"), "{status}");
     assert!(!answer.to_string().contains("gut"));
-    let (status, _) = send(
-        port,
-        "/step",
-        &json!({"messages": messages, "code": "falsch"}),
-    )
-    .await;
-    assert!(status.contains("401"), "{status}");
+    for code in ["falsch", "", "gut\r\nX: y"] {
+        let (status, _) = send(port, "/step", &with_code(code)).await;
+        assert!(status.contains("401"), "{code:?}: {status}");
+    }
 }
