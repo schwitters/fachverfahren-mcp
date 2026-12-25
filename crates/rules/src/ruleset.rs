@@ -228,6 +228,13 @@ impl Ruleset {
         self.header.valid_from <= day && self.header.valid_to.is_none_or(|last| day <= last)
     }
 
+    /// Whether the inputs of a case determine the version, not the day of the
+    /// request.
+    #[must_use]
+    pub fn has_version_date(&self) -> bool {
+        self.version_date.is_some()
+    }
+
     /// The input with this name.
     #[must_use]
     pub fn input(&self, name: &str) -> Option<&Input> {

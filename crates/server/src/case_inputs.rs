@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use fachverfahren_rules::Channel;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Longest accepted list; bounds the work a single call can cause.
@@ -80,26 +82,32 @@ pub(crate) enum ListConflict {
     BehindEnd,
 }
 
+/// A value as it was sent, and through which channel.
+///
+/// The wording is kept, not its classification, so that a better ruleset can
+/// classify it again.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Stored {
+    pub(crate) value: Value,
+    pub(crate) channel: Channel,
+}
+
 /// All inputs known for a case.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct CaseInputs {
-    fields: BTreeMap<String, Value>,
+    pub(crate) fields: BTreeMap<String, Stored>,
     /// Each element holds only the inputs already given.
-    lists: BTreeMap<String, Vec<BTreeMap<String, Value>>>,
+    pub(crate) lists: BTreeMap<String, Vec<BTreeMap<String, Stored>>>,
 }
 
 impl CaseInputs {
-    pub(crate) fn set_field(&mut self, field: &str, value: Value) {
+    pub(crate) fn set_field(&mut self, field: &str, value: Stored) {
         self.fields.insert(field.to_owned(), value);
     }
 
     pub(crate) fn clear_field(&mut self, field: &str) {
         self.fields.remove(field);
         self.lists.remove(field);
-    }
-
-    pub(crate) fn field(&self, field: &str) -> Option<&Value> {
-        self.fields.get(field)
     }
 
     /// The length of a list, or `None` if it was not given yet.
@@ -137,7 +145,7 @@ impl CaseInputs {
         list: &str,
         index: usize,
         field: &str,
-        value: Option<Value>,
+        value: Option<Stored>,
     ) -> Result<(), ListConflict> {
         let item = self
             .lists
@@ -151,18 +159,26 @@ impl CaseInputs {
         Ok(())
     }
 
-    pub(crate) fn item_field(&self, list: &str, index: usize, field: &str) -> Option<&Value> {
-        self.lists.get(list)?.get(index)?.get(field)
-    }
-
     /// All inputs as flat paths, the form in which the model sends them.
-    pub(crate) fn flat(&self) -> BTreeMap<String, Value> {
-        let mut flat = self.fields.clone();
+    ///
+    /// `is_visible` decides by list and field name what is included.
+    pub(crate) fn flat(
+        &self,
+        is_visible: impl Fn(Option<&str>, &str) -> bool,
+    ) -> BTreeMap<String, Value> {
+        let mut flat = BTreeMap::new();
+        for (field, stored) in &self.fields {
+            if is_visible(None, field) {
+                flat.insert(field.clone(), stored.value.clone());
+            }
+        }
         for (list, items) in &self.lists {
             flat.insert(list.clone(), items.len().into());
             for (index, item) in items.iter().enumerate() {
-                for (field, value) in item {
-                    flat.insert(item_path(list, index, field), value.clone());
+                for (field, stored) in item {
+                    if is_visible(Some(list), field) {
+                        flat.insert(item_path(list, index, field), stored.value.clone());
+                    }
                 }
             }
         }
@@ -175,6 +191,13 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    fn breed() -> Stored {
+        Stored {
+            value: json!("Pudel"),
+            channel: Channel::Citizen,
+        }
+    }
 
     #[test]
     fn paths() {
@@ -216,7 +239,7 @@ mod tests {
         let mut inputs = CaseInputs::default();
         inputs.set_list_length("hunde", 3).unwrap();
         inputs
-            .set_item_field("hunde", 1, "rasse", Some(json!("Pudel")))
+            .set_item_field("hunde", 1, "rasse", Some(breed()))
             .unwrap();
         assert_eq!(inputs.set_list_length("hunde", 2), Ok(()));
         assert_eq!(
@@ -231,11 +254,11 @@ mod tests {
         let mut inputs = CaseInputs::default();
         inputs.set_list_length("hunde", 2).unwrap();
         inputs
-            .set_item_field("hunde", 1, "rasse", Some(json!("Pudel")))
+            .set_item_field("hunde", 1, "rasse", Some(breed()))
             .unwrap();
         inputs.remove_item("hunde", 0).unwrap();
         assert_eq!(
-            inputs.flat(),
+            inputs.flat(|_, _| true),
             BTreeMap::from([
                 ("hunde".to_owned(), json!(1)),
                 ("hunde[0].rasse".to_owned(), json!("Pudel"))

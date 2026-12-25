@@ -4,28 +4,37 @@
 //! result really depends on it.
 
 use std::collections::HashMap;
+use std::mem;
 
 use chrono::NaiveDate;
 use fachverfahren_expr::{Context, Element, EvalError, ExprError, MissingInput, Value, dates};
 
+use crate::explain::{Computed, Reason};
 use crate::input::{Field, Given, Input, Inputs};
 use crate::ruleset::{Rule, RuleType, Ruleset};
 use crate::source::Channel;
 
 /// The value of a rule.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RuleValue {
+pub enum RuleValue<T = Value> {
     /// A rule for the whole case.
-    Single(Value),
+    Single(T),
     /// A rule with `for_each`: one value per element.
-    Each(Vec<Value>),
+    Each(Vec<T>),
 }
 
-/// A complete result.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Computed {
-    /// The rules from `outputs.result` with their values.
-    pub result: Vec<(String, RuleValue)>,
+/// Where the inputs behind a value came from.
+#[derive(Debug, Clone, Copy, Default)]
+struct Trace {
+    given: bool,
+    defaulted: bool,
+}
+
+impl Trace {
+    fn merge(&mut self, other: Self) {
+        self.given |= other.given;
+        self.defaulted |= other.defaulted;
+    }
 }
 
 /// What an evaluation led to.
@@ -54,10 +63,14 @@ pub enum Outcome {
 /// Evaluates rules for one case; every rule is computed at most once.
 #[derive(Debug)]
 pub struct Evaluation<'a> {
-    ruleset: &'a Ruleset,
+    pub(crate) ruleset: &'a Ruleset,
     inputs: &'a Inputs,
     /// Known values by rule and position of the element.
-    values: HashMap<(&'a str, Option<usize>), Value>,
+    values: HashMap<(&'a str, Option<usize>), (Value, Trace)>,
+    /// The inputs behind the rule being evaluated.
+    trace: Trace,
+    /// Every table cell that was read, once.
+    pub(crate) lookups: Vec<Reason>,
     /// The rules being evaluated, outermost first.
     active: Vec<&'a Rule>,
     /// The rule that needed the last missing input.
@@ -72,6 +85,8 @@ impl<'a> Evaluation<'a> {
             ruleset,
             inputs,
             values: HashMap::new(),
+            trace: Trace::default(),
+            lookups: Vec::new(),
             active: Vec::new(),
             stopped_in: None,
         }
@@ -87,15 +102,11 @@ impl<'a> Evaluation<'a> {
         if let Some(question) = self.unanswerable_question()? {
             return Ok(Outcome::InterpretationOpen { question });
         }
-        let mut result = Vec::new();
-        for name in &self.ruleset.outputs.result {
-            match self.rule(name) {
-                Ok(value) => result.push((name.clone(), value)),
-                Err(EvalError::Missing(field)) => return Ok(self.stopped_at(field)),
-                Err(error) => return Err(error),
-            }
+        match self.compute() {
+            Ok(computed) => Ok(Outcome::Computed(computed)),
+            Err(EvalError::Missing(field)) => Ok(self.stopped_at(field)),
+            Err(error) => Err(error),
         }
-        Ok(Outcome::Computed(Computed { result }))
     }
 
     /// The day that determines the version, or `None` if the ruleset does not
@@ -130,6 +141,20 @@ impl<'a> Evaluation<'a> {
             .map(|index| self.rule_value(rule, Some(index)))
             .collect::<Result<_, _>>()
             .map(RuleValue::Each)
+    }
+
+    /// The value of a rule for display, or `None` if an input is missing or
+    /// the value is a date that follows only from defaults: such dates stand
+    /// for "never" or "unlimited".
+    pub(crate) fn shown_value(
+        &mut self,
+        rule: &'a Rule,
+        index: Option<usize>,
+    ) -> Result<Option<Value>, EvalError> {
+        let value = known(self.rule_value(rule, index))?;
+        let trace = self.values.get(&(rule.name.as_str(), index));
+        let only_defaults = trace.is_some_and(|(_, trace)| trace.defaulted && !trace.given);
+        Ok(value.filter(|value| !(only_defaults && matches!(value, Value::Date(_)))))
     }
 
     fn unanswerable_question(&mut self) -> Result<Option<String>, EvalError> {
@@ -189,7 +214,8 @@ impl<'a> Evaluation<'a> {
 
     fn rule_value(&mut self, rule: &'a Rule, index: Option<usize>) -> Result<Value, EvalError> {
         let key = (rule.name.as_str(), index);
-        if let Some(value) = self.values.get(&key) {
+        if let Some((value, trace)) = self.values.get(&key) {
+            self.trace.merge(*trace);
             return Ok(value.clone());
         }
         let element = match (&rule.for_each, index) {
@@ -200,10 +226,13 @@ impl<'a> Evaluation<'a> {
             _ => None,
         };
         self.active.push(rule);
+        let outer = mem::take(&mut self.trace);
         let value = rule.expression.evaluate_in(self, element);
+        let trace = mem::replace(&mut self.trace, outer);
+        self.trace.merge(trace);
         self.active.pop();
         let value = value?;
-        self.values.insert(key, value.clone());
+        self.values.insert(key, (value.clone(), trace));
         Ok(value)
     }
 
@@ -221,7 +250,14 @@ impl<'a> Evaluation<'a> {
         element: Option<&Element>,
     ) -> Result<Value, EvalError> {
         match (self.inputs.find(element, &field.name), &field.default) {
-            (Some(Given::Value(value)), _) | (None, Some(value)) => Ok(value.clone()),
+            (Some(Given::Value(value)), _) => {
+                self.trace.given = true;
+                Ok(value.clone())
+            }
+            (None, Some(value)) => {
+                self.trace.defaulted = true;
+                Ok(value.clone())
+            }
             (Some(Given::Unclassified(_)), _) | (None, None) => {
                 Err(self.missing(element, &field.name))
             }
@@ -300,12 +336,23 @@ impl Context for Evaluation<'_> {
 
     fn lookup(&mut self, table: &str, keys: &[Value]) -> Result<Value, EvalError> {
         let found = self.ruleset.tables.get(table);
-        found.ok_or_else(|| unknown(table))?.lookup(table, keys)
+        let found = found.ok_or_else(|| unknown(table))?;
+        let value = found.lookup(table, keys)?;
+        let reason = Reason::Table {
+            name: table.to_owned(),
+            legal_ref: found.legal_ref.clone(),
+            keys: keys.to_vec(),
+            value: value.clone(),
+        };
+        if !self.lookups.contains(&reason) {
+            self.lookups.push(reason);
+        }
+        Ok(value)
     }
 }
 
 /// Turns a missing input into `None`; other errors remain.
-fn known(result: Result<Value, EvalError>) -> Result<Option<Value>, EvalError> {
+pub(crate) fn known(result: Result<Value, EvalError>) -> Result<Option<Value>, EvalError> {
     match result {
         Ok(value) => Ok(Some(value)),
         Err(EvalError::Missing(_)) => Ok(None),

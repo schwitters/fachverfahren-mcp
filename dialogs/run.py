@@ -2,8 +2,7 @@
 """Runs scripted dialogs against a language model and the MCP server.
 
 The script plays the person and the MCP client. It needs a running server
-(started with FACHVERFAHREN_EVALUATE_SCRIPT=dialogs/evaluate-script.json) and
-an OpenAI-compatible model endpoint:
+(cargo run -p fachverfahren-server) and an OpenAI-compatible model endpoint:
 
     dialogs/run.py --model-url http://HOST:PORT/v1 --runs 5
 """
@@ -196,7 +195,7 @@ def main():
     parser.add_argument("--parallel", type=int, default=1)
     parser.add_argument("--thinking", action="store_true")
     parser.add_argument("--only", nargs="+", help="run only the dialogs with these ids")
-    parser.add_argument("--transcripts", type=Path, help="write all transcripts to this file")
+    parser.add_argument("--transcripts", type=Path, help="append transcripts to this file, one JSON line each")
     options = parser.parse_args()
 
     specs = json.loads((Path(__file__).parent / "dialogs.json").read_text())
@@ -211,6 +210,11 @@ def main():
             problems, seconds = [f"Abbruch: {error!r}"], 0.0
         name = f"{dialog.spec['id']}, Lauf {dialog.seed}"
         print(f"{name}: {'; '.join(problems) or 'fehlerfrei'} ({seconds:.0f} s)", flush=True)
+        if options.transcripts:
+            # One line per dialog, so that an interrupted run leaves its results.
+            entry = {"id": dialog.spec["id"], "seed": dialog.seed, "messages": dialog.messages}
+            with options.transcripts.open("a") as file:
+                file.write(json.dumps(entry, ensure_ascii=False) + "\n")
         return problems, seconds
 
     with ThreadPoolExecutor(options.parallel) as pool:
@@ -220,12 +224,6 @@ def main():
         rows = [row for dialog, row in zip(dialogs, results) if dialog.spec is spec]
         good = sum(not problems for problems, _ in rows)
         print(f"{spec['id']:<22} {good}/{len(rows)} fehlerfrei")
-    if options.transcripts:
-        transcripts = [
-            {"id": dialog.spec["id"], "seed": dialog.seed, "messages": dialog.messages}
-            for dialog in dialogs
-        ]
-        options.transcripts.write_text(json.dumps(transcripts, ensure_ascii=False, indent=1))
     sys.exit(any(problems for problems, _ in results))
 
 

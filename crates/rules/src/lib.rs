@@ -7,6 +7,7 @@ mod catalog;
 mod compile;
 mod error;
 mod evaluate;
+mod explain;
 mod field_type;
 mod input;
 mod match_text;
@@ -19,7 +20,8 @@ mod template;
 
 pub use catalog::Catalog;
 pub use error::{LoadError, Problem};
-pub use evaluate::{Computed, Evaluation, Outcome, RuleValue};
+pub use evaluate::{Evaluation, Outcome, RuleValue};
+pub use explain::{AnswerPart, Assumption, Computed, DueDate, DueTime, Reason};
 pub use field_type::{EnumType, FieldType};
 pub use input::{Field, Given, Input, InputError, Inputs, ListInput, Question};
 pub use match_text::MatchText;

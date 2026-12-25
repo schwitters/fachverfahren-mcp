@@ -1,14 +1,18 @@
-//! `evaluate`: provisional, answered from a script.
+//! `evaluate`: relays inputs to the evaluator.
 
 use std::sync::Arc;
 
 use chrono::NaiveDate;
+use fachverfahren_expr::dates;
+use fachverfahren_rules::Channel;
 use rmcp::model::{JsonObject, Tool};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::arguments;
-use crate::script::{Script, ScriptedEvaluator};
+use crate::Services;
+use crate::evaluator::Request;
+use crate::services::ServiceCatalog;
 use crate::tool_error::{ErrorCode, ToolError};
 
 pub(crate) const NAME: &str = "evaluate";
@@ -25,6 +29,8 @@ Gib answer_text unverändert in Zahlen und Daten wieder.";
 const CASE_ID_DESCRIPTION: &str =
     "Nur die case_id aus einer früheren Antwort des Servers. Beim ersten Aufruf weglassen.";
 
+const AS_OF_DESCRIPTION: &str = "Nur wenn die Person nach einem bestimmten Tag fragt: dieser Tag als YYYY-MM-DD. Sonst weglassen.";
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Arguments {
@@ -32,21 +38,27 @@ struct Arguments {
     #[serde(default)]
     inputs: Option<Map<String, Value>>,
     case_id: Option<String>,
+    as_of: Option<String>,
 }
 
-pub(crate) fn definition(script: &Script) -> Tool {
+pub(crate) fn definition(services: &ServiceCatalog) -> Tool {
     let inputs = "Neue Angaben als flaches Objekt. Schlüssel ist immer der Feldname aus next_question.field. \
          Beim ersten Aufruf weglassen.";
+    let mut properties = json!({
+        "service": {"type": "string", "enum": services.ids()},
+        "inputs": {"type": "object", "description": inputs},
+        "case_id": {"type": "string", "description": CASE_ID_DESCRIPTION},
+    });
+    // An argument without effect would only invite mistakes.
+    if services.uses_as_of()
+        && let Some(properties) = properties.as_object_mut()
+    {
+        let as_of = json!({"type": "string", "description": AS_OF_DESCRIPTION});
+        properties.insert("as_of".to_owned(), as_of);
+    }
     let mut schema = JsonObject::new();
     schema.insert("type".to_owned(), json!("object"));
-    schema.insert(
-        "properties".to_owned(),
-        json!({
-            "service": {"type": "string", "enum": [script.service]},
-            "inputs": {"type": "object", "description": inputs},
-            "case_id": {"type": "string", "description": CASE_ID_DESCRIPTION},
-        }),
-    );
+    schema.insert("properties".to_owned(), properties);
     schema.insert("required".to_owned(), json!(["service"]));
     schema.insert("additionalProperties".to_owned(), json!(false));
     Tool::new_with_raw(NAME, Some(DESCRIPTION.into()), Arc::new(schema))
@@ -54,22 +66,36 @@ pub(crate) fn definition(script: &Script) -> Tool {
 
 pub(crate) fn call(
     input: JsonObject,
-    evaluator: &ScriptedEvaluator,
+    services: &Services,
     today: NaiveDate,
 ) -> Result<Value, ToolError> {
     let input: Arguments = arguments(
         input,
         "service, dazu inputs (Objekt mit Feldpfaden) und case_id",
     )?;
-    if input.service != evaluator.script.service {
-        return Err(ToolError::new(
-            ErrorCode::UnknownService,
-            "Benutze die Leistung aus expected.",
-        )
-        .field("service")
-        .expected(evaluator.script.service.as_str())
-        .received(json!(input.service)));
-    }
-    let case_id = input.case_id.as_deref().filter(|id| !id.trim().is_empty());
-    evaluator.evaluate(case_id, &input.inputs.unwrap_or_default(), today)
+    let given = |text: &Option<String>| text.clone().filter(|text| !text.trim().is_empty());
+    let as_of = match given(&input.as_of) {
+        Some(text) => Some(dates::parse_iso(text.trim()).ok_or_else(|| {
+            ToolError::new(
+                ErrorCode::InvalidFormat,
+                "Frage die Person nach dem genauen Tag oder lass as_of weg.",
+            )
+            .field("as_of")
+            .expected("Datum als YYYY-MM-DD")
+            .received(json!(text))
+        })?),
+        None => None,
+    };
+    let case_id = given(&input.case_id);
+    let request = Request {
+        service: &input.service,
+        case_id: case_id.as_deref().map(str::trim),
+        changes: &input.inputs.unwrap_or_default(),
+        as_of,
+        // Until callers can identify themselves, everyone is a citizen.
+        channel: Channel::Citizen,
+    };
+    services
+        .evaluator
+        .try_evaluate(&request, (services.now)(), today)
 }

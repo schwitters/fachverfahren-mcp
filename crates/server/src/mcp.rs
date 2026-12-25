@@ -30,18 +30,15 @@ impl McpServer {
 
     fn tools(&self) -> Vec<Tool> {
         let calculation = || ToolAnnotations::new().read_only(true).open_world(false);
-        let mut tools = vec![
+        let evaluation = ToolAnnotations::new()
+            .read_only(false)
+            .destructive(false)
+            .open_world(false);
+        vec![
+            evaluate::definition(&self.services.evaluator.services).with_annotations(evaluation),
             calculate::definition().with_annotations(calculation()),
             calculate_date::definition().with_annotations(calculation()),
-        ];
-        if let Some(evaluator) = &self.services.evaluator {
-            let annotations = ToolAnnotations::new()
-                .read_only(false)
-                .destructive(false)
-                .open_world(false);
-            tools.push(evaluate::definition(&evaluator.script).with_annotations(annotations));
-        }
-        tools
+        ]
     }
 }
 
@@ -67,10 +64,10 @@ impl ServerHandler for McpServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let input = request.arguments.unwrap_or_default();
         let today = (self.services.today)();
-        let outcome = match (request.name.as_ref(), &self.services.evaluator) {
-            (calculate::NAME, _) => calculate::call(input),
-            (calculate_date::NAME, _) => calculate_date::call(input, today),
-            (evaluate::NAME, Some(evaluator)) => evaluate::call(input, evaluator, today),
+        let outcome = match request.name.as_ref() {
+            calculate::NAME => calculate::call(input),
+            calculate_date::NAME => calculate_date::call(input, today),
+            evaluate::NAME => evaluate::call(input, &self.services, today),
             _ => return Err(ErrorData::method_not_found::<CallToolRequestMethod>()),
         };
         let result = match outcome {

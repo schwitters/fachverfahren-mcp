@@ -8,9 +8,12 @@ use serde_json::Value;
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ErrorCode {
     InvalidFormat,
+    FieldNotAllowed,
+    ValueNotAllowed,
     UnknownService,
     UnknownCase,
     ListConflict,
+    NoVersion,
     InvalidExpression,
     /// The server failed; retrying with other arguments does not help.
     Internal,

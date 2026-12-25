@@ -146,7 +146,7 @@ Manche Angaben müssen fachlich eingeordnet werden, bei der Hundesteuer die Rass
 - Verglichen wird der ganze Text, ohne Groß- und Kleinschreibung, Akzente, Leerzeichen und Bindestriche; `ä` und `ae` sowie `ß` und `ss` gelten als gleich. Es gibt keine Ähnlichkeitssuche.
 - `unmatched: human_decides` heißt: Was nicht in der Liste steht, ordnet die Sachbearbeitung zu.
 - Die internen Werte selbst nimmt der Server nur im Kanal `caseworker` und in den `tests` an. Im Kanal `citizen` stehen sie auch nicht im Schema; das Feld erscheint dort als Text.
-- Der Fall speichert Wortlaut und zugeordneten Wert.
+- Der Fall speichert den Wortlaut. Zugeordnet wird er bei jeder Auswertung neu, damit eine ergänzte Liste sofort wirkt.
 - Beim Laden wird geprüft, dass keine Schreibweise zu zwei Werten gehört.
 
 ### Tabellen
@@ -320,11 +320,14 @@ Regeln für die Werkzeuge:
 - Die Länge einer Liste setzt eine Zahl: `"hunde": 2` legt zwei Einträge an. Solange sie fehlt, ist sie eine fehlende Angabe wie jede andere. `"hunde[0]": null` entfernt einen Eintrag, die folgenden rücken auf. Eine kleinere Zahl entfernt nur leere Einträge am Ende. Würde sie Angaben löschen oder liegt ein Pfad hinter dem Ende, antwortet der Server mit `list_conflict`. In einem Aufruf gilt zuerst die Zahl, dann die Pfade.
 - Angaben im Wortlaut: Das Modell schickt ein genaues Datum als `YYYY-MM-DD`, alles Ungenaue unverändert („Mitte März“). Der Server weist es mit `invalid_format` zurück und liefert die Rückfrage.
 - Eine zurückgewiesene Angabe hält die übrigen nicht auf: Der Server speichert die gültigen und nennt im Fehler die `case_id`.
-- Unbekannte Felder sind in `evaluate` kein Fehler. Der Server lässt sie weg, nennt sie in `ignored_fields` und stellt die nächste Frage.
+- Schlüssel in anderer Schreibweise ordnet der Server zu, wenn genau ein Feld passt: `hunde__0__rasse`, `hunde.0.rasse`.
+- Fehlt die Nummer (`"hunde": {"rasse": "Pudel"}`, `"rasse": "Pudel"`), gilt die Angabe dem einzigen Eintrag, sonst dem, nach dem der Server zuletzt gefragt hat. Ist beides nicht möglich, rät er nicht. Eine Liste mit nur einem Eintrag überschreibt bei zwei Hunden deshalb nicht den ersten.
+- `as_of` steht nur dann im Schema, wenn ein geladener Regelsatz kein `version_date` hat. Sonst wäre es ohne Wirkung.
+- Unbekannte Felder sind in `evaluate` kein Fehler. Der Server lässt sie weg, nennt sie in `ignored_fields` und stellt die nächste Frage. Dazu nennt `hint` den Schlüssel, unter dem die Antwort erwartet wird.
 - Eindeutiges, aber unsauber Geschicktes nimmt der Server an: Zahlen und Wahrheitswerte als Text, eine verschachtelte Liste statt Pfaden, Anführungszeichen um einen Schlüssel.
 - `unbekannt`, `weiß nicht`, `keine Angabe` und leerer Text gelten als fehlende Angabe, nicht als Wert.
 - `case_id` ist zufällig mit mindestens 80 Bit. Bei anonymen Fällen ist sie der einzige Schutz.
-- Ohne `case_id` legt `evaluate` einen neuen Fall an. Ein Fall ohne Schlüssel verfällt nach 24 Stunden und lässt sich nur über seine `case_id` weiterführen.
+- Ohne `case_id` legt `evaluate` einen neuen Fall an. Ein Fall ohne Schlüssel verfällt 24 Stunden nach der letzten Änderung und lässt sich nur über seine `case_id` weiterführen.
 - `calculate` und `calculate_date` nehmen dem Modell Nebenrechnungen ab, etwa die Summe zweier genannter Beträge oder den Abstand zweier Daten.
 - `calculate` kennt keine Parameter und Regeln eines Regelsatzes. Geschuldete Beträge kommen nur aus `evaluate`. Das Ergebnis kommt als Text (`result`), damit keine Stelle verloren geht, und fertig formuliert in `answer_text`.
 - `calculate` rät nicht bei Tausenderpunkten: `1.800` weist es zurück und nennt `1800` und `1.8000` zur Wahl.
@@ -423,7 +426,7 @@ In den beiden folgenden Beispielen ist `inputs_so_far` gekürzt.
   "inputs_so_far": { "steuerjahr": 2026, "hunde": 2, "hunde[1].rasse": "Staffordshire-Mischling" },
   "field": "hunde[1].rasse",
   "legal_ref": "§ 5 Abs. 3",
-  "answer_text": "Die Rasse „Staffordshire-Mischling“ lässt sich nicht eindeutig zuordnen. Das entscheidet die Sachbearbeitung.",
+  "answer_text": "Die Angabe „Staffordshire-Mischling“ lässt sich nicht eindeutig zuordnen. Das entscheidet die Sachbearbeitung.",
   "version": "calw.hundesteuer@2026-01-01",
   "today": "2026-12-25",
   "binding": false
@@ -437,7 +440,9 @@ Festlegungen:
 - `human_decides` kommt, wenn die Auswertung auf ein fehlendes Feld stößt, das nicht zum Kanal `citizen` gehört, oder auf einen Wortlaut ohne Zuordnung. `origin` spielt dafür keine Rolle: Auch Nachweise, die nur die Sachbearbeitung einträgt, führen zu `human_decides`.
 - Wertungen, die jeden Fall betreffen könnten, brauchen ein `default`, sonst wäre kein Fall berechenbar. Beispiel: Ohne Feststellung gilt ein Hund nicht als gefährlich nach Verhalten. Diese Annahme wird ausgewiesen.
 - Hat die Sachbearbeitung das Feld gesetzt, rechnet `evaluate` weiter.
-- Ergebnisse von Regeln mit `for_each` sind Listen in der Reihenfolge der Elemente. Ein Wert, der nur aus einem `default` folgt, erscheint in `derived` als `null`.
+- Ergebnisse von Regeln mit `for_each` sind Listen in der Reihenfolge der Elemente. Ein Datum, das nur aus einem `default` folgt, erscheint in `derived` als `null`, denn es steht für „unbefristet“. Wahrheitswerte erscheinen mit ihrem Wert. Fehlt für einen Nebenwert eine Angabe, ist er ebenfalls `null`; er löst keine Rückfrage aus.
+- `reasoning` enthält die gelesenen Tabellenzellen und die Regeln aus `outputs`, nicht jeden Zwischenschritt.
+- Bei `human_decides` und `interpretation_open` bildet der Server `answer_text` selbst. Er nennt den Wortlaut oder die Fundstelle.
 - Eine offene Frage mit `assumption` führt zu `computed` mit einem Eintrag in `assumptions`. Ohne `assumption` führt sie zu `interpretation_open`, sobald der Fall sie berührt. Ob er sie berührt, sagt `applies_when`; `affects` dient nur der Dokumentation.
 - Die Fassung bestimmt `version_date` aus dem Regelsatz. Nur wenn es fehlt, gilt `as_of`, und ohne `as_of` das heutige Datum. Bei der Hundesteuer zählt also das Steuerjahr, `as_of` bleibt ohne Wirkung.
 - Ein Datum, das das Modell nicht eindeutig liefern kann, wird nicht geraten. Der Server weist ungenaue Werte mit einem Fehler nach Abschnitt 9 zurück.
@@ -610,9 +615,10 @@ Läuft ein Dialog falsch, wird zuerst Feldname, Frage, Beispiel oder Serverantwo
 
 Die Umsetzung läuft in sieben Abschnitten. Jeder endet mit grünen Tests und ist für sich vorführbar.
 
-1. **Ausdrucksmaschine.** Parser, Dezimalrechnung, Datumsfunktionen. Dazu `calculate` und `calculate_date` als erste Werkzeuge. Namen, Listen und was einen Regelsatz braucht (`count`, `sum`, `lookup`, `months_of`, `is_set`, `in`, Bausteine) folgen in Abschnitt 2. Ein vorläufiges `evaluate` mit fest vorgegebenen Antworten (`dialogs/evaluate-script.json`) erlaubt erste Dialogtests mit dem kleinen Modell; Abschnitt 3 ersetzt es. Fertig, wenn die Tests der Maschine grün sind und ein MCP-Client beide Werkzeuge aufrufen kann.
+1. **Ausdrucksmaschine.** Parser, Dezimalrechnung, Datumsfunktionen. Dazu `calculate` und `calculate_date` als erste Werkzeuge. Namen, Listen und was einen Regelsatz braucht (`count`, `sum`, `lookup`, `months_of`, `is_set`, `in`, Bausteine) folgen in Abschnitt 2. Ein vorläufiges `evaluate` mit fest vorgegebenen Antworten erlaubte erste Dialogtests; seit Abschnitt 3 ist es ersetzt. Fertig, wenn die Tests der Maschine grün sind und ein MCP-Client beide Werkzeuge aufrufen kann.
 2. **Regelsatz laden.** Schema für den Kern, Lader, Prüfer. Grundlage ist der vorhandene Regelsatz der Hundesteuer. Fertig, wenn alle 20 Testfälle beim Start grün sind und ein fehlerhafter Regelsatz mit klarer Meldung abgewiesen wird.
 3. **evaluate mit Fallspeicher.** Vier Status, eine Frage je Antwort, Zusammenführen der Angaben, Begründung, Antworttext. Fertig, wenn sich jeder Testfall Schritt für Schritt über einzelne Angaben erreichen lässt.
+   Dazu gehört eine Chatseite zum Ausprobieren (`crates/chat`). Sie zeigt das Gespräch mit dem Modell und daneben jeden Werkzeugaufruf. Sie ist ein Entwicklungswerkzeug, kein Teil des Servers: Sie spricht ihn wie jeder andere MCP-Client an, hat keine Anmeldung und speichert nichts. Sie ist im lokalen Netz erreichbar (`0.0.0.0:8760`), der MCP-Server selbst bleibt auf den eigenen Rechner beschränkt.
 4. **Auskunftswerkzeuge.** `list_entities`, `describe_entity`, `explain_entity`, `find_records`. Alles aus dem Regelsatz erzeugt. Fertig, wenn kein Text zur Hundesteuer im Code steht.
 5. **Identität und Rechte.** JWT, Rollen, Kanäle, Rechte je Feld, `get_record`, Schlüsselbefehl, Sperrliste, Protokoll. Fertig, wenn die Rechtetests grün sind.
 6. **Entwurf und Freigabe.** `propose_submission`, Freigabeseite mit simulierter Anmeldung, Verfall. Fertig, wenn ein Antrag nur über die Seite entstehen kann.

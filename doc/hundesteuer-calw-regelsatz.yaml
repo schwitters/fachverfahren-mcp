@@ -640,6 +640,7 @@ deadlines:
     duration: 1 month
   zuchtbuecher:
     legal_ref: § 8 Abs. 2 Nr. 2
+    applies_when: zwinger_beantragt
     annual: 03-31
 
 # ---------------------------------------------------------------------------

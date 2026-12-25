@@ -36,6 +36,30 @@ pub(crate) fn value(value: &Value) -> String {
     }
 }
 
+/// Renders a value for a template that names the unit itself, e.g. `1.800`.
+pub(crate) fn bare_value(value: &Value) -> String {
+    let Value::Quantity(number, unit) = value else {
+        return self::value(value);
+    };
+    if unit.is_none() {
+        // Numbers without unit can be years, which are never grouped.
+        return number.normalize().to_string().replace('.', ",");
+    }
+    let (about, digits) = digits(*number, unit);
+    format!("{about}{digits}")
+}
+
+/// Renders a day that recurs every year, e.g. `31. März`.
+pub(crate) fn annual_day(month: u32, day: u32) -> String {
+    let index = month
+        .checked_sub(1)
+        .and_then(|index| usize::try_from(index).ok());
+    let name = index
+        .and_then(|index| MONTH_NAMES.get(index))
+        .unwrap_or(&"");
+    format!("{day}. {name}")
+}
+
 /// Renders a date, e.g. `1. April 2026`.
 pub(crate) fn date(day: NaiveDate) -> String {
     let month = usize::try_from(day.month0())
@@ -47,13 +71,18 @@ pub(crate) fn date(day: NaiveDate) -> String {
     }
 }
 
-fn quantity(number: Decimal, unit: &Unit) -> String {
+/// The rounded number, and a word that says whether rounding changed it.
+fn digits(number: Decimal, unit: &Unit) -> (&'static str, String) {
     let is_euro = unit.factors().any(|factor| factor == (BaseUnit::Euro, 1));
     let places = if is_euro { CENT_PLACES } else { MAX_PLACES };
     let rounded = number.round_dp_with_strategy(places, RoundingStrategy::MidpointAwayFromZero);
     let about = if rounded == number { "" } else { "rund " };
-    let digits = decimal(rounded, is_euro);
-    let unit = unit_name(unit, rounded.abs() == Decimal::ONE);
+    (about, decimal(rounded, is_euro))
+}
+
+fn quantity(number: Decimal, unit: &Unit) -> String {
+    let (about, digits) = digits(number, unit);
+    let unit = unit_name(unit, number.abs() == Decimal::ONE);
     if unit.is_empty() {
         format!("{about}{digits}")
     } else {
