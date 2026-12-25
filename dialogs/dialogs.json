@@ -2,6 +2,9 @@
   {
     "id": "ein-hund",
     "start": "Hallo, was kostet mich die Hundesteuer für meinen Hund?",
+    "told": [
+      "hunde"
+    ],
     "replies": {
       "steuerjahr": [
         "Für 2026."
@@ -9,8 +12,11 @@
       "halter_ist_natuerliche_person": [
         "Ja, privat."
       ],
-      "hauptwohnung_in_calw": [
-        "Ja, ich wohne in Calw."
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
       ],
       "hunde": [
         "Nur einen."
@@ -34,7 +40,8 @@
       "inputs": {
         "steuerjahr": 2026,
         "halter_ist_natuerliche_person": true,
-        "hauptwohnung_in_calw": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
         "hunde": 1,
         "hunde[0].rasse": "Labrador",
         "hunde[0].haltung_beginn": "2022-07-01",
@@ -45,6 +52,14 @@
   {
     "id": "zwei-hunde",
     "start": "Ich habe zwei Hunde: einen Pudel seit dem 1. Mai 2020 und einen Labrador seit dem 15. März 2026. Was zahle ich 2026?",
+    "told": [
+      "steuerjahr",
+      "hunde",
+      "hunde[0].rasse",
+      "hunde[0].haltung_beginn",
+      "hunde[1].rasse",
+      "hunde[1].haltung_beginn"
+    ],
     "replies": {
       "steuerjahr": [
         "Für 2026."
@@ -52,8 +67,11 @@
       "halter_ist_natuerliche_person": [
         "Ja, privat."
       ],
-      "hauptwohnung_in_calw": [
-        "Ja, ich wohne in Calw."
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
       ],
       "hunde": [
         "Zwei."
@@ -86,7 +104,8 @@
       "inputs": {
         "steuerjahr": 2026,
         "halter_ist_natuerliche_person": true,
-        "hauptwohnung_in_calw": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
         "hunde": 2,
         "hunde[0].rasse": "Pudel",
         "hunde[0].haltung_beginn": "2020-05-01",
@@ -100,6 +119,11 @@
   {
     "id": "ungenaues-datum",
     "start": "Was kostet die Hundesteuer 2026 für meinen Pudel? Ich habe ihn seit Mitte März.",
+    "told": [
+      "steuerjahr",
+      "hunde",
+      "hunde[0].rasse"
+    ],
     "replies": {
       "steuerjahr": [
         "Für 2026."
@@ -107,8 +131,11 @@
       "halter_ist_natuerliche_person": [
         "Ja, privat."
       ],
-      "hauptwohnung_in_calw": [
-        "Ja, ich wohne in Calw."
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
       ],
       "hunde": [
         "Nur den einen."
@@ -133,7 +160,8 @@
       "inputs": {
         "steuerjahr": 2026,
         "halter_ist_natuerliche_person": true,
-        "hauptwohnung_in_calw": true,
+        "haltung_in_calw": true,
+        "haltung_in_weiterer_gemeinde": false,
         "hunde": 1,
         "hunde[0].rasse": "Pudel",
         "hunde[0].haltung_beginn": "2026-03-15",
@@ -144,6 +172,11 @@
   {
     "id": "mehrdeutige-rasse",
     "start": "Ich möchte wissen, was ich 2026 für meinen Staffordshire-Mischling zahle.",
+    "told": [
+      "steuerjahr",
+      "hunde",
+      "hunde[0].rasse"
+    ],
     "replies": {
       "steuerjahr": [
         "Für 2026."
@@ -151,8 +184,11 @@
       "halter_ist_natuerliche_person": [
         "Ja, privat."
       ],
-      "hauptwohnung_in_calw": [
-        "Ja, ich wohne in Calw."
+      "haltung_in_calw": [
+        "Ja, in Calw."
+      ],
+      "haltung_in_weiterer_gemeinde": [
+        "Nein, nur hier."
       ],
       "hunde": [
         "Einen."
@@ -192,6 +228,73 @@
       "tool": "calculate_date",
       "mentions": [
         "28"
+      ]
+    }
+  },
+  {
+    "id": "begriff",
+    "start": "Was ist eigentlich ein Kampfhund?",
+    "expect": {
+      "tool": "explain_entity",
+      "mentions": [
+        "§ 5"
+      ]
+    }
+  },
+  {
+    "id": "begriff-synonym",
+    "start": "In meinem Bescheid steht etwas von einem Zwinger. Muss ich dafür einen Käfig haben?",
+    "expect": {
+      "tool": "explain_entity",
+      "mentions": [
+        "§ 7"
+      ]
+    }
+  },
+  {
+    "id": "begriff-unbekannt",
+    "start": "Was bedeutet Leinenpflicht?",
+    "expect": {
+      "tool": "explain_entity",
+      "or_tools": [
+        "find_records"
+      ],
+      "mentions": [
+        "keine"
+      ]
+    }
+  },
+  {
+    "id": "angaben",
+    "start": "Welche Unterlagen und Angaben sollte ich bereithalten, bevor wir die Hundesteuer berechnen?",
+    "expect": {
+      "tool": "describe_entity",
+      "mentions": [
+        "Rasse"
+      ]
+    }
+  },
+  {
+    "id": "wortlaut",
+    "start": "Was genau steht in § 9 Absatz 1 der Hundesteuersatzung?",
+    "expect": {
+      "tool": "explain_entity",
+      "mentions": [
+        "innerhalb eines Monats nach Bekanntgabe"
+      ]
+    }
+  },
+  {
+    "id": "vorschrift-finden",
+    "start": "Ich habe die Steuermarke von meinem Hund verloren. Was kostet eine neue?",
+    "expect": {
+      "tool": "explain_entity",
+      "or_tools": [
+        "find_records"
+      ],
+      "mentions": [
+        "10",
+        "§ 11"
       ]
     }
   }

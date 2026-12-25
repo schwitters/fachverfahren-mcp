@@ -10,6 +10,7 @@ mod evaluate;
 mod explain;
 mod field_type;
 mod input;
+mod law_text;
 mod match_text;
 mod ruleset;
 mod scope;
@@ -24,7 +25,8 @@ pub use evaluate::{Evaluation, Outcome, RuleValue};
 pub use explain::{AnswerPart, Assumption, Computed, DueDate, DueTime, Reason};
 pub use field_type::{EnumType, FieldType};
 pub use input::{Field, Given, Input, InputError, Inputs, ListInput, Question};
-pub use match_text::MatchText;
+pub use law_text::{LawText, Passage, Section};
+pub use match_text::{MatchText, comparable_text};
 pub use ruleset::{
     Deadline, DeadlineTime, Header, OpenQuestion, Outputs, Parameter, Rule, RuleType, Ruleset, Term,
 };

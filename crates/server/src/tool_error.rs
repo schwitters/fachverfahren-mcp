@@ -12,6 +12,7 @@ pub(crate) enum ErrorCode {
     ValueNotAllowed,
     UnknownService,
     UnknownCase,
+    UnknownRecord,
     ListConflict,
     NoVersion,
     InvalidExpression,

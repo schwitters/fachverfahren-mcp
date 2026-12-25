@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use fachverfahren_rules::{Catalog, LoadError};
+use fachverfahren_rules::{Catalog, LoadError, Ruleset};
 
 const VALID: &str = include_str!("fixtures/kita.yaml");
 
@@ -38,4 +38,36 @@ fn faulty_and_overlapping_versions_are_kept_out() {
         ]
     ));
     assert!(Catalog::load(&directory.join("missing")).is_err());
+}
+
+#[test]
+fn every_reference_must_lead_to_the_text_of_the_law() {
+    let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
+    let ruleset = fs::read_to_string(doc.join("hundesteuer-calw-regelsatz.yaml")).unwrap();
+    let law = fs::read_to_string(doc.join("hundesteuer-calw-satzung.md")).unwrap();
+    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("law");
+    fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("ruleset.yaml");
+    let message = |ruleset: &str, law: &str| {
+        fs::write(&path, ruleset).unwrap();
+        fs::write(directory.join("hundesteuer-calw-satzung.md"), law).unwrap();
+        Ruleset::load(&path).err().map(|error| error.to_string())
+    };
+    let unchanged = message(&ruleset, &law);
+    let removed = message(&ruleset, &law.replace("(3) Kampfhunde", "(5) Kampfhunde"));
+    let missing = message(
+        &ruleset.replace("text_file: hundesteuer", "text_file: fehlt"),
+        &law,
+    );
+    let outside = message(&ruleset.replace("text_file: ", "text_file: ../"), &law);
+    fs::remove_dir_all(&directory).unwrap();
+
+    assert_eq!(unchanged, None);
+    let removed = removed.unwrap();
+    assert!(
+        removed.contains("terms.kampfhund.legal_ref: § 5 Abs. 3 does not exist"),
+        "{removed}"
+    );
+    assert!(missing.unwrap().contains("cannot read"));
+    assert!(outside.unwrap().contains("ruleset.text_file"));
 }

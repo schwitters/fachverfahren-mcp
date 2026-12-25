@@ -10,7 +10,7 @@ use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::json;
 
 use crate::Services;
-use crate::tools::{calculate, calculate_date, evaluate};
+use crate::tools::{calculate, calculate_date, entities, evaluate};
 
 const SERVER_NAME: &str = "fachverfahren-mcp";
 
@@ -29,16 +29,22 @@ impl McpServer {
     }
 
     fn tools(&self) -> Vec<Tool> {
-        let calculation = || ToolAnnotations::new().read_only(true).open_world(false);
+        let reading = || ToolAnnotations::new().read_only(true).open_world(false);
         let evaluation = ToolAnnotations::new()
             .read_only(false)
             .destructive(false)
             .open_world(false);
-        vec![
-            evaluate::definition(&self.services.evaluator.services).with_annotations(evaluation),
-            calculate::definition().with_annotations(calculation()),
-            calculate_date::definition().with_annotations(calculation()),
-        ]
+        let services = &self.services.evaluator.services;
+        let today = (self.services.today)();
+        let mut tools = vec![
+            evaluate::definition(services).with_annotations(evaluation),
+            calculate::definition().with_annotations(reading()),
+            calculate_date::definition().with_annotations(reading()),
+        ];
+        for tool in entities::definitions(services, today) {
+            tools.push(tool.with_annotations(reading()));
+        }
+        tools
     }
 }
 
@@ -64,9 +70,14 @@ impl ServerHandler for McpServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let input = request.arguments.unwrap_or_default();
         let today = (self.services.today)();
+        let services = &self.services.evaluator.services;
         let outcome = match request.name.as_ref() {
             calculate::NAME => calculate::call(input),
             calculate_date::NAME => calculate_date::call(input, today),
+            entities::LIST => Ok(entities::list()),
+            entities::DESCRIBE => entities::describe(input, services, today),
+            entities::EXPLAIN => entities::explain(input, services, today),
+            entities::FIND => entities::find(input, services, today),
             evaluate::NAME => evaluate::call(input, &self.services, today),
             _ => return Err(ErrorData::method_not_found::<CallToolRequestMethod>()),
         };

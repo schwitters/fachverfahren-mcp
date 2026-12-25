@@ -13,7 +13,7 @@ fn the_ruleset_in_the_repository_is_valid() {
     match Ruleset::load(&path) {
         Ok(ruleset) => {
             assert_eq!(ruleset.version(), "calw.hundesteuer@2026-01-01");
-            assert_eq!(ruleset.passed_tests, 20);
+            assert_eq!(ruleset.passed_tests, 23);
         }
         Err(error) => panic!("{error}"),
     }

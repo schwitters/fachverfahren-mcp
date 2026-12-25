@@ -7,6 +7,7 @@ use fachverfahren_expr::{Expression, MODULES, Syntax, Type, dates};
 use crate::error::{Problem, Problems};
 use crate::field_type::{Resolved, TypeResolver, parse_date};
 use crate::input::Input;
+use crate::law_text::LawText;
 use crate::ruleset::{
     Deadline, DeadlineTime, Header, OpenQuestion, Outputs, Parameter, Rule, RuleType, Ruleset, Term,
 };
@@ -41,10 +42,11 @@ struct Declarations {
     rule_types: BTreeMap<String, RuleType>,
 }
 
-pub(crate) fn compile(source: &Source) -> Result<Ruleset, Vec<Problem>> {
+pub(crate) fn compile(source: &Source, law: Option<&str>) -> Result<Ruleset, Vec<Problem>> {
     let mut problems = Problems::default();
     let header = header(&source.ruleset, &mut problems);
     check_general(source, &mut problems);
+    let law = law_text(source, law, &mut problems);
     let declarations = declare(source, &mut problems);
     // Missing declarations would only cause misleading errors in expressions.
     let Some(header) = header.filter(|_| problems.is_empty()) else {
@@ -87,6 +89,7 @@ pub(crate) fn compile(source: &Source) -> Result<Ruleset, Vec<Problem>> {
         header,
         terms: terms(source),
         inputs,
+        law,
         parameters,
         tables,
         rules,
@@ -134,6 +137,65 @@ fn header(spec: &HeaderSpec, problems: &mut Problems) -> Option<Header> {
         legal_basis: spec.legal_basis.clone(),
         source: spec.source.clone(),
     })
+}
+
+/// Reads the wording of the law and checks that every reference leads to it.
+fn law_text(source: &Source, text: Option<&str>, problems: &mut Problems) -> Option<LawText> {
+    let name = source.ruleset.text_file.as_ref()?;
+    let Some(text) = text else {
+        let message = format!("{name:?} must be the name of a file next to the ruleset");
+        problems.add("ruleset.text_file", message);
+        return None;
+    };
+    let law = LawText::parse(text, problems);
+    if law.sections.is_empty() {
+        return None;
+    }
+    for (location, legal_ref) in legal_refs(source) {
+        problems.check(&location, law.passages(legal_ref));
+    }
+    Some(law)
+}
+
+/// All references to the law, with the place where they are written.
+fn legal_refs(source: &Source) -> Vec<(String, &str)> {
+    let terms = source
+        .terms
+        .iter()
+        .map(|(name, spec)| ("terms", name, spec.legal_ref.as_deref()));
+    let parameters = source
+        .parameters
+        .iter()
+        .map(|(name, spec)| ("parameters", name, spec.legal_ref.as_deref()));
+    let tables = source
+        .tables
+        .iter()
+        .map(|(name, spec)| ("tables", name, Some(spec.legal_ref.as_str())));
+    let rules = source
+        .rules
+        .iter()
+        .map(|(name, spec)| ("rules", name, Some(spec.legal_ref.as_str())));
+    let deadlines = source
+        .deadlines
+        .iter()
+        .map(|(name, spec)| ("deadlines", name, Some(spec.legal_ref.as_str())));
+    let questions = source.open_questions.iter().map(|spec| {
+        (
+            "open_questions",
+            spec.id.as_str(),
+            Some(spec.legal_ref.as_str()),
+        )
+    });
+    terms
+        .chain(parameters)
+        .chain(tables)
+        .chain(rules)
+        .chain(deadlines)
+        .chain(questions)
+        .filter_map(|(kind, name, legal_ref)| {
+            Some((format!("{kind}.{name}.legal_ref"), legal_ref?))
+        })
+        .collect()
 }
 
 fn terms(source: &Source) -> Vec<Term> {

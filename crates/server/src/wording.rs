@@ -1,0 +1,218 @@
+//! Reads unambiguous German answers, so that the model need not convert them.
+//!
+//! Everything that leaves room for doubt is returned as `None`; the server
+//! then asks again.
+
+use chrono::NaiveDate;
+use fachverfahren_expr::dates;
+
+const NUMBER_WORDS: [(&str, u32); 17] = [
+    ("null", 0),
+    ("ein", 1),
+    ("eine", 1),
+    ("einen", 1),
+    ("einer", 1),
+    ("eins", 1),
+    ("zwei", 2),
+    ("drei", 3),
+    ("vier", 4),
+    ("fünf", 5),
+    ("sechs", 6),
+    ("sieben", 7),
+    ("acht", 8),
+    ("neun", 9),
+    ("zehn", 10),
+    ("elf", 11),
+    ("zwölf", 12),
+];
+
+const MONTHS: [&str; 12] = [
+    "januar",
+    "februar",
+    "märz",
+    "april",
+    "mai",
+    "juni",
+    "juli",
+    "august",
+    "september",
+    "oktober",
+    "november",
+    "dezember",
+];
+
+/// Words around a number that do not change its meaning.
+const FILLERS: [&str; 7] = ["nur", "für", "genau", "im", "das", "jahr", "bitte"];
+
+/// Words that make a date next to them inexact, or something other than the
+/// day asked for.
+const DOUBTS: [&str; 33] = [
+    "etwa",
+    "circa",
+    "ca",
+    "zirka",
+    "ungefähr",
+    "rund",
+    "um",
+    "gegen",
+    "anfang",
+    "mitte",
+    "ende",
+    "vor",
+    "nach",
+    "bis",
+    "zwischen",
+    "oder",
+    "und",
+    "nicht",
+    "kein",
+    "keine",
+    "spätestens",
+    "frühestens",
+    "kurz",
+    "vielleicht",
+    "vermutlich",
+    "wahrscheinlich",
+    "wohl",
+    "glaube",
+    "denke",
+    "schätze",
+    "müsste",
+    "könnte",
+    "aber",
+];
+
+const ARTICLES: [&str; 6] = ["ein", "eine", "einen", "der", "die", "das"];
+
+fn words(text: &str) -> Vec<String> {
+    text.split(|c: char| c.is_whitespace() || matches!(c, ',' | '!' | ';'))
+        .map(|word| word.trim_end_matches('.').to_lowercase())
+        .filter(|word| !word.is_empty())
+        .collect()
+}
+
+/// `Ja, privat.` is true; an answer with both words is unclear.
+pub(crate) fn truth(text: &str) -> Option<bool> {
+    let words = words(text);
+    let has = |options: [&str; 2]| words.iter().any(|word| options.contains(&word.as_str()));
+    match (has(["ja", "true"]), has(["nein", "false"])) {
+        (true, false) => Some(true),
+        (false, true) => Some(false),
+        (true, true) | (false, false) => None,
+    }
+}
+
+/// `Nur einen.` is 1, `Für 2026.` is 2026.
+pub(crate) fn whole_number(text: &str) -> Option<u32> {
+    let words = words(text);
+    let mut rest = words
+        .iter()
+        .filter(|word| !FILLERS.contains(&word.as_str()));
+    let word = rest.next()?;
+    if rest.next().is_some() {
+        return None;
+    }
+    let named = NUMBER_WORDS.iter().find(|(name, _)| name == word);
+    match named {
+        Some((_, number)) => Some(*number),
+        None => word.parse().ok(),
+    }
+}
+
+/// `Der Hund ist am 1. Mai 2020 geboren.` and `1.5.2020`, but not
+/// `Mitte Mai 2020` and nothing with two dates or further numbers.
+pub(crate) fn date(text: &str) -> Option<NaiveDate> {
+    let words = words(text);
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    if words.iter().any(|word| DOUBTS.contains(word)) {
+        return None;
+    }
+    let has_digit = |word: &&str| word.contains(|c: char| c.is_ascii_digit());
+    let first = words.iter().position(has_digit)?;
+    let (date, rest) = match words.get(first..)? {
+        [day, month, year, rest @ ..] if MONTHS.contains(month) => {
+            let month = MONTHS.iter().position(|name| name == month)?;
+            (day_of(day, &month.checked_add(1)?.to_string(), year)?, rest)
+        }
+        [single, rest @ ..] => (numeric_date(single)?, rest),
+        [] => return None,
+    };
+    (!rest.iter().any(has_digit)).then_some(date)
+}
+
+/// `1.5.2020` or `2020-05-01`.
+fn numeric_date(text: &str) -> Option<NaiveDate> {
+    if let Some(date) = dates::parse_iso(text) {
+        return Some(date);
+    }
+    let parts: Vec<&str> = text.split('.').collect();
+    let [day, month, year] = parts.as_slice() else {
+        return None;
+    };
+    day_of(day, month, year)
+}
+
+fn day_of(day: &str, month: &str, year: &str) -> Option<NaiveDate> {
+    // Two digits could mean either century.
+    if year.len() != 4 {
+        return None;
+    }
+    let (day, month): (u32, u32) = (day.parse().ok()?, month.parse().ok()?);
+    dates::parse_iso(&format!("{year}-{month:02}-{day:02}"))
+}
+
+/// `Ein Labrador.` names the same as `Labrador`.
+pub(crate) fn bare_name(text: &str) -> &str {
+    let text = text.trim().trim_end_matches(['.', '!']);
+    match text.split_once(' ') {
+        Some((first, rest)) if ARTICLES.contains(&first.to_lowercase().as_str()) => rest.trim(),
+        _ => text,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clear_answers_are_read() {
+        for text in [
+            "Seit dem 1. Mai 2020.",
+            "1.5.2020",
+            "01.05.2020",
+            "2020-05-01",
+            "am 1. mai 2020",
+            "Der Pudel ist am 1. Mai 2020 geboren.",
+        ] {
+            assert_eq!(date(text), NaiveDate::from_ymd_opt(2020, 5, 1), "{text}");
+        }
+        assert_eq!(truth("Ja, privat."), Some(true));
+        assert_eq!(truth("Nein, als Verein"), Some(false));
+        assert_eq!(whole_number("Nur einen."), Some(1));
+        assert_eq!(whole_number("Für 2026."), Some(2026));
+        assert_eq!(bare_name("Ein Labrador."), "Labrador");
+    }
+
+    #[test]
+    fn doubtful_answers_are_not_guessed() {
+        for text in [
+            "Mitte Mai 2020",
+            "etwa 1. Mai 2020",
+            "Mai 2020",
+            "1. Mai",
+            "1.5.20",
+            "31.2.2020",
+            "1. Mai 2020 oder 2. Mai 2020",
+            "Am 1. Mai 2020, geimpft am 2. Mai 2020",
+            "kurz nach dem 1. Mai 2020",
+            "Anfang des Jahres 2020",
+            "",
+        ] {
+            assert_eq!(date(text), None, "{text}");
+        }
+        assert_eq!(truth("Ja und nein"), None);
+        assert_eq!(truth("Ich wohne dort"), None);
+        assert_eq!(whole_number("zwei oder drei"), None);
+        assert_eq!(whole_number("2.026"), None);
+    }
+}

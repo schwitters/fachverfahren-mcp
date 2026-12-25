@@ -11,9 +11,11 @@ mod field_value;
 mod german;
 mod mcp;
 mod merge;
+mod records;
 mod services;
 mod tool_error;
 mod tools;
+mod wording;
 
 use std::sync::Arc;
 

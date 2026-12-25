@@ -86,6 +86,8 @@ class Dialog:
         ]
         self.calls = []
         self.problems = []
+        # Fields the person has spoken about; everything else would be invented.
+        self.told = set(spec.get("told", []))
         self.replies = {field: list(texts) for field, texts in spec.get("replies", {}).items()}
 
     def ask_model(self):
@@ -119,6 +121,10 @@ class Dialog:
                 result = self.mcp.request("tools/call", {"name": name, "arguments": arguments})
                 answer = result["structuredContent"]
                 self.calls.append((name, arguments, answer))
+                invented = set(answer.get("inputs_so_far", {})) - self.told
+                if invented:
+                    self.problems.append(f"Angabe erfunden: {sorted(invented)}")
+                    self.told |= invented
                 self.messages.append(
                     {
                         "role": "tool",
@@ -154,6 +160,7 @@ class Dialog:
             if not replies:
                 self.problems.append(f"unerwartete Frage nach {field}: {text[:160]}")
                 break
+            self.told.add(field)
             reply = replies.pop(0) if len(replies) > 1 else replies[0]
             self.messages.append({"role": "user", "content": reply})
         else:
@@ -163,10 +170,11 @@ class Dialog:
     def check_end(self, text):
         expected = self.spec["expect"]
         used = [name for name, _, _ in self.calls]
-        if expected["tool"] not in used:
+        allowed = [expected["tool"], *expected.get("or_tools", [])]
+        if not set(allowed) & set(used):
             self.problems.append(f"{expected['tool']} nicht benutzt: {text[:160]}")
             return
-        last = [answer for name, _, answer in self.calls if name == expected["tool"]][-1]
+        last = [answer for name, _, answer in self.calls if name in allowed][-1]
         if "status" in expected and last.get("status") != expected["status"]:
             self.problems.append(f"Status {last.get('status')} statt {expected['status']}")
         if "inputs" in expected and last.get("inputs_so_far") != expected["inputs"]:

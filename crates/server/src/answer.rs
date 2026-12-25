@@ -9,6 +9,11 @@ use serde_json::{Map, Value, json};
 
 use crate::field_value::{field_question, list_question, plain};
 use crate::german;
+use crate::records::law;
+
+/// Comes with every question, because small models tend to answer it themselves.
+const ASK_THE_PERSON: &str = "Hat die Person das noch nicht gesagt, stelle ihr jetzt diese Frage und \
+warte auf ihre Antwort. Beantworte sie nie selbst, auch nicht mit einer naheliegenden Annahme.";
 
 /// The part of the answer that depends on the outcome.
 pub(crate) fn render(
@@ -17,10 +22,11 @@ pub(crate) fn render(
     length_of: impl Fn(&str) -> Option<usize>,
     outcome: &Outcome,
 ) -> Map<String, Value> {
-    let answer = match outcome {
+    let mut answer = object(match outcome {
         Outcome::InputsMissing(missing) => json!({
             "status": "inputs_missing",
             "next_question": next_question(ruleset, channel, &length_of, missing),
+            "hint": ASK_THE_PERSON,
         }),
         Outcome::HumanDecides {
             field,
@@ -39,8 +45,22 @@ pub(crate) fn render(
         }
         Outcome::InterpretationOpen { question } => open_question(ruleset, question),
         Outcome::Computed(computed) => render_computed(computed),
+    });
+    // The one provision on which a refusal rests. A result rests on many;
+    // their wording is available from explain_entity.
+    let basis = match outcome {
+        Outcome::HumanDecides { legal_ref, .. } => legal_ref.as_deref(),
+        Outcome::InterpretationOpen { question } => {
+            let mut questions = ruleset.open_questions.iter();
+            let question = questions.find(|one| one.id == *question);
+            question.map(|one| one.legal_ref.as_str())
+        }
+        Outcome::InputsMissing(_) | Outcome::Computed(_) => None,
     };
-    object(answer)
+    if let Some(law) = law(ruleset, basis) {
+        answer.insert("law".to_owned(), law);
+    }
+    answer
 }
 
 /// The fields of a JSON object built in this module.

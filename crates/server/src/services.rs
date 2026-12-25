@@ -42,6 +42,14 @@ impl ServiceCatalog {
             .filter(move |one| one.header.id == service)
     }
 
+    /// One version of each service: the one valid today, or else the newest.
+    pub(crate) fn current(&self, today: NaiveDate) -> Vec<&Ruleset> {
+        self.ids()
+            .into_iter()
+            .filter_map(|id| self.valid_on(id, today).or_else(|| self.newest(id)))
+            .collect()
+    }
+
     pub(crate) fn newest(&self, service: &str) -> Option<&Ruleset> {
         self.versions(service).next_back()
     }

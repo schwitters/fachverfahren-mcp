@@ -307,6 +307,8 @@ pub(crate) struct HeaderSpec {
     pub(crate) replaces: Option<String>,
     pub(crate) legal_basis: Vec<String>,
     pub(crate) source: String,
+    /// File with the wording of the law, in the directory of the ruleset.
+    pub(crate) text_file: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]

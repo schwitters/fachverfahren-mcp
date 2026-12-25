@@ -2,6 +2,7 @@
 
 pub(crate) mod calculate;
 pub(crate) mod calculate_date;
+pub(crate) mod entities;
 pub(crate) mod evaluate;
 
 use rmcp::model::JsonObject;

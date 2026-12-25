@@ -33,7 +33,8 @@ fn computed() -> Computed {
     for (name, text) in [
         ("steuerjahr", "2026"),
         ("halter_ist_natuerliche_person", "true"),
-        ("hauptwohnung_in_calw", "true"),
+        ("haltung_in_calw", "true"),
+        ("haltung_in_weiterer_gemeinde", "false"),
     ] {
         inputs.set(name, accept(&single, name, text));
     }

@@ -10,6 +10,7 @@ use fachverfahren_expr::{Expression, Value};
 use crate::error::LoadError;
 use crate::field_type::FieldType;
 use crate::input::Input;
+use crate::law_text::LawText;
 use crate::source::{RuleKind, Source};
 use crate::table::Table;
 use crate::template::Segment;
@@ -167,6 +168,8 @@ pub struct Ruleset {
     pub terms: Vec<Term>,
     /// Inputs in the order of the file.
     pub inputs: Vec<Input>,
+    /// The wording of the law, if the ruleset comes with it.
+    pub law: Option<LawText>,
     /// Constants.
     pub parameters: BTreeMap<String, Parameter>,
     /// Tables by name.
@@ -197,17 +200,31 @@ impl Ruleset {
             path: path.to_owned(),
             source,
         })?;
-        Self::parse(&text)
+        let source: Source = yaml_serde::from_str(&text)?;
+        let law = match &source.ruleset.text_file {
+            // Anything but a plain name could lead out of the directory.
+            Some(name) if Path::new(name).file_name() == Some(name.as_ref()) => {
+                let path = path.with_file_name(name);
+                let read = fs::read_to_string(&path);
+                Some(read.map_err(|source| LoadError::Read { path, source })?)
+            }
+            Some(_) | None => None,
+        };
+        Self::build(&source, law.as_deref())
     }
 
-    /// Checks and tests a ruleset given as YAML text.
+    /// Checks and tests a ruleset given as YAML text. It cannot refer to a
+    /// file with the wording of the law.
     ///
     /// # Errors
     ///
     /// Returns a [`LoadError`] that lists all defects found.
     pub fn parse(text: &str) -> Result<Self, LoadError> {
-        let source: Source = yaml_serde::from_str(text)?;
-        let mut ruleset = compile::compile(&source).map_err(LoadError::Invalid)?;
+        Self::build(&yaml_serde::from_str(text)?, None)
+    }
+
+    fn build(source: &Source, law: Option<&str>) -> Result<Self, LoadError> {
+        let mut ruleset = compile::compile(source, law).map_err(LoadError::Invalid)?;
         let failures = self_test::run(&ruleset, &source.tests);
         if !failures.is_empty() {
             return Err(LoadError::FailedTests(failures));

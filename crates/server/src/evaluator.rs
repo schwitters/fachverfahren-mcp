@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, NaiveDate, Utc};
-use fachverfahren_expr::Element;
+use fachverfahren_expr::MissingInput;
 use fachverfahren_rules::{Channel, Evaluation, Field, Input, Inputs, Outcome, Ruleset};
 use serde_json::{Map, Value, json};
 
@@ -11,7 +11,7 @@ use crate::answer;
 use crate::case_inputs::{CaseInputs, Stored};
 use crate::case_store::{Case, CaseStore};
 use crate::field_value;
-use crate::merge::merge;
+use crate::merge::{Merged, merge};
 use crate::services::ServiceCatalog;
 use crate::tool_error::{ErrorCode, ToolError};
 
@@ -24,6 +24,8 @@ pub struct Request<'a> {
     pub case_id: Option<&'a str>,
     /// New or changed inputs by path.
     pub changes: &'a Map<String, Value>,
+    /// The person's answer to the last question of the case.
+    pub answer: Option<&'a Value>,
     /// The day the person asks about.
     pub as_of: Option<NaiveDate>,
     /// Who sends the inputs.
@@ -73,13 +75,23 @@ impl Evaluator {
             .ok_or_else(|| self.unknown_service(service))?;
         let change = |case: &mut Case| {
             case.as_of = request.as_of.or(case.as_of);
-            let asked = asked_element(newest, &case.inputs);
+            let asked = asked_input(newest, &case.inputs);
+            let answer = request.answer.filter(|_| request.case_id.is_some());
+            let changes = match with_answer(request.changes, answer, asked.as_ref()) {
+                Ok(changes) => changes,
+                Err(error) => {
+                    return Merged {
+                        refused: Some(error),
+                        ignored: Vec::new(),
+                    };
+                }
+            };
             merge(
                 newest,
                 request.channel,
                 &mut case.inputs,
-                request.changes,
-                asked.as_ref(),
+                &changes,
+                asked.as_ref().and_then(|asked| asked.element.as_ref()),
             )
         };
         let updated = self
@@ -100,12 +112,10 @@ impl Evaluator {
         answer.insert("binding".to_owned(), json!(false));
         if !merged.ignored.is_empty() {
             answer.insert("ignored_fields".to_owned(), json!(merged.ignored));
-            let asked = answer.get("next_question");
-            if let Some(field) = asked.and_then(|asked| asked.get("field")?.as_str()) {
-                let hint = format!(
-                    "Die Feldnamen in ignored_fields gibt es nicht. War die Antwort auf next_question dabei, \
-                     rufe sofort erneut auf mit dem Schlüssel \"{field}\"."
-                );
+            if answer.contains_key("next_question") {
+                let hint = "Die Feldnamen in ignored_fields gibt es nicht. Hat die Person \
+                            next_question schon beantwortet, schicke ihre Worte als answer, \
+                            ohne Feldnamen. Sonst stelle ihr die Frage.";
                 answer.insert("hint".to_owned(), json!(hint));
             }
         }
@@ -187,12 +197,37 @@ impl Evaluator {
     }
 }
 
-/// The list element the last question was about. It follows from the inputs,
-/// so it need not be stored.
-fn asked_element(ruleset: &Ruleset, inputs: &CaseInputs) -> Option<Element> {
+/// Files the answer under the path of the input that was asked for.
+fn with_answer(
+    changes: &Map<String, Value>,
+    answer: Option<&Value>,
+    asked: Option<&MissingInput>,
+) -> Result<Map<String, Value>, ToolError> {
+    let mut changes = changes.clone();
+    if let Some(answer) = answer {
+        let Some(asked) = asked else {
+            return Err(ToolError::new(
+                ErrorCode::InvalidFormat,
+                "Es ist keine Frage offen. Für eine Korrektur schicke inputs mit dem Feldnamen aus \
+                 inputs_so_far, für einen neuen Fall lass case_id weg.",
+            )
+            .field("answer")
+            .received(answer.clone()));
+        };
+        // An explicitly named input is more specific than the answer.
+        changes
+            .entry(asked.to_string())
+            .or_insert_with(|| answer.clone());
+    }
+    Ok(changes)
+}
+
+/// The input the last question was about. It follows from the inputs, so it
+/// need not be stored.
+fn asked_input(ruleset: &Ruleset, inputs: &CaseInputs) -> Option<MissingInput> {
     let inputs = restore(ruleset, inputs);
     match Evaluation::new(ruleset, &inputs).outcome().ok()? {
-        Outcome::InputsMissing(field) | Outcome::HumanDecides { field, .. } => field.element,
+        Outcome::InputsMissing(field) | Outcome::HumanDecides { field, .. } => Some(field),
         Outcome::InterpretationOpen { .. } | Outcome::Computed(_) => None,
     }
 }

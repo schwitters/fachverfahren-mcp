@@ -12,15 +12,25 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
+const INVENTED: &str = include_str!("../../rules/tests/fixtures/kita.yaml");
+
+fn dog_tax() -> Ruleset {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc/hundesteuer-calw-regelsatz.yaml");
+    Ruleset::load(&path).unwrap()
+}
+
 struct Client {
     port: u16,
 }
 
 impl Client {
     async fn start() -> Self {
-        let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc/hundesteuer-calw-regelsatz.yaml");
-        let services = ServiceCatalog::new(vec![Ruleset::load(&path).unwrap()]);
+        Self::with(vec![dog_tax()]).await
+    }
+
+    async fn with(rulesets: Vec<Ruleset>) -> Self {
+        let services = ServiceCatalog::new(rulesets);
         let store = CaseStore::in_memory().unwrap();
         let services = Services {
             today: || NaiveDate::from_ymd_opt(2026, 12, 25).unwrap(),
@@ -102,7 +112,15 @@ async fn a_client_initializes_and_lists_the_tools() {
     let response = client.request("tools/list", json!({})).await;
     assert_eq!(
         tool_names(&response),
-        ["evaluate", "calculate", "calculate_date"]
+        [
+            "evaluate",
+            "calculate",
+            "calculate_date",
+            "list_entities",
+            "describe_entity",
+            "explain_entity",
+            "find_records"
+        ]
     );
 }
 
@@ -141,12 +159,8 @@ async fn unknown_tools_and_foreign_hosts_are_refused() {
 #[tokio::test]
 async fn evaluate_asks_one_question_at_a_time_until_computed() {
     let client = Client::start().await;
-    let (failed, answer) = client
-        .evaluate(
-            None,
-            json!({"steuerjahr": 2026, "hunde": 2, "hunde[0].rasse": "Pudel"}),
-        )
-        .await;
+    let first = json!({"steuerjahr": 2026, "hunde": 2, "hunde[0].rasse": "Pudel"});
+    let (failed, answer) = client.evaluate(None, first).await;
     assert!(!failed);
     assert_eq!(answer["status"], "inputs_missing");
     assert_eq!(
@@ -160,7 +174,8 @@ async fn evaluate_asks_one_question_at_a_time_until_computed() {
             Some(&case_id),
             json!({
                 "halter_ist_natuerliche_person": true,
-                "hauptwohnung_in_calw": "true",
+                "haltung_in_calw": "true",
+                "haltung_in_weiterer_gemeinde": "false",
                 "hunde[0].haltung_beginn": "2020-05-01",
                 "hunde[0].geburtsdatum": "2019-11-20",
             }),
@@ -262,7 +277,7 @@ async fn unknown_fields_are_reported_but_do_not_stop_the_dialog() {
     );
     assert_eq!(answer["inputs_so_far"], json!({"steuerjahr": 2026}));
     assert_eq!(answer["status"], "inputs_missing");
-    assert!(answer["hint"].as_str().unwrap().contains("\"hunde\""));
+    assert!(answer["hint"].as_str().unwrap().contains("answer"));
 }
 
 #[tokio::test]
@@ -276,10 +291,7 @@ async fn evaluate_errors_name_code_and_next_step() {
         (json!({"hunde": 1}), "list_conflict"),
         (json!({"hunde[2].rasse": "Pudel"}), "list_conflict"),
         (json!({"hunde": 5000}), "invalid_format"),
-        (
-            json!({"hauptwohnung_in_calw": "vielleicht"}),
-            "invalid_format",
-        ),
+        (json!({"haltung_in_calw": "vielleicht"}), "invalid_format"),
         (json!({"steuerjahr": 2025}), "invalid_format"),
         (json!({"steuerjahr": 2026.5}), "invalid_format"),
         (json!({"steuerjahr": "2.026"}), "invalid_format"),
@@ -315,7 +327,7 @@ async fn case_ids_differ_and_are_long() {
 }
 
 const COMPLETE: &str = r#"{
-    "steuerjahr": 2026, "halter_ist_natuerliche_person": "ja", "hauptwohnung_in_calw": true,
+    "steuerjahr": 2026, "halter_ist_natuerliche_person": "ja", "haltung_in_calw": true, "haltung_in_weiterer_gemeinde": false,
     "hunde": 1, "hunde[0].geburtsdatum": "2022-04-10", "hunde[0].haltung_beginn": "2022-07-01"
 }"#;
 
@@ -357,7 +369,7 @@ async fn internal_values_are_no_wordings_and_null_clears_an_input() {
     let (_, answer) = client.evaluate(Some(&answer["case_id"]), changes).await;
     assert_eq!(answer["status"], "inputs_missing");
     assert_eq!(answer["next_question"]["field"], "hunde[0].geburtsdatum");
-    assert_eq!(answer["next_question"]["example"], "2025-11-02");
+    assert_eq!(answer["next_question"]["example"], "2. November 2025");
 }
 
 #[tokio::test]
@@ -376,7 +388,7 @@ async fn dates_beyond_the_calendar_do_not_break_the_server() {
 async fn fields_without_position_go_to_the_element_that_was_asked_about() {
     let client = Client::start().await;
     let inputs = json!({
-        "steuerjahr": 2026, "halter_ist_natuerliche_person": true, "hauptwohnung_in_calw": true,
+        "steuerjahr": 2026, "halter_ist_natuerliche_person": true, "haltung_in_calw": true, "haltung_in_weiterer_gemeinde": false,
         "hunde": 2,
     });
     let (_, answer) = client.evaluate(None, inputs).await;
@@ -425,4 +437,203 @@ async fn keys_are_recognized_in_other_spellings() {
         .evaluate(Some(&answer["case_id"]), json!({"rasse": "Pudel"}))
         .await;
     assert_eq!(answer["ignored_fields"], json!(["rasse"]));
+}
+
+#[tokio::test]
+async fn terms_are_explained_by_name_synonym_or_wording() {
+    let client = Client::start().await;
+    for id in ["kampfhund", "Kampfhund", "Listenhund", "gefährlicher Hund"] {
+        let arguments = json!({"entity": "term", "id": id});
+        let (failed, answer) = client.call("explain_entity", arguments).await;
+        assert!(!failed, "{id}: {answer}");
+        assert_eq!(answer["id"], "kampfhund");
+        assert_eq!(answer["legal_ref"], "§ 5 Abs. 3");
+        assert_eq!(answer["version"], "calw.hundesteuer@2026-01-01");
+        let text = answer["answer_text"].as_str().unwrap();
+        assert!(
+            text.starts_with("Hund, bei dem nach seinem Verhalten"),
+            "{text}"
+        );
+        assert!(
+            text.ends_with("Fundstelle: § 5 Abs. 3, Satzung über die Erhebung der Hundesteuer (gültig ab 1. Januar 2026)."),
+            "{text}"
+        );
+    }
+    let arguments = json!({"entity": "service", "id": "Hundesteuer"});
+    let (_, answer) = client.call("explain_entity", arguments).await;
+    assert_eq!(answer["id"], "calw.hundesteuer");
+    assert_eq!(answer["issuer"], "Stadt Calw, Gemeinderat");
+}
+
+#[tokio::test]
+async fn unknown_and_ambiguous_records_name_the_candidates() {
+    let client = Client::start().await;
+    let explain = |id: &str| client.call("explain_entity", json!({"entity": "term", "id": id}));
+    let (failed, error) = explain("Leinenpflicht").await;
+    assert!(failed);
+    assert_eq!(error["error"], "unknown_record");
+    assert!(error["expected"].as_str().unwrap().contains("kampfhund"));
+    let (_, error) = explain("").await;
+    assert_eq!(error["error"], "unknown_record");
+    let (_, error) = client
+        .call("explain_entity", json!({"entity": "case", "id": "x"}))
+        .await;
+    assert_eq!(error["error"], "invalid_format");
+
+    let other = Ruleset::parse(&INVENTED.replace("terms:\n  kind:", "terms:\n  halter:")).unwrap();
+    let client = Client::with(vec![dog_tax(), other]).await;
+    let explain = |id: &str| client.call("explain_entity", json!({"entity": "term", "id": id}));
+    let (_, error) = explain("halter").await;
+    assert_eq!(
+        error["expected"],
+        "calw.hundesteuer/halter, test.kita/halter"
+    );
+    let (failed, answer) = explain("test.kita/halter").await;
+    assert!(!failed);
+    assert_eq!(answer["service"], "test.kita");
+}
+
+#[tokio::test]
+async fn records_are_found_with_the_best_match_first() {
+    let client = Client::with(vec![dog_tax(), Ruleset::parse(INVENTED).unwrap()]).await;
+    let (_, all) = client
+        .call("find_records", json!({"entity": "service"}))
+        .await;
+    assert_eq!(all["total"], 2);
+    let arguments = json!({"entity": "service", "search": "Was kostet die Hundesteuer?"});
+    let (_, answer) = client.call("find_records", arguments).await;
+    assert_eq!(answer["total"], 1);
+    assert_eq!(answer["records"][0]["id"], "calw.hundesteuer");
+
+    let arguments = json!({"entity": "term", "search": "Zucht", "limit": 1});
+    let (_, answer) = client.call("find_records", arguments).await;
+    assert_eq!(answer["records"].as_array().unwrap().len(), 1);
+    assert_eq!(answer["records"][0]["id"], "zwinger");
+    assert_eq!(answer["records"][0]["legal_ref"], "§ 7");
+
+    let arguments = json!({"entity": "term", "search": "Fischereischein"});
+    let (failed, answer) = client.call("find_records", arguments).await;
+    assert!(!failed);
+    assert_eq!(answer["records"], json!([]));
+    assert!(answer["hint"].as_str().unwrap().contains("kampfhund"));
+}
+
+#[tokio::test]
+async fn a_service_is_described_without_the_inputs_of_the_staff() {
+    let client = Client::start().await;
+    let arguments = json!({"entity": "service", "id": "calw.hundesteuer"});
+    let (_, answer) = client.call("describe_entity", arguments).await;
+    let fields = answer["fields"].as_array().unwrap();
+    let find = |path: &str| fields.iter().find(|field| field["field"] == path);
+    assert_eq!(find("hunde[0].rasse").unwrap()["type"], "text");
+    assert!(find("hunde[0].rasse").unwrap().get("options").is_none());
+    assert_eq!(
+        find("hunde[0].haltung_ende").unwrap()["empty_means"],
+        "Die Haltung dauert an."
+    );
+    assert!(find("hunde[0].gefaehrlich_nach_verhalten").is_none());
+    assert!(find("zuchtbuch_eintrag").is_none());
+    let text = answer["answer_text"].as_str().unwrap();
+    assert!(text.contains("Welche Rasse hat der Hund?"));
+    assert!(!text.contains("Wann hat die Haltung geendet?"));
+
+    let (_, answer) = client.call("list_entities", json!({})).await;
+    assert_eq!(answer["entities"][1]["entity"], "term");
+}
+
+#[tokio::test]
+async fn answers_in_the_persons_words_need_no_field_names() {
+    let client = Client::start().await;
+    let (_, mut answer) = client.evaluate(None, json!({})).await;
+    let case_id = answer["case_id"].clone();
+    let send = |text: &str| {
+        let arguments = json!({"service": "calw.hundesteuer", "case_id": case_id, "answer": text});
+        client.call("evaluate", arguments)
+    };
+    for (field, text) in [
+        ("steuerjahr", "Für 2026."),
+        ("hunde", "Zwei"),
+        ("halter_ist_natuerliche_person", "Ja, privat."),
+        ("haltung_in_calw", "ja"),
+        ("haltung_in_weiterer_gemeinde", "Nein, nur hier."),
+        ("hunde[0].rasse", "Ein Pudel."),
+        ("hunde[1].rasse", "Labrador"),
+        ("hunde[0].haltung_beginn", "Seit dem 1. Mai 2020."),
+        ("hunde[0].geburtsdatum", "20.11.2019"),
+        ("hunde[1].haltung_beginn", "2026-03-15"),
+    ] {
+        assert_eq!(answer["next_question"]["field"], field);
+        (_, answer) = send(text).await;
+    }
+    let (failed, error) = send("Anfang Januar 2024").await;
+    assert!(failed);
+    assert_eq!(error["field"], "hunde[1].geburtsdatum");
+    let (_, answer) = send("3. Januar 2024").await;
+    assert_eq!(answer["result"]["jahressteuer"], 300);
+    let (failed, error) = send("ja").await;
+    assert!(failed);
+    assert_eq!(error["field"], "answer");
+}
+
+#[tokio::test]
+async fn provisions_are_given_in_their_original_wording() {
+    let client = Client::start().await;
+    let explain =
+        |id: &str| client.call("explain_entity", json!({"entity": "provision", "id": id}));
+    let (failed, answer) = explain("§ 10 Abs. 2").await;
+    assert!(!failed, "{answer}");
+    assert_eq!(
+        answer["answer_text"],
+        "§ 10 Abs. 2 (Anzeigepflicht): (2) Endet die Hundehaltung oder entfallen die \
+         Voraussetzungen für eine gewährte Steuervergünstigung, so ist dies der Stadt innerhalb \
+         eines Monats schriftlich anzuzeigen.\n\
+         Satzung über die Erhebung der Hundesteuer, gültig ab 1. Januar 2026."
+    );
+    for id in ["§ 13", "§13", "calw.hundesteuer/§ 13", "Inkrafttreten"] {
+        let (failed, answer) = explain(id).await;
+        assert!(!failed, "{id}: {answer}");
+        assert!(
+            answer["answer_text"]
+                .as_str()
+                .unwrap()
+                .contains("Diese Satzung tritt am")
+        );
+    }
+    let (failed, error) = explain("§ 14").await;
+    assert!(failed);
+    assert!(
+        error["expected"]
+            .as_str()
+            .unwrap()
+            .contains("§ 10 Anzeigepflicht")
+    );
+
+    let arguments = json!({"entity": "provision", "search": "Ersatzmarke"});
+    let (_, answer) = client.call("find_records", arguments).await;
+    assert_eq!(answer["records"][0]["id"], "§ 11");
+
+    let arguments = json!({"entity": "term", "id": "kampfhund"});
+    let (_, answer) = client.call("explain_entity", arguments).await;
+    assert_eq!(answer["law"][0]["legal_ref"], "§ 5 Abs. 3");
+    assert!(
+        answer["law"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Tosa Inu")
+    );
+}
+
+#[tokio::test]
+async fn the_same_section_of_two_laws_is_ambiguous() {
+    let mut other = Ruleset::parse(INVENTED).unwrap();
+    other.law = dog_tax().law;
+    let client = Client::with(vec![dog_tax(), other]).await;
+    let explain =
+        |id: &str| client.call("explain_entity", json!({"entity": "provision", "id": id}));
+    let (failed, error) = explain("§ 13").await;
+    assert!(failed);
+    assert_eq!(error["expected"], "calw.hundesteuer/§ 13, test.kita/§ 13");
+    let (failed, answer) = explain("test.kita/§ 13").await;
+    assert!(!failed);
+    assert_eq!(answer["service"], "test.kita");
 }

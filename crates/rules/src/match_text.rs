@@ -34,7 +34,7 @@ impl MatchText {
                 problems.add(&place, "is not one of the values");
             }
             for wording in wordings {
-                let key = normalize(wording);
+                let key = comparable_text(wording);
                 if key.is_empty() {
                     problems.add(&place, format!("{wording:?} has no letters"));
                 } else if let Some(other) = values.insert(key, value.to_owned()) {
@@ -48,12 +48,16 @@ impl MatchText {
     /// The value a wording denotes, or `None` if it is not clear.
     #[must_use]
     pub fn find(&self, wording: &str) -> Option<&str> {
-        self.values.get(&normalize(wording)).map(String::as_str)
+        self.values
+            .get(&comparable_text(wording))
+            .map(String::as_str)
     }
 }
 
 /// Drops case, accents, spaces, and punctuation; `ä` equals `ae`, `ß` `ss`.
-fn normalize(text: &str) -> String {
+/// Two texts that differ only in this way count as the same wording.
+#[must_use]
+pub fn comparable_text(text: &str) -> String {
     let mut normalized = String::with_capacity(text.len());
     for c in text.chars().flat_map(char::to_lowercase) {
         match c {
@@ -77,7 +81,7 @@ fn normalize(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize;
+    use super::comparable_text;
 
     #[test]
     fn spelling_variants_are_equal() {
@@ -87,11 +91,11 @@ mod tests {
             ("Pit Bull", "Pitbull"),
             ("Großer Hund ", "grosser hund"),
         ] {
-            assert_eq!(normalize(one), normalize(other));
+            assert_eq!(comparable_text(one), comparable_text(other));
         }
         assert_ne!(
-            normalize("Staffordshire"),
-            normalize("Staffordshire-Mischling")
+            comparable_text("Staffordshire"),
+            comparable_text("Staffordshire-Mischling")
         );
     }
 }

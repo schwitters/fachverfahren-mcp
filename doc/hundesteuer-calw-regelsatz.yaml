@@ -34,6 +34,7 @@ ruleset:
     - GemO BW § 4
     - KAG BW §§ 2, 8 Abs. 2, 9 Abs. 3
   source: https://rathauscalw.de/stadtrecht/
+  text_file: hundesteuer-calw-satzung.md   # Wortlaut; jede Fundstelle wird darin geprüft
 
 # ---------------------------------------------------------------------------
 terms:
@@ -326,7 +327,21 @@ inputs:
     question: Halten Sie den Hund als Privatperson?
     example: true
     synonyms: [privat, Firma, Verein]
-  hauptwohnung_in_calw:
+  haltung_in_calw:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Halten Sie den Hund in Calw?
+    example: true
+    synonyms: [Stadtgebiet, Wohnort]
+  haltung_in_weiterer_gemeinde:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Halten Sie den Hund gleichzeitig auch in einer anderen Gemeinde?
+    example: false
+    synonyms: [zweiter Wohnort, Ferienhaus]
+  hauptwohnung_in_calw:        # zählt nur bei Haltung in mehreren Gemeinden, § 1 Abs. 3
     type: bool
     origin: register
     channel: [citizen, caseworker]
@@ -413,7 +428,10 @@ rules:
     when:
       all:
         - halter_ist_natuerliche_person
-        - hauptwohnung_in_calw
+        - haltung_in_calw
+        - any:
+            - not haltung_in_weiterer_gemeinde
+            - hauptwohnung_in_calw
         - not dient_ausschliesslich_einnahmen
 
   ist_listenhund:
@@ -722,7 +740,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
     expected: { status: computed, jahressteuer: 120 }
@@ -732,7 +751,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
         - { geburtsdatum: 2023-02-01, haltung_beginn: 2023-06-01, rasse: andere }
@@ -743,7 +763,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2021-05-05, haltung_beginn: 2021-09-01, rasse: bullterrier }
     expected: { status: computed, jahressteuer: 600 }
@@ -753,7 +774,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2021-05-05, haltung_beginn: 2021-09-01, rasse: bullterrier }
         - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
@@ -764,7 +786,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2021-05-05, haltung_beginn: 2021-09-01, rasse: bullterrier }
         - { geburtsdatum: 2021-08-12, haltung_beginn: 2022-01-01, rasse: tosa_inu }
@@ -775,7 +798,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2023-01-20, haltung_beginn: 2026-03-15, rasse: andere }
     expected: { status: computed, jahressteuer: 90, steuerpflicht_beginn: [2026-04-01] }
@@ -785,7 +809,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2026-01-10, haltung_beginn: 2026-03-20, rasse: andere }
     expected: { status: computed, jahressteuer: 80, steuerpflicht_beginn: [2026-05-01] }
@@ -795,7 +820,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2023-01-20, haltung_beginn: 2026-06-01, rasse: andere }
     expected: { status: computed, jahressteuer: 70, steuerpflicht_beginn: [2026-06-01] }
@@ -805,7 +831,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, haltung_ende: 2026-08-10, rasse: andere }
     expected: { status: computed, jahressteuer: 80, steuerpflicht_ende: [2026-08-31] }
@@ -815,7 +842,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       zwinger_beantragt: true
       zucht_mindestbestand: true
       zuchtbuch_eintrag: true
@@ -833,7 +861,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       zwinger_beantragt: true
       zucht_mindestbestand: true
       zuchtbuch_eintrag: true
@@ -854,7 +883,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
         - geburtsdatum: 2021-02-01
@@ -872,7 +902,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - geburtsdatum: 2021-05-05
           haltung_beginn: 2021-09-01
@@ -887,7 +918,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, haltung_ende: 2026-06-30, rasse: andere }
         - { geburtsdatum: 2023-02-01, haltung_beginn: 2023-06-01, rasse: andere }
@@ -898,16 +930,19 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: kreuzung_andere_listenrasse }
     expected: { status: human_decides, field: "hunde[0].kampfhund_nach_abstammung" }
 
   - id: T16
-    title: Hauptwohnung nicht in Calw
+    title: Haltung in mehreren Gemeinden, Hauptwohnung nicht in Calw
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: true
       hauptwohnung_in_calw: false
       hunde:
         - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
@@ -921,7 +956,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: labrador retriever }
     expected: { status: computed, jahressteuer: 120 }
@@ -932,7 +968,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       hunde:
         - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: Staffordshire-Mischling }
     expected: { status: human_decides, field: "hunde[0].rasse" }
@@ -943,7 +980,8 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       zwinger_beantragt: true
       hunde:
         - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: Pudel }
@@ -956,9 +994,44 @@ tests:
     inputs:
       steuerjahr: 2026
       halter_ist_natuerliche_person: true
-      hauptwohnung_in_calw: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
       zwinger_beantragt: true
       hunde:
         - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: Pudel, im_zwinger: true }
         - { geburtsdatum: 2020-03-01, haltung_beginn: 2020-06-01, rasse: Pudel, im_zwinger: true }
     expected: { status: human_decides, field: zucht_mindestbestand }
+
+  - id: T21
+    title: Haltung in mehreren Gemeinden, Hauptwohnung in Calw
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: true
+      hauptwohnung_in_calw: true
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
+    expected: { status: computed, jahressteuer: 120 }
+
+  - id: T22
+    title: Nebenwohnsitz, Hund nur in Calw gehalten
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      haltung_in_calw: true
+      haltung_in_weiterer_gemeinde: false
+      hauptwohnung_in_calw: false
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
+    expected: { status: computed, jahressteuer: 120 }
+
+  - id: T23
+    title: Hund nicht in Calw gehalten
+    inputs:
+      steuerjahr: 2026
+      halter_ist_natuerliche_person: true
+      haltung_in_calw: false
+      hunde:
+        - { geburtsdatum: 2022-04-10, haltung_beginn: 2022-07-01, rasse: andere }
+    expected: { status: computed, jahressteuer: 0 }

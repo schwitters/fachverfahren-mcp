@@ -24,6 +24,7 @@ impl Dialog<'_> {
             service: SERVICE,
             case_id: self.case_id.as_deref(),
             changes: &changes,
+            answer: None,
             as_of: None,
             channel: self.channel,
         };
@@ -83,7 +84,7 @@ fn every_test_case_is_reached_step_by_step() {
         CaseStore::in_memory().unwrap(),
     );
     let tests = source["tests"].as_array().unwrap();
-    assert_eq!(tests.len(), 20);
+    assert_eq!(tests.len(), 23);
     for test in tests {
         let id = &test["id"];
         let channel = match test["channel"].as_str() {

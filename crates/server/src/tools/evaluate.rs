@@ -18,13 +18,18 @@ use crate::tool_error::{ErrorCode, ToolError};
 pub(crate) const NAME: &str = "evaluate";
 
 const DESCRIPTION: &str = "Berechnet und prüft eine Leistung nach dem geltenden Regelsatz. \
-Benutze es für jede Frage nach Beträgen, Fristen oder Voraussetzungen. Rechne nie selbst. \
+Benutze es, wenn die Person ihren eigenen Fall berechnet haben will. Rechne nie selbst. \
 Rufe es sofort auf, auch ohne Angaben: Der Server weiß, was fehlt, und liefert immer die nächste Frage. Stelle vorher keine eigenen Fragen. \
-Schicke nur Angaben, die die Person ausdrücklich genannt hat. Erfinde nichts und schließe nichts aus anderen Angaben; lass alles andere weg. \
-Nennt die Person einen genauen Tag, schicke ihn als YYYY-MM-DD. \
-Nennt sie keinen genauen Tag, schicke ihre Worte unverändert, z. B. \"Ende Februar\"; der Server fragt dann nach. \
+Schicke die Antwort der Person auf next_question als answer, und zwar in ihren eigenen Worten; der Server versteht sie und fragt nach, wenn etwas ungenau ist. \
+Schicke nur, was die Person ausdrücklich gesagt hat. Erfinde nichts und schließe nichts aus anderen Angaben. \
 Lautet der Status inputs_missing und hat die Person die Antwort auf next_question schon gesagt, rufe sofort erneut auf. Sonst stelle genau die Frage aus next_question und rufe danach erneut auf. Benutze immer dieselbe case_id. \
 Gib answer_text unverändert in Zahlen und Daten wieder.";
+
+const ANSWER_DESCRIPTION: &str = "Die eigenen Worte der Person zur letzten next_question, nur zu dieser einen Frage, \
+unverändert und nicht umgerechnet, z. B. \"seit Ende Februar\". Hat sie dazu nichts gesagt, frage sie zuerst. Beim ersten Aufruf weglassen.";
+
+const INPUTS_DESCRIPTION: &str = "Nur um eine frühere Angabe zu korrigieren: ein flaches Objekt, \
+Schlüssel ist der Feldname aus inputs_so_far. Sonst weglassen und answer benutzen.";
 
 const CASE_ID_DESCRIPTION: &str =
     "Nur die case_id aus einer früheren Antwort des Servers. Beim ersten Aufruf weglassen.";
@@ -37,16 +42,16 @@ struct Arguments {
     service: String,
     #[serde(default)]
     inputs: Option<Map<String, Value>>,
+    answer: Option<Value>,
     case_id: Option<String>,
     as_of: Option<String>,
 }
 
 pub(crate) fn definition(services: &ServiceCatalog) -> Tool {
-    let inputs = "Neue Angaben als flaches Objekt. Schlüssel ist immer der Feldname aus next_question.field. \
-         Beim ersten Aufruf weglassen.";
     let mut properties = json!({
         "service": {"type": "string", "enum": services.ids()},
-        "inputs": {"type": "object", "description": inputs},
+        "answer": {"type": "string", "description": ANSWER_DESCRIPTION},
+        "inputs": {"type": "object", "description": INPUTS_DESCRIPTION},
         "case_id": {"type": "string", "description": CASE_ID_DESCRIPTION},
     });
     // An argument without effect would only invite mistakes.
@@ -56,12 +61,27 @@ pub(crate) fn definition(services: &ServiceCatalog) -> Tool {
         let as_of = json!({"type": "string", "description": AS_OF_DESCRIPTION});
         properties.insert("as_of".to_owned(), as_of);
     }
+    let computed: Vec<String> = services
+        .ids()
+        .into_iter()
+        .filter_map(|id| {
+            Some(format!(
+                "{id}: {}",
+                services.newest(id)?.outputs.result.join(", ")
+            ))
+        })
+        .collect();
+    let description = format!(
+        "{DESCRIPTION} Es berechnet nur dies: {}. Für alles andere, auch andere Gebühren, \
+         Pflichten und allgemeine Regeln, benutze explain_entity.",
+        computed.join("; ")
+    );
     let mut schema = JsonObject::new();
     schema.insert("type".to_owned(), json!("object"));
     schema.insert("properties".to_owned(), properties);
     schema.insert("required".to_owned(), json!(["service"]));
     schema.insert("additionalProperties".to_owned(), json!(false));
-    Tool::new_with_raw(NAME, Some(DESCRIPTION.into()), Arc::new(schema))
+    Tool::new_with_raw(NAME, Some(description.into()), Arc::new(schema))
 }
 
 pub(crate) fn call(
@@ -71,7 +91,7 @@ pub(crate) fn call(
 ) -> Result<Value, ToolError> {
     let input: Arguments = arguments(
         input,
-        "service, dazu inputs (Objekt mit Feldpfaden) und case_id",
+        "service, dazu case_id und answer (Antwort auf next_question)",
     )?;
     let given = |text: &Option<String>| text.clone().filter(|text| !text.trim().is_empty());
     let as_of = match given(&input.as_of) {
@@ -91,6 +111,7 @@ pub(crate) fn call(
         service: &input.service,
         case_id: case_id.as_deref().map(str::trim),
         changes: &input.inputs.unwrap_or_default(),
+        answer: input.answer.as_ref(),
         as_of,
         // Until callers can identify themselves, everyone is a citizen.
         channel: Channel::Citizen,

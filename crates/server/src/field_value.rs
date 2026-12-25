@@ -10,6 +10,7 @@ use serde_json::{Number, Value, json};
 use crate::case_inputs::MAX_LIST_LENGTH;
 use crate::german;
 use crate::tool_error::ErrorCode;
+use crate::wording;
 
 /// Longest accepted text, in characters.
 const MAX_TEXT_LENGTH: usize = 200;
@@ -32,16 +33,22 @@ pub(crate) fn accept(field: &Field, channel: Channel, value: &Value) -> Result<V
         return Err(ErrorCode::InvalidFormat);
     }
     let text = match &field.kind {
-        FieldType::Bool => truth(&text).to_owned(),
+        FieldType::Bool => wording::truth(&text).map_or(text, |value| value.to_string()),
+        FieldType::Quantity { integer: true, .. } if value.is_string() => {
+            let number = wording::whole_number(&text);
+            number.ok_or(ErrorCode::InvalidFormat)?.to_string()
+        }
         FieldType::Quantity { .. } => number(&text, value).ok_or(ErrorCode::InvalidFormat)?,
         FieldType::Enum(enumeration) => {
+            let text = wording::bare_name(&text).to_owned();
             let known = enumeration
                 .values
                 .iter()
                 .find(|known| known.to_lowercase() == text.to_lowercase());
             known.cloned().unwrap_or(text)
         }
-        FieldType::Date { .. } | FieldType::Text { .. } => text,
+        FieldType::Date { .. } => wording::date(&text).map_or(text, |day| day.to_string()),
+        FieldType::Text { .. } => text,
     };
     match field.accept(channel, &text) {
         Ok(Given::Value(value)) if !is_worded(field, channel) => Ok(plain(&value)),
@@ -64,14 +71,6 @@ pub(crate) fn restore(field: &Field, channel: Channel, stored: &Value) -> Option
     field.accept(channel, &text).ok()
 }
 
-fn truth(text: &str) -> &str {
-    match text.to_lowercase().as_str() {
-        "true" | "ja" => "true",
-        "false" | "nein" => "false",
-        _ => text,
-    }
-}
-
 /// Unifies the decimal separator; `None` if the number is ambiguous.
 fn number(text: &str, original: &Value) -> Option<String> {
     let digits = text.chars().filter(char::is_ascii_digit).count();
@@ -92,7 +91,7 @@ fn number(text: &str, original: &Value) -> Option<String> {
 /// Reads the number of elements of a list.
 pub(crate) fn list_length(value: &Value) -> Option<usize> {
     let length = match value.as_str() {
-        Some(text) => text.trim().parse().ok()?,
+        Some(text) => usize::try_from(wording::whole_number(text)?).ok()?,
         None => usize::try_from(value.as_u64()?).ok()?,
     };
     (length <= MAX_LIST_LENGTH).then_some(length)
@@ -141,10 +140,10 @@ pub(crate) fn expected(input: &Input) -> String {
         return format!("Anzahl, höchstens {MAX_LIST_LENGTH}");
     };
     match &field.kind {
-        FieldType::Bool => "true oder false".to_owned(),
+        FieldType::Bool => "ja oder nein".to_owned(),
         FieldType::Date { min, max } => {
             let range = range(min.map(german::date), max.map(german::date));
-            format!("Datum als YYYY-MM-DD{range}")
+            format!("Datum mit Tag, Monat und Jahr{range}")
         }
         FieldType::Quantity {
             unit,
@@ -182,11 +181,13 @@ fn range(min: Option<String>, max: Option<String>) -> String {
 
 /// The question for a field; `prefix` names the list element.
 pub(crate) fn field_question(field: &Field, channel: Channel, path: &str, prefix: &str) -> Value {
-    let example = field
-        .question
-        .example
-        .as_ref()
-        .map(|text| accept(field, channel, &json!(text)).unwrap_or_else(|_| json!(text)));
+    let example = field.question.example.as_ref().map(|text| {
+        // Shown to people, who should not have to learn a date format.
+        if let (FieldType::Date { .. }, Some(day)) = (&field.kind, wording::date(text)) {
+            return json!(german::date(day));
+        }
+        accept(field, channel, &json!(text)).unwrap_or_else(|_| json!(text))
+    });
     let mut question = json!({
         "field": path,
         "type": type_name(field, channel),
