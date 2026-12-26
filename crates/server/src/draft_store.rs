@@ -62,6 +62,8 @@ pub(crate) enum Origin {
     /// The language model, on behalf of the citizen.
     Assistant,
     Caseworker,
+    /// The server, from a register.
+    Register,
 }
 
 /// One input as the citizen reads it.

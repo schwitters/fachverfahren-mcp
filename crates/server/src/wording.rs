@@ -104,6 +104,25 @@ const DOUBTS: [&str; 33] = [
     "aber",
 ];
 
+/// What people say before a number.
+const NUMBER_INTRODUCTIONS: [&str; 15] = [
+    "es",
+    "das",
+    "sind",
+    "ist",
+    "hat",
+    "waren",
+    "etwa",
+    "rund",
+    "circa",
+    "ca",
+    "ungefähr",
+    "genau",
+    "insgesamt",
+    "zusammen",
+    "fläche",
+];
+
 /// The same for numbers.
 const NUMBER_DOUBTS: [&str; 16] = [
     "paar",
@@ -161,6 +180,12 @@ pub(crate) fn amount_word(word: &str) -> Option<String> {
     };
     let whole = || number_word(word).map(|number| number.to_string());
     halves.map(str::to_owned).or_else(whole)
+}
+
+/// Whether a number after this word is what the person was asked for, and not
+/// part of a name such as `Lange Gasse 9`.
+pub(crate) fn introduces_number(word: &str) -> bool {
+    NUMBER_INTRODUCTIONS.contains(&word)
 }
 
 pub(crate) fn is_number_doubt(word: &str) -> bool {

@@ -41,6 +41,7 @@ td.answer { min-width: 11rem; }
 .answer { font-weight: 600; overflow-wrap: anywhere; }
 .origin { white-space: nowrap; }
 .origin.assistant::before { content: "● "; color: var(--main); }
+.origin.register::before { content: "◆ "; color: var(--main); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 @media (max-width: 600px) {
   thead { position: absolute; clip-path: inset(50%); }

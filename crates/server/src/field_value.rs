@@ -161,6 +161,23 @@ fn number(text: &str, original: &Value) -> Option<String> {
     (!grouped).then(|| text.to_owned())
 }
 
+/// Whether a text is clearly a quantity, not a name with a number: it names the
+/// unit, or nothing but the number.
+pub(crate) fn is_clearly_measured(field: &Field, text: &str) -> bool {
+    let FieldType::Quantity { unit, .. } = &field.kind else {
+        return false;
+    };
+    let words = || text.split_whitespace();
+    let is_digit = |c: char| c.is_ascii_digit() || ".,".contains(c);
+    let names_unit =
+        words().any(|word| german::is_name_of(word.trim_start_matches(is_digit), unit));
+    let introduces = |word: &str| {
+        let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+        word.chars().all(is_digit) || wording::introduces_number(&word.to_lowercase())
+    };
+    names_unit || words().all(introduces)
+}
+
 /// `100 m²` or `Das waren 4.321,50 Euro.`, if nothing casts doubt on it.
 fn measured(text: &str, unit: &Unit) -> Option<String> {
     let words: Vec<&str> = text.split_whitespace().collect();

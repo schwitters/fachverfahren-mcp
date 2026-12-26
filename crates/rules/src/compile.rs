@@ -6,6 +6,7 @@ use fachverfahren_expr::{Expression, MODULES, Syntax, Type, dates};
 
 use crate::error::{Problem, Problems};
 use crate::field_type::{Resolved, TypeResolver, parse_date};
+use crate::from_model;
 use crate::input::Input;
 use crate::law_text::LawText;
 use crate::ruleset::{
@@ -295,6 +296,7 @@ fn declare(source: &Source, problems: &mut Problems) -> Declarations {
     types.check_named(problems);
     let mut scope = Scope::new(source.uses.clone());
     let inputs = declare_inputs(source, &types, &mut scope, problems);
+    from_model::check(&inputs, problems);
 
     let mut parameters = BTreeMap::new();
     for (name, spec) in source.parameters.iter() {

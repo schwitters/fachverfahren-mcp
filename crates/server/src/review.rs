@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::ASK_THE_PERSON;
-use crate::assumptions::{self, Assumption, telling_words};
+use crate::assumptions::{self, Assumption, Basis, telling_words};
 use crate::case_store::Case;
 use crate::merge::merge;
 use crate::tool_error::{ErrorCode, ToolError};
@@ -82,9 +82,13 @@ pub(crate) fn question(review: &Review, assumed: &[Assumption<'_>]) -> Map<Strin
 
 /// What was understood, and what is assumed beyond that.
 fn told(assumed: &[Assumption<'_>]) -> String {
-    let parts = [("Ich habe verstanden", true), ("Ich gehe davon aus", false)];
-    let parts = parts.into_iter().filter_map(|(start, is_understood)| {
-        let sentences = assumptions::sentences(assumed, is_understood);
+    let parts = [
+        ("Ich habe verstanden", Basis::Understood),
+        ("Ich habe nachgesehen", Basis::Found),
+        ("Ich gehe davon aus", Basis::NotGiven),
+    ];
+    let parts = parts.into_iter().filter_map(|(start, basis)| {
+        let sentences = assumptions::sentences(assumed, basis);
         (!sentences.is_empty()).then(|| format!("{start}: {}", sentences.join(" ")))
     });
     parts.collect::<Vec<_>>().join(" ")
@@ -124,6 +128,7 @@ pub(crate) fn take(
             }
             // From now on it is what the person entered.
             case.inputs.understood.remove(path);
+            case.inputs.found.remove(path);
             // The person may have named one of several wrong assumptions.
             Review::Open
         }

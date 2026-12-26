@@ -171,6 +171,27 @@ fn outputs_deadlines_and_questions() {
 }
 
 #[test]
+fn links_to_the_model() {
+    assert_refused(&[
+        (
+            "    synonyms: [Gehalt]\n",
+            "    synonyms: [Gehalt]\n    from_model: { attribute: Person.einkommen }\n",
+            &["inputs.einkommen.from_model", "identifies: Person"],
+        ),
+        (
+            "    synonyms: [Gehalt]\n",
+            "    synonyms: [Gehalt]\n    from_model: { attribute: einkommen }\n",
+            &["inputs.einkommen.from_model", "Object.attribute"],
+        ),
+        (
+            "    synonyms: [Gehalt]\n",
+            "    synonyms: [Gehalt]\n    identifies: Person\n",
+            &["inputs.einkommen.identifies", "text", "no input is taken"],
+        ),
+    ]);
+}
+
+#[test]
 fn inputs() {
     assert_refused(&[
         (

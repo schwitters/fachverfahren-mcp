@@ -1,0 +1,14 @@
+# Semantisches Modell: die Dinge, von denen Regelsätze Angaben beziehen
+#
+# Regelsätze nennen nur Objekte und Merkmale von hier. Woher ein Wert kommt,
+# steht in einer Anbindung, also einer weiteren Datei in diesem Ordner.
+
+language: semantic-model/1
+
+objects:
+  Grundstueck:
+    description: Ein Flurstück, wie es im Liegenschaftskataster steht
+    attributes:
+      gemarkung: { type: text, description: Name der Gemarkung }
+      flurstueck: { type: text, description: "Flurstücksnummer, etwa 185/3" }
+      flaeche: { type: quantity, unit: m2, description: Amtliche Fläche }

@@ -6,6 +6,7 @@ use fachverfahren_expr::{Element, MissingInput, Value};
 
 use crate::error::Problems;
 use crate::field_type::{FieldType, Resolved, TypeResolver};
+use crate::from_model::FromModel;
 use crate::from_text::FromText;
 use crate::source::{Channel, FieldSpec, Origin, TypeSpec};
 
@@ -39,6 +40,10 @@ pub struct Field {
     pub empty_means: Option<String>,
     /// How it is found in free text, if at all.
     pub from_text: Option<FromText>,
+    /// Where a register holds it, if any does.
+    pub from_model: Option<FromModel>,
+    /// The kind of object of the semantic model this text tells apart.
+    pub identifies: Option<String>,
 }
 
 /// An input that is a list of objects.
@@ -213,6 +218,8 @@ impl Field {
             default,
             empty_means: spec.empty_means.clone(),
             from_text,
+            from_model: FromModel::compile(spec, location, problems),
+            identifies: spec.identifies.clone(),
         };
         if let (Some(example), Some(channel)) = (&spec.example, spec.channel.first()) {
             let place = format!("{location}.example");

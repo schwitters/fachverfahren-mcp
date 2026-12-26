@@ -9,7 +9,8 @@ use std::sync::Arc;
 
 use fachverfahren_rules::{Catalog, Ruleset};
 use fachverfahren_server::{
-    AuditLog, CaseStore, Evaluator, MCP_PATH, ServiceCatalog, Services, app, approval_app,
+    AuditLog, CaseStore, Evaluator, MCP_PATH, Registers, ServiceCatalog, Services, app,
+    approval_app,
 };
 
 /// Address to listen on, e.g. `127.0.0.1:8750`.
@@ -18,6 +19,9 @@ const DEFAULT_LISTEN: &str = "127.0.0.1:8750";
 /// Directory whose `*.yaml` files are the rulesets.
 const RULESETS_VARIABLE: &str = "FACHVERFAHREN_RULESETS";
 const DEFAULT_RULESETS: &str = "doc";
+/// Directory with the semantic model and the registers bound to it.
+const MODEL_VARIABLE: &str = "FACHVERFAHREN_MODEL";
+const DEFAULT_MODEL: &str = "model";
 /// Database file for cases; created if it does not exist.
 const DATABASE_VARIABLE: &str = "FACHVERFAHREN_DATABASE";
 const DEFAULT_DATABASE: &str = "fachverfahren.db";
@@ -39,6 +43,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .unwrap_or_else(|_| format!("http://127.0.0.1:{}", approval_address.port()));
     let rulesets = env::var_os(RULESETS_VARIABLE).unwrap_or_else(|| DEFAULT_RULESETS.into());
     let rulesets = load_rulesets(Path::new(&rulesets))?;
+    let model = env::var_os(MODEL_VARIABLE).unwrap_or_else(|| DEFAULT_MODEL.into());
+    let registers = load_registers(Path::new(&model), &rulesets)?;
     let database = env::var_os(DATABASE_VARIABLE).unwrap_or_else(|| DEFAULT_DATABASE.into());
     let store = CaseStore::open(Path::new(&database))?;
     let log = env::var_os(LOG_VARIABLE).unwrap_or_else(|| DEFAULT_LOG.into());
@@ -49,7 +55,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
         audit: Arc::new(audit),
         today: || chrono::Local::now().date_naive(),
         now: chrono::Utc::now,
-        evaluator: Arc::new(Evaluator::new(ServiceCatalog::new(rulesets), store)),
+        evaluator: Arc::new(Evaluator::new(
+            ServiceCatalog::new(rulesets),
+            store,
+            registers,
+        )),
         approval_url: approval_url.trim_end_matches('/').into(),
     };
 
@@ -86,6 +96,24 @@ fn load_rulesets(directory: &Path) -> Result<Vec<Ruleset>, Box<dyn Error>> {
         return Err(format!("{place}: no usable ruleset").into());
     }
     Ok(catalog.rulesets)
+}
+
+/// Loads the registers. One that is missing is reported and left out: the
+/// server then asks for what it could have looked up.
+fn load_registers(directory: &Path, rulesets: &[Ruleset]) -> Result<Registers, Box<dyn Error>> {
+    let place = format!("{MODEL_VARIABLE}={}", directory.display());
+    let registers = Registers::load(directory).map_err(|error| format!("{place}: {error}"))?;
+    for (path, error) in &registers.refused {
+        eprintln!("refused {}: {error}", path.display());
+    }
+    for (title, objects) in registers.overview() {
+        eprintln!("loaded {title}, {objects} objects");
+    }
+    for ruleset in rulesets {
+        let checked = registers.check(ruleset);
+        checked.map_err(|error| format!("{place}: {}: {error}", ruleset.version()))?;
+    }
+    Ok(registers)
 }
 
 async fn shutdown_requested() {

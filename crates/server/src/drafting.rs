@@ -173,7 +173,13 @@ fn entries(ruleset: &Ruleset, inputs: &CaseInputs) -> Vec<Entry> {
         match input {
             Input::Field(field) => {
                 let stored = inputs.fields.get(&field.name);
-                entries.extend(stored.and_then(|stored| entry("", field, stored)));
+                let mut entry = stored.and_then(|stored| entry("", field, stored));
+                if let Some(entry) = &mut entry
+                    && inputs.found.contains_key(&field.name)
+                {
+                    entry.origin = Origin::Register;
+                }
+                entries.extend(entry);
             }
             Input::List(list) => add_list(&mut entries, list, inputs),
         }

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use chrono::{DateTime, NaiveDate};
 use fachverfahren_rules::{Field, Input, Ruleset};
-use fachverfahren_server::{Caller, CaseStore, Evaluator, Request, ServiceCatalog};
+use fachverfahren_server::{Caller, CaseStore, Evaluator, Registers, Request, ServiceCatalog};
 use serde_json::{Map, Value, json};
 
 const SERVICE: &str = "calw.hundesteuer";
@@ -93,6 +93,7 @@ fn every_test_case_is_reached_step_by_step() {
     let evaluator = Evaluator::new(
         ServiceCatalog::new(vec![ruleset.clone()]),
         CaseStore::in_memory().unwrap(),
+        Registers::default(),
     );
     let tests = source["tests"].as_array().unwrap();
     assert_eq!(tests.len(), 23);

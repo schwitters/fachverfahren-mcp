@@ -15,11 +15,13 @@ use crate::caller::Caller;
 use crate::case_inputs::{CaseInputs, Stored};
 use crate::case_store::{Case, CaseStore, StoredCase};
 use crate::choice::{self, Choice};
-use crate::consensus::{self, Verdict};
+use crate::consensus::Verdict;
 use crate::coverage;
 use crate::drafting;
 use crate::field_value;
+use crate::lookup::{self, Instead};
 use crate::merge::{Merged, merge};
+use crate::register_file::Registers;
 use crate::review::{self, Review};
 use crate::services::ServiceCatalog;
 use crate::tool_error::{ErrorCode, ToolError};
@@ -64,13 +66,19 @@ pub struct Request<'a> {
 pub struct Evaluator {
     pub(crate) services: ServiceCatalog,
     pub(crate) store: CaseStore,
+    registers: Registers,
 }
 
 impl Evaluator {
-    /// Combines the rulesets with a store for cases.
+    /// Combines the rulesets with a store for cases and registers to look
+    /// inputs up in.
     #[must_use]
-    pub fn new(services: ServiceCatalog, store: CaseStore) -> Self {
-        Self { services, store }
+    pub fn new(services: ServiceCatalog, store: CaseStore, registers: Registers) -> Self {
+        Self {
+            services,
+            store,
+            registers,
+        }
     }
 
     /// Merges the changes into the case and returns the next answer, or the
@@ -184,7 +192,7 @@ impl Evaluator {
         // The person answers what the version that applies to the case asked.
         let change = |case: &mut Case| {
             let current = self.version(newest, case, today).unwrap_or(newest);
-            apply(current, case, request, first, today)
+            apply((&self.registers, current), case, request, first, today)
         };
         let updated = self
             .store
@@ -266,7 +274,7 @@ impl Evaluator {
         case: &Case,
     ) -> Result<Map<String, Value>, ToolError> {
         let inputs = restore(ruleset, &case.inputs);
-        let verdict = consensus::evaluate(ruleset, &case.inputs)
+        let verdict = lookup::evaluate(&self.registers, ruleset, &case.inputs)
             .map_err(|error| not_computable(ruleset, &error))?;
         let length_of = |list: &str| inputs.list_length(list);
         let mut answer = match &verdict {
@@ -288,6 +296,9 @@ impl Evaluator {
             answer = review::question(&case.review, &assumed);
         }
         assumptions::add(&mut answer, &assumed);
+        let sources = (&self.registers, ruleset);
+        lookup::tell_not_found(&mut answer, sources, &case.inputs, &verdict);
+        lookup::explain(&mut answer, &case.inputs);
         answer.insert("inputs_so_far".to_owned(), json!(visible));
         answer.insert("version".to_owned(), json!(ruleset.version()));
         Ok(answer)
@@ -497,7 +508,14 @@ fn is_not_covered(
     // `Eine Kopie meines Reisepasses` is about a copy.
     begins_with.into_iter().flatten().any(|said| {
         coverage::names_other_matter(ruleset, said)
-            && !understand(ruleset, &mut Case::default(), said, false, today)
+            && !understand(
+                // An address says nothing about the matter.
+                (&Registers::default(), ruleset),
+                &mut Case::default(),
+                said,
+                false,
+                today,
+            )
     })
 }
 
@@ -512,15 +530,16 @@ fn asked_for_service(candidates: &[&Ruleset], case_id: &str, today: NaiveDate) -
 /// Applies one call to a case; `first` is what the person wrote before the
 /// server asked for the service.
 fn apply(
-    ruleset: &Ruleset,
+    rules: (&Registers, &Ruleset),
     case: &mut Case,
     request: &Request<'_>,
     first: Option<&str>,
     today: NaiveDate,
 ) -> Merged {
+    let (registers, ruleset) = rules;
     case.as_of = request.as_of.or(case.as_of);
     let channel = request.caller.channel();
-    let asked = asked(ruleset, case, channel);
+    let asked = asked(rules, case, channel);
     let element = match &asked {
         Some(Asked::Input(missing)) => missing.element.as_ref(),
         Some(Asked::Assumptions) | None => None,
@@ -551,9 +570,10 @@ fn apply(
     }
     if channel == Channel::Citizen {
         for text in first.into_iter().flatten() {
-            understand(ruleset, case, text, false, today);
+            understand(rules, case, text, false, today);
         }
     }
+    lookup::fill(registers, ruleset, case, today);
     let corrected = !labels(ruleset, case).is_superset(&before);
     if corrected && !matches!(case.review, Review::Confirmed(_)) {
         case.review = Review::Open;
@@ -561,29 +581,41 @@ fn apply(
     // The answer comes last: these are the person's words, whereas
     // models sometimes repeat them in the inputs with a mistake.
     if let Some(answer) = answer {
-        let refused = match &asked {
-            Some(Asked::Input(missing)) => {
-                take_answer(ruleset, (channel, today), case, missing, answer)
-            }
-            // Their answer was about the assumption just corrected.
-            Some(Asked::Assumptions) if corrected => None,
-            Some(Asked::Assumptions) => {
-                let is_about_one = matches!(case.review, Review::Wrong(_));
-                let text = answer.as_str().filter(|_| !is_about_one);
-                if text.is_some_and(|text| understand(ruleset, case, text, true, today)) {
-                    case.review = Review::Open;
-                    None
-                } else {
-                    review::take(ruleset, case, answer, today)
-                }
-            }
-            // Models send corrections in both arguments now and then.
-            None if !request.changes.is_empty() => None,
-            None => Some(nothing_asked(answer)),
-        };
+        let refused = answer_asked(rules, case, request, (asked, corrected), answer, today);
         merged.refused = refused.or(merged.refused);
+        lookup::fill(registers, ruleset, case, today);
     }
     merged
+}
+
+/// Applies the answer to the last question; returns why it was refused.
+fn answer_asked(
+    rules: (&Registers, &Ruleset),
+    case: &mut Case,
+    request: &Request<'_>,
+    (asked, corrected): (Option<Asked>, bool),
+    answer: &Value,
+    today: NaiveDate,
+) -> Option<ToolError> {
+    let channel = request.caller.channel();
+    match &asked {
+        Some(Asked::Input(missing)) => take_answer(rules, (channel, today), case, missing, answer),
+        // Their answer was about the assumption just corrected.
+        Some(Asked::Assumptions) if corrected => None,
+        Some(Asked::Assumptions) => {
+            let is_about_one = matches!(case.review, Review::Wrong(_));
+            let text = answer.as_str().filter(|_| !is_about_one);
+            if text.is_some_and(|text| understand(rules, case, text, true, today)) {
+                case.review = Review::Open;
+                None
+            } else {
+                review::take(rules.1, case, answer, today)
+            }
+        }
+        // Models send corrections in both arguments now and then.
+        None if !request.changes.is_empty() => None,
+        None => Some(nothing_asked(answer)),
+    }
 }
 
 /// The assumptions of a case in words, to notice when one is corrected.
@@ -613,13 +645,15 @@ fn enter(
         .filter(|(value, path)| inputs.value(path) == *value)
         .map(|(_, path)| path);
     inputs.understood = kept.collect();
+    let understood = &inputs.understood;
+    inputs.found.retain(|path, _| understood.contains(path));
     merged
 }
 
 /// Looks for further inputs in the person's words; returns whether there are
 /// any. Only inputs not given yet are added, unless `may_replace` is set.
 fn understand(
-    ruleset: &Ruleset,
+    (registers, ruleset): (&Registers, &Ruleset),
     case: &mut Case,
     text: &str,
     may_replace: bool,
@@ -637,7 +671,8 @@ fn understand(
         None,
         today,
     );
-    let mut has_any = false;
+    let inputs_so_far = &mut case.inputs;
+    let mut has_any = lookup::mention(registers, ruleset, inputs_so_far, text, may_replace);
     for (path, value) in inputs {
         if case.inputs.value(&path) == Some(value) {
             case.inputs.understood.insert(path);
@@ -656,18 +691,29 @@ fn understand(
 
 /// Takes the answer to a question about an input; returns why it was refused.
 fn take_answer(
-    ruleset: &Ruleset,
+    rules: (&Registers, &Ruleset),
     (channel, today): (Channel, NaiveDate),
     case: &mut Case,
     missing: &MissingInput,
     answer: &Value,
 ) -> Option<ToolError> {
+    let (registers, ruleset) = rules;
     let path = missing.to_string();
     let list = missing
         .element
         .as_ref()
         .map(|element| element.list.as_str());
     let field = find_field(ruleset, list, &missing.name);
+    if let Some(field) = field
+        && lookup::is_about_object(registers, field)
+    {
+        return lookup::take(registers, ruleset, case, (field, answer), today);
+    }
+    match lookup::instead_of_value(rules, &mut case.inputs, missing, answer) {
+        Instead::Value => {}
+        Instead::Object => return None,
+        Instead::Refused(error) => return Some(error),
+    }
     let text = answer.as_str().filter(|_| channel == Channel::Citizen);
     let mut wording = None;
     if let (Some(field), Some(text)) = (field, text)
@@ -692,7 +738,7 @@ fn take_answer(
         case.inputs.understood.insert(path.clone());
     }
     if let Some(text) = text {
-        understand(ruleset, case, text, false, today);
+        understand(rules, case, text, false, today);
     }
     // `Geboren am 1.5.2020, bei uns seit 1.7.2020` answers both questions.
     refused.filter(|_| case.inputs.value(&path) == before)
@@ -730,8 +776,12 @@ enum Asked {
 }
 
 /// The last question follows from the case, so it need not be stored.
-fn asked(ruleset: &Ruleset, case: &Case, channel: Channel) -> Option<Asked> {
-    let outcome = match consensus::evaluate(ruleset, &case.inputs).ok()? {
+fn asked(
+    (registers, ruleset): (&Registers, &Ruleset),
+    case: &Case,
+    channel: Channel,
+) -> Option<Asked> {
+    let outcome = match lookup::evaluate(registers, ruleset, &case.inputs).ok()? {
         Verdict::Settled(outcome) => outcome,
         Verdict::DependsOn(field) => return Some(Asked::Input(field)),
     };

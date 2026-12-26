@@ -6,6 +6,8 @@ use fachverfahren_rules::Channel;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::lookup::Finding;
+
 /// Longest accepted list; bounds the work a single call can cause.
 pub(crate) const MAX_LIST_LENGTH: usize = 50;
 
@@ -104,6 +106,13 @@ pub(crate) struct CaseInputs {
     /// Paths whose question was repeated because of an unknown wording.
     #[serde(default)]
     pub(crate) asked_again: BTreeSet<String>,
+    /// Where values the server took from a register come from, by path. They
+    /// are in `understood` as well, until the person enters something else.
+    #[serde(default)]
+    pub(crate) found: BTreeMap<String, Finding>,
+    /// Paths the person does not want to or cannot say anything about.
+    #[serde(default)]
+    pub(crate) skipped: BTreeSet<String>,
 }
 
 impl CaseInputs {

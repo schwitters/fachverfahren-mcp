@@ -18,11 +18,14 @@ mod drafting;
 mod evaluator;
 mod field_value;
 mod german;
+mod lookup;
 mod mcp;
 mod merge;
 
 mod period;
 mod records;
+mod register;
+mod register_file;
 mod review;
 mod services;
 mod tool_error;
@@ -42,6 +45,7 @@ pub use audit::AuditLog;
 pub use caller::{CASEWORKER_CODE, CITIZEN_CODE, Caller};
 pub use case_store::{CaseStore, StoreError};
 pub use evaluator::{Evaluator, Request};
+pub use register_file::{RegisterError, Registers};
 pub use services::ServiceCatalog;
 
 /// Path under which the MCP endpoint is served.

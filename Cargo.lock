@@ -269,6 +269,7 @@ dependencies = [
  "axum",
  "chrono",
  "fachverfahren-expr",
+ "fachverfahren-import",
  "fachverfahren-rules",
  "rmcp",
  "rusqlite",

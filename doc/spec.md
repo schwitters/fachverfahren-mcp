@@ -24,7 +24,7 @@ Erfolgsmaß: Von 20 festgelegten Dialogen zur Hundesteuer führt das kleine Mode
 
 ## 2 Architektur
 
-Der Server besteht aus neun Komponenten. Jede hat genau eine Aufgabe und lässt sich einzeln testen.
+Der Server besteht aus zehn Komponenten. Jede hat genau eine Aufgabe und lässt sich einzeln testen.
 
 | Komponente | Aufgabe | Vorschlag für den Prototyp |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ Der Server besteht aus neun Komponenten. Jede hat genau eine Aufgabe und lässt 
 | Lader und Prüfer | liest Regelsätze, prüft sie gegen das Schema, führt ihre Testfälle aus | beim Start; ein Regelsatz mit rotem Test wird nicht geladen |
 | Ausdrucksmaschine | rechnet Zahlen und Daten | eigener Parser, Dezimalzahlen, kein `eval` |
 | Regelauswerter | wertet einen Regelsatz mit Angaben aus | bedarfsgesteuert: fragt nur nach Angaben, die das Ergebnis braucht |
+| Registersuche | findet Angaben in lokalen Kopien von Registern | semantisches Modell und Anbindungen als YAML, siehe Abschnitt 14 |
 | Fallspeicher | hält Fälle, Entwürfe und freigegebene Anträge | SQLite |
 | Rechteprüfung | Code zu Rolle und Kanal, Rechte je Objektart und Feld | vor jedem Werkzeugaufruf |
 | MCP-Schicht | die neun Werkzeuge | offizielles Rust-SDK für MCP, Transport Streamable HTTP |
@@ -193,6 +194,27 @@ haltung_ende:
 - Zulässig ist `from_text` für `date`, ganze Zahlen, Listen und `enum` mit `match_text`, jeweils nur im Kanal `citizen`.
 
 Der Server übernimmt nur Eindeutiges. Zwei Rassen, zwei verschiedene Zahlen, Verneinungen und Wörter wie „vielleicht“ führen dazu, dass er wie sonst fragt. Felder einer Liste findet er nur, wenn sie genau ein Element hat. Auch in Antworten sucht er nach weiteren Angaben, überschreibt dabei aber nichts, was schon eingetragen ist. Alles so Verstandene lässt er vor dem ersten Ergebnis bestätigen (Abschnitt 6). Steht ein Signalwort ohne Datum da („mein Hund ist gestorben“), fragt er vor dem Ergebnis nach dem Tag.
+
+### Angaben aus Registern
+
+Manche Angaben kennt ein Register besser als die Person, etwa die Fläche ihres Grundstücks. Der Regelsatz nennt dafür ein Merkmal des semantischen Modells (Abschnitt 14), nie das Register selbst:
+
+```yaml
+lage:
+  type: text
+  identifies: Grundstueck
+  question: Wo liegt das Grundstück? …
+flaeche:
+  type: quantity
+  unit: m2
+  from_model:
+    attribute: Grundstueck.flaeche
+    note: Bei einer Eigentumswohnung zählt nur Ihr Anteil an der Fläche.
+```
+
+- `from_model` steht zusätzlich zur Frage. Ohne Register fragt der Server wie sonst nach dem Wert.
+- `identifies` kennzeichnet den Text, aus dem hervorgeht, welches Objekt gemeint ist. Je Objekt gibt es genau eine solche Angabe. Die Regeln verwenden sie nicht.
+- `note` bekommt die Person zu lesen, wenn sie den gefundenen Wert bestätigt.
 
 ### Zeitangaben
 
@@ -835,7 +857,7 @@ Grundlage der Fachregeln ist die Satzung über die Erhebung der Hundesteuer der 
 
 ## 13 Import von Geodaten
 
-`crates/import` ist ein eigenes Programm. Es holt Objekte mit ihrer Lage aus einer Quelle und legt sie in einer lokalen Datei ab. Im Betrieb braucht niemand mehr die Quelle. Es ist noch nicht an den Server angebunden.
+`crates/import` ist ein eigenes Programm. Es holt Objekte mit ihrer Lage aus einer Quelle und legt sie in einer lokalen Datei ab. Im Betrieb braucht niemand mehr die Quelle. Wie der Server die Datei nutzt, steht in Abschnitt 14.
 
 `cargo run -p fachverfahren-import -- imports/kataster-calw.yaml data/kataster-calw.gpkg`
 
@@ -862,3 +884,45 @@ Die Zieldatei ist ein GeoPackage, also eine SQLite-Datei nach offenem Standard. 
 Die Datei wird erst ersetzt, wenn alles gelesen ist. Der Import bricht ab, wenn der Dienst weniger Objekte liefert als er nennt, ein Feld fehlt, ein Schlüssel doppelt ist oder die Koordinaten in einem anderen System stehen. Er braucht `curl`.
 
 Kataster Calw, Stand 26.12.2026: 17.446 Flurstücke, 14.493 Lagebezeichnungen, 31.530 Zuordnungen. Alle 7.389 Adressen mit Hausnummer führen zu genau einem Flurstück. Angaben zu Eigentum enthält das offene Kataster nicht. Umriss und amtliche Fläche weichen teils voneinander ab, bei 79 Flurstücken um mehr als 20 Prozent; maßgeblich ist `flaeche`.
+
+## 14 Semantisches Modell und Register
+
+Register und andere Drittsysteme werden auf ein kleines Modell abgebildet. Regelsätze kennen nur das Modell. So lässt sich eine Quelle austauschen, ohne einen Regelsatz zu ändern.
+
+| Schicht | Datei | Inhalt |
+| --- | --- | --- |
+| Modell | `model/model.yaml` | Objekte und ihre Merkmale mit Typ und Einheit, bisher `Grundstueck` mit `gemarkung`, `flurstueck`, `flaeche` |
+| Anbindung | weitere Dateien in `model/`, etwa `kataster-calw.yaml` | welches Feld der Quelle welches Merkmal ist und wonach gesucht wird |
+| Regelsatz | `doc/*.yaml` | `from_model` und `identifies`, siehe Abschnitt 3 |
+
+Das Verzeichnis nennt `FACHVERFAHREN_MODEL` (Vorgabe `model`). Der Server liest beim Start die lokale Datei aus dem Import (Abschnitt 13) in den Speicher und öffnet sie nur lesend. Fehlt sie oder passt sie nicht zur Anbindung, meldet er das und fragt wie ohne Register. Verlangt ein Regelsatz ein Merkmal, das es im Modell nicht oder nur mit anderer Einheit gibt, startet der Server nicht. Je Objekt gibt es höchstens ein Register.
+
+| Schlüssel der Anbindung | Bedeutung |
+| --- | --- |
+| `register` | `title` für die Person und `file`, relativ zur Anbindung |
+| `object`, `layer`, `attributes` | Objekt im Modell, Objektart in der Datei, Merkmal zu Feld |
+| `statement` | Satz über das Gefundene, mit `{found}` und Merkmalen in Klammern |
+| `find_by[].layer`, `name`, `number` | ein Name und eine Nummer, etwa Straße und Hausnummer |
+| `through` | Objektart, die das Gesuchte mit dem Objekt verknüpft |
+| `endings` | abgekürzte Wortenden, etwa `str` für `strasse` |
+| `cues` | Wörter, die eine Nummer ankündigen. Gibt es welche, gilt eine Nummer im Fließtext nur mit ihnen |
+| `skip` | Wörter, die zwischen Name und Nummer stehen dürfen |
+
+Ablauf bei der Grundsteuer:
+
+1. Der Server sucht erst, wenn das Ergebnis die Fläche braucht, bei bekanntem Messbetrag also nie.
+2. Eine Adresse oder ein Flurstück im ersten Satz („mein Haus am Marktplatz 9“) nimmt er auf. Sonst fragt er nach der Lage.
+3. Wer die Lage nicht nennt, wird nach der Fläche gefragt. Wer gleich die Fläche nennt, wird nicht mehr gefragt.
+4. Findet er nichts, fragt er einmal nach, danach nach der Fläche. Passen mehrere Flurstücke, nennt er sie zur Auswahl.
+5. Vor dem Ergebnis bestätigt die Person die Fläche: „Ich habe nachgesehen: Zu ‚Marktplatz 9‘ gehört das Flurstück …“. Widerspricht sie, zählt ihre Angabe. Nennt sie eine andere Adresse, sucht der Server neu.
+6. Die Herleitung nennt Register, Stand und Quellenvermerk. Im Entwurf ist die Herkunft „Register“.
+
+Die Suche macht der Server, nicht das Modell. Sie verlässt den Rechner nicht, und das Protokoll enthält wie sonst nur Feldnamen. Bei 3.000 zufällig gewählten Adressen und Flurstücken aus dem Kataster Calw fand der Server jedes Mal die richtige Fläche.
+
+Grenzen:
+
+- Gesucht wird ein einzelnes Flurstück. Gehören mehrere zu einem Grundstück, muss die Person die Summe nennen.
+- Bei einer Eigentumswohnung kennt das Kataster den Anteil nicht.
+- Hausnummern mit Buchstaben findet er nur, wenn sie im Kataster so stehen; geraten wird nicht.
+- Der Bodenrichtwert wird weiter erfragt. Die Werte aus BORIS-BW gibt es noch nicht als offenen Download.
+- Angebunden sind bisher nur Dateien aus dem Import, keine Dienste oder Datenbanken im laufenden Betrieb.

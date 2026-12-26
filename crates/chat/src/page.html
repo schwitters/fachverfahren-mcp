@@ -481,7 +481,8 @@ function showReasons(turn) {
   const list = element("ol");
   for (const step of steps) {
     const item = element("li", "", step.text + " ");
-    item.append(reference(answer.version.split("@")[0], step.legal_ref));
+    // What comes from a register rests on no provision.
+    if (step.legal_ref) item.append(reference(answer.version.split("@")[0], step.legal_ref));
     list.append(item);
   }
   if (steps.length > 0) box.append(list);

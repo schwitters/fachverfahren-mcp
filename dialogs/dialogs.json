@@ -2115,6 +2115,9 @@
       ],
       "annahmen": [
         "Ja, genau."
+      ],
+      "lage": [
+        "Das möchte ich nicht sagen."
       ]
     },
     "expect": {
@@ -2122,6 +2125,77 @@
       "status": "computed",
       "mentions": [
         "436.8"
+      ]
+    }
+  },
+  {
+    "id": "grundsteuer-adresse",
+    "start": "Wie viel Grundsteuer zahle ich für mein Haus am Marktplatz 9?",
+    "told": [
+      "grundbesitz",
+      "lage",
+      "flaeche"
+    ],
+    "replies": {
+      "grundbesitz": [
+        "Ein Haus."
+      ],
+      "messbetrag_bekannt": [
+        "Nein, den habe ich nicht."
+      ],
+      "bodenrichtwert": [
+        "200 Euro pro Quadratmeter."
+      ],
+      "ueberwiegend_wohnen": [
+        "Ja, wir wohnen dort."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ],
+      "lage": [
+        "Marktplatz 9."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "393.12"
+      ]
+    }
+  },
+  {
+    "id": "grundsteuer-flurstueck",
+    "start": "Was kostet mich die Grundsteuer für unser Haus in Hirsau?",
+    "told": [
+      "grundbesitz",
+      "flaeche"
+    ],
+    "replies": {
+      "grundbesitz": [
+        "Ein Haus."
+      ],
+      "messbetrag_bekannt": [
+        "Nein, den habe ich nicht."
+      ],
+      "bodenrichtwert": [
+        "200 Euro pro Quadratmeter."
+      ],
+      "ueberwiegend_wohnen": [
+        "Ja, wir wohnen dort."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ],
+      "lage": [
+        "Das ist das Flurstück 185 in Hirsau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "1199.47"
       ]
     }
   },

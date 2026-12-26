@@ -11,8 +11,8 @@ use std::sync::Arc;
 use chrono::{DateTime, NaiveDate};
 use fachverfahren_rules::Ruleset;
 use fachverfahren_server::{
-    AuditLog, CASEWORKER_CODE, CITIZEN_CODE, CaseStore, Evaluator, ServiceCatalog, Services, app,
-    approval_app,
+    AuditLog, CASEWORKER_CODE, CITIZEN_CODE, CaseStore, Evaluator, Registers, ServiceCatalog,
+    Services, app, approval_app,
 };
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -58,7 +58,7 @@ impl Client {
             audit: Arc::new(AuditLog::open(&log_path(port)).unwrap()),
             today: || NaiveDate::from_ymd_opt(2026, 12, 25).unwrap(),
             now: || DateTime::UNIX_EPOCH,
-            evaluator: Arc::new(Evaluator::new(services, store)),
+            evaluator: Arc::new(Evaluator::new(services, store, Registers::default())),
             approval_url: "http://approval.test".into(),
         };
         let page = approval_app(services.clone());

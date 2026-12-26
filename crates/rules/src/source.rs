@@ -253,6 +253,16 @@ pub(crate) struct FieldSpec {
     pub(crate) relevant_when: Option<String>,
     pub(crate) item_label: Option<String>,
     pub(crate) from_text: Option<FromTextSpec>,
+    pub(crate) from_model: Option<FromModelSpec>,
+    pub(crate) identifies: Option<String>,
+}
+
+/// Which attribute of the semantic model holds the value.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FromModelSpec {
+    pub(crate) attribute: String,
+    pub(crate) note: Option<String>,
 }
 
 /// How the server finds an input in free text.

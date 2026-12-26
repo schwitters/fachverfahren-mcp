@@ -122,6 +122,7 @@ fn row(entry: &Entry) -> String {
     let (class, origin) = match entry.origin {
         Origin::Assistant => ("assistant", "Assistent"),
         Origin::Caseworker => ("staff", "Sachbearbeitung"),
+        Origin::Register => ("register", "Register"),
     };
     format!(
         "<tr><td>{}</td><td class=\"answer\">{}</td>\

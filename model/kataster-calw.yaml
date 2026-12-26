@@ -1,0 +1,34 @@
+# Anbindung des Liegenschaftskatasters Calw an das semantische Modell
+#
+# Die Datei entsteht mit dem Import: imports/kataster-calw.yaml. Fehlt sie,
+# fragt der Server nach der Fläche.
+
+language: register/1
+
+register:
+  title: Liegenschaftskataster
+  file: ../data/kataster-calw.gpkg    # relativ zu dieser Datei
+
+object: Grundstueck
+layer: flurstueck
+attributes:                           # Merkmal im Modell: Feld in der Datei
+  gemarkung: gemarkung
+  flurstueck: nummer
+  flaeche: flaeche
+
+# {found} ist die Adresse oder das Flurstück, nach dem gesucht wurde.
+statement: "Zu „{found}“ gehört das Flurstück {flurstueck} in der Gemarkung {gemarkung}, Fläche: {flaeche}."
+
+# Wonach gesucht werden kann: immer ein Name und eine Nummer.
+find_by:
+  - layer: adresse
+    name: strasse
+    number: hausnummer
+    through: { layer: zuordnung, from: adresse, to: objekt }
+    endings: { str: strasse, pl: platz }
+  - layer: flurstueck
+    name: gemarkung
+    number: nummer
+    # Nur mit einem dieser Wörter gilt eine Nummer im Fließtext als Flurstück.
+    cues: [Flurstück, Flurstücks, Flurstücksnummer, Flurstücknummer, Flst, Flstnr, Flurnummer, Parzelle]
+    skip: [Gemarkung, Nr, Nummer, in, der, von]

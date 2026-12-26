@@ -142,6 +142,17 @@ inputs:
     question: Wie hoch ist der Steuermessbetrag in Euro?
     example: "91.00"
     synonyms: [Steuermessbetrag, Grundsteuermessbetrag]
+  # Die Berechnung braucht nur die Fläche. Der Server fragt nach der Lage, wenn
+  # ein Register daraus die Fläche liefern kann.
+  lage:
+    type: text
+    max_length: 200
+    identifies: Grundstueck
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wo liegt das Grundstück? Nennen Sie Straße und Hausnummer oder Gemarkung und Flurstück. Wenn Sie das nicht möchten, sagen Sie einfach die Fläche in Quadratmetern.
+    example: Musterstraße 1
+    synonyms: [Adresse, Anschrift, Flurstück, Flurstücksnummer]
   flaeche:
     type: quantity
     unit: m2
@@ -152,6 +163,9 @@ inputs:
     question: Wie viele Quadratmeter hat das Grundstück? Bei einer Eigentumswohnung zählt nur Ihr Anteil am Grundstück, nicht die Wohnfläche.
     example: 500
     synonyms: [Grundstücksfläche, Quadratmeter, Grundstücksgröße]
+    from_model:
+      attribute: Grundstueck.flaeche
+      note: Gehören weitere Flurstücke dazu, fehlen sie hier. Bei einer Eigentumswohnung zählt nur Ihr Anteil an der Fläche.
   bodenrichtwert:
     type: quantity
     unit: EUR/m2

@@ -56,6 +56,14 @@ impl<'a> Subject<'a> {
         }
     }
 
+    /// What to consider about a value from a register.
+    fn note(self) -> Option<&'a str> {
+        match self {
+            Self::Field(field) => field.from_model.as_ref()?.note.as_deref(),
+            Self::List(_) => None,
+        }
+    }
+
     fn expected(self) -> String {
         let input = match self {
             Self::Field(field) => Input::Field(field.clone()),
@@ -74,6 +82,17 @@ impl<'a> Subject<'a> {
     }
 }
 
+/// Why something applies although nobody entered it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Basis {
+    /// The server took it from what the person wrote.
+    Understood,
+    /// The server took it from a register.
+    Found,
+    /// It is an optional input nobody mentioned.
+    NotGiven,
+}
+
 /// Something the person has to confirm.
 #[derive(Debug)]
 pub(crate) struct Assumption<'a> {
@@ -81,8 +100,9 @@ pub(crate) struct Assumption<'a> {
     subject: Subject<'a>,
     /// What applies, in words.
     statement: String,
-    /// Whether the server took it from what the person wrote.
-    is_understood: bool,
+    basis: Basis,
+    /// What to consider before confirming it.
+    note: Option<&'a str>,
     /// Names the list element, if there are several.
     prefix: String,
     /// How many elements the list has; 1 for a field outside of lists.
@@ -142,12 +162,9 @@ pub(crate) fn telling_words(text: &str) -> BTreeSet<String> {
 
 /// The assumptions in words. What applies to all elements of a list is said
 /// once.
-pub(crate) fn sentences(assumed: &[Assumption<'_>], is_understood: bool) -> Vec<String> {
+pub(crate) fn sentences(assumed: &[Assumption<'_>], basis: Basis) -> Vec<String> {
     let mut sentences = Vec::new();
-    for one in assumed
-        .iter()
-        .filter(|one| one.is_understood == is_understood)
-    {
+    for one in assumed.iter().filter(|one| one.basis == basis) {
         let same = assumed
             .iter()
             .filter(|other| other.assumed() == one.assumed());
@@ -158,6 +175,7 @@ pub(crate) fn sentences(assumed: &[Assumption<'_>], is_understood: bool) -> Vec<
         };
         if !sentences.contains(&sentence) {
             sentences.push(sentence);
+            sentences.extend(one.note.map(str::to_owned));
         }
     }
     sentences
@@ -166,7 +184,7 @@ pub(crate) fn sentences(assumed: &[Assumption<'_>], is_understood: bool) -> Vec<
 /// Adds the open optional inputs to a result.
 pub(crate) fn add(answer: &mut Map<String, Value>, assumed: &[Assumption<'_>]) {
     // What was understood is an input like any other once it is confirmed.
-    let open = || assumed.iter().filter(|one| !one.is_understood);
+    let open = || assumed.iter().filter(|one| one.basis == Basis::NotGiven);
     if open().count() == 0 || !drafting::is_computed(answer) {
         return;
     }
@@ -175,7 +193,7 @@ pub(crate) fn add(answer: &mut Map<String, Value>, assumed: &[Assumption<'_>]) {
     let told = format!(
         "{} Angenommen ist dabei: {}",
         told.unwrap_or_default(),
-        sentences(assumed, false).join(" ")
+        sentences(assumed, Basis::NotGiven).join(" ")
     );
     let listed: Vec<Value> = open().map(Assumption::for_the_model).collect();
     answer.insert("answer_text".to_owned(), json!(told));
@@ -218,13 +236,20 @@ fn understood<'a>(ruleset: &'a Ruleset, inputs: &CaseInputs) -> Vec<Assumption<'
         };
         if let (Some(position), Some(subject), Some(value)) =
             (position, subject, inputs.value(path))
-            && let Some(from_text) = subject.found_by()
         {
+            let finding = inputs.found.get(path);
+            let statement = match (finding, subject.found_by()) {
+                (Some(finding), _) => finding.statement.clone(),
+                (None, Some(from_text)) => from_text.statement(&german::plain(&value)),
+                (None, None) => continue,
+            };
+            let note = subject.note().filter(|_| finding.is_some());
             let one = Assumption {
                 path: path.clone(),
                 subject,
-                statement: from_text.statement(&german::plain(&value)),
-                is_understood: true,
+                statement,
+                basis: finding.map_or(Basis::Understood, |_| Basis::Found),
+                note,
                 prefix,
                 siblings: siblings.unwrap_or(1),
             };
@@ -250,7 +275,8 @@ fn not_given<'a>(ruleset: &'a Ruleset, inputs: &CaseInputs) -> Vec<Assumption<'a
         path,
         subject: Subject::Field(field),
         statement: field.empty_means.clone().unwrap_or_default(),
-        is_understood: false,
+        basis: Basis::NotGiven,
+        note: None,
         prefix,
         siblings,
     };
