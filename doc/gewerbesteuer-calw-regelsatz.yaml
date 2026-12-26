@@ -1,0 +1,320 @@
+# Gewerbesteuer der Stadt Calw als ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Hebesatzsatzung vom 24.10.2024 und des
+# Gewerbesteuergesetzes, kein Ersatz für ihren Text. Bei Abweichung gelten
+# Satzung und Gesetz. Keine Rechts- oder Steuerberatung.
+#
+# Den Steuermessbetrag setzt das Finanzamt fest, die Stadt wendet nur den
+# Hebesatz an. Ohne Messbescheid wird er hier aus dem Gewerbeertrag berechnet.
+# Nicht abgebildet sind:
+#   - Hinzurechnungen, Kürzungen und Verlustvorträge (GewStG §§ 8 bis 10a);
+#     gefragt wird nach dem Gewerbeertrag, der danach übrig bleibt
+#   - die Aufteilung auf mehrere Gemeinden (GewStG §§ 28 bis 34)
+#   - Hausgewerbe (GewStG § 11 Abs. 3)
+#   - die Anrechnung auf die Einkommensteuer (EStG § 35)
+#   - Gewerbesteuer für Jahre vor 2025
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.gewerbesteuer
+  title: Satzung über die Erhebung der Grundsteuer und Gewerbesteuer (Hebesatzsatzung), Gewerbesteuer
+  name: Gewerbesteuer Calw
+  examples:
+    - Wie viel Gewerbesteuer zahlt mein Betrieb?
+    - Wann sind die Vorauszahlungen zur Gewerbesteuer fällig?
+    - Zahlen Freiberufler Gewerbesteuer?
+  summary: >
+    Wie viel Gewerbesteuer ein Betrieb in Calw im Jahr zahlt, aus dem
+    Gewerbeertrag oder dem Steuermessbetrag; nicht, was eine Gewerbeanmeldung
+    kostet
+  shared_words: [Hebesatz, Messbetrag, Messbescheid]
+  own_words: [Gewerbesteuer, Gewerbeertrag, Gewerbebetrieb, Firma, GmbH, Unternehmen]
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2024-10-24
+  valid_from: 2025-01-01
+  valid_to: null
+  legal_basis:
+    - GemO BW § 4
+    - KAG BW §§ 2, 9
+    - GewStG §§ 1, 4, 16
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: gewerbesteuer-calw-satzung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  gewerbesteuer:
+    legal_ref: § 1 Abs. 2
+    description: >
+      Steuer auf den Ertrag von Gewerbebetrieben in Calw. Sie ist nicht die
+      Gebühr für die Gewerbeanmeldung und nicht die Einkommensteuer.
+    synonyms: [Steuer für Gewerbe]
+  gewerbesteuerhebesatz:
+    legal_ref: § 2 Nr. 2
+    description: >
+      Prozentsatz, mit dem die Stadt den Steuermessbetrag vervielfacht. Für die
+      Gewerbesteuer beträgt er 410 Prozent.
+    synonyms: [Hebesatz der Gewerbesteuer]
+  gewerbeertrag:
+    legal_ref: „GewStG § 11“ Abs. 1
+    description: >
+      Gewinn des Betriebs nach den Hinzurechnungen und Kürzungen des
+      Gewerbesteuergesetzes. Er wird auf volle 100 Euro abgerundet. Er ist nicht
+      der Umsatz.
+    synonyms: [Gewinn, Ertrag, Umsatz]
+  freibetrag:
+    legal_ref: „GewStG § 11“ Abs. 1
+    description: >
+      24.500 Euro bei Einzelunternehmen und Personengesellschaften, 5.000 Euro
+      bei bestimmten Vereinen und Betrieben der öffentlichen Hand. Eine GmbH, UG
+      oder AG hat keinen Freibetrag.
+    synonyms: [Gewerbesteuerfreibetrag]
+  gewerbesteuermessbetrag:
+    legal_ref: „GewStG § 11“ Abs. 1, 2, „GewStG § 14“
+    description: >
+      Betrag, den das Finanzamt festsetzt und auf den die Stadt ihren Hebesatz
+      anwendet: 3,5 Prozent des Gewerbeertrags nach Abzug des Freibetrags. Er ist
+      noch nicht die Steuer.
+    synonyms: [Gewerbesteuermessbescheid, Steuermesszahl der Gewerbesteuer]
+  vorauszahlung:
+    legal_ref: „GewStG § 19“ Abs. 1, 2, 5
+    description: >
+      Abschlag auf die Gewerbesteuer am 15. Februar, 15. Mai, 15. August und
+      15. November, je ein Viertel der letzten Jahressteuer. Beträge unter 50 Euro
+      setzt die Stadt nicht fest.
+    synonyms: [Vorauszahlungen, Gewerbesteuervorauszahlung, Abschlag]
+  freier_beruf:
+    legal_ref: § 1 Abs. 2
+    description: >
+      Gewerbesteuer zahlen nur Gewerbebetriebe. Freie Berufe wie Ärztinnen,
+      Anwälte oder Journalistinnen zahlen sie in der Regel nicht. Ob eine
+      Tätigkeit ein freier Beruf ist, entscheidet das Finanzamt.
+    synonyms: [Freiberufler, Freiberuflerin, freie Berufe, freiberuflich]
+  zerlegung:
+    legal_ref: „GewStG § 28“ Abs. 1, „GewStG § 4“ Abs. 1
+    description: >
+      Hat ein Betrieb Betriebsstätten in mehreren Gemeinden, teilt das Finanzamt
+      den Steuermessbetrag auf. Calw besteuert nur den eigenen Anteil.
+    synonyms: [Zerlegungsanteil, mehrere Betriebsstätten, Filialen]
+
+# ---------------------------------------------------------------------------
+types:
+  rechtsform:
+    type: enum
+    values: [person_oder_personengesellschaft, kapitalgesellschaft, verein_oder_oeffentlich]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        person_oder_personengesellschaft: [Einzelunternehmen oder Personengesellschaft, Einzelunternehmen, Einzelunternehmer, Einzelunternehmerin, Personengesellschaft, GbR, OHG, KG, GmbH & Co. KG, Kleinunternehmer, Kleinunternehmerin, Selbstständig, eingetragener Kaufmann, eingetragene Kauffrau]
+        kapitalgesellschaft: ["GmbH, UG oder AG", GmbH, UG, AG, Kapitalgesellschaft, Aktiengesellschaft, Unternehmergesellschaft, haftungsbeschränkte UG]
+        verein_oder_oeffentlich: [Verein oder Betrieb der öffentlichen Hand, Verein, eingetragener Verein, Betrieb der öffentlichen Hand]
+
+inputs:
+  messbetrag_bekannt:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Haben Sie den Gewerbesteuermessbescheid des Finanzamts zur Hand? Wenn nicht, geht es auch ohne ihn.
+    example: true
+    synonyms: [Messbescheid vorhanden]
+  messbetrag:
+    type: amount
+    min: 0
+    max: 1000000000
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie hoch ist der Steuermessbetrag in Euro? Bei Betriebsstätten in mehreren Gemeinden zählt der Anteil für Calw.
+    example: 1942
+    synonyms: [Steuermessbetrag, Gewerbesteuermessbetrag, Zerlegungsanteil]
+  rechtsform:
+    type: rechtsform
+    origin: register
+    channel: [citizen, caseworker]
+    question: Welche Rechtsform hat der Betrieb, zum Beispiel Einzelunternehmen, GbR oder GmbH?
+    example: Einzelunternehmen
+    synonyms: [Unternehmensform, Gesellschaftsform]
+    from_text:
+      statement: "Rechtsform: {}."
+  gewerbeertrag:
+    type: amount
+    min: 0
+    max: 100000000000
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie hoch ist der Gewerbeertrag im Jahr in Euro? Das ist der Gewinn nach den Hinzurechnungen und Kürzungen des Gewerbesteuergesetzes, nicht der Umsatz.
+    example: 80000
+    synonyms: [Gewinn, Ertrag]
+  nur_in_calw:
+    type: bool
+    optional: true
+    default: true
+    empty_means: Der Betrieb hat nur in Calw Betriebsstätten.
+    relevant_when: not messbetrag_bekannt
+    origin: register
+    channel: [citizen, caseworker]
+    question: Hat der Betrieb nur in Calw Betriebsstätten?
+    example: true
+    synonyms: [Betriebsstätte, Filiale, Standort]
+
+# ---------------------------------------------------------------------------
+parameters:
+  hebesatz:          { type: number, value: 410, legal_ref: § 2 Nr. 2 }                    # v. H.
+  messzahl:          { type: number, value: "3.5", legal_ref: „GewStG § 11“ Abs. 2 }       # Prozent
+  mindestvorauszahlung: { type: amount, value: 50, legal_ref: „GewStG § 19“ Abs. 5 }
+
+tables:
+  freibetraege:
+    legal_ref: „GewStG § 11“ Abs. 1
+    result: amount
+    axes:
+      - { name: rechtsform, type: rechtsform, match: exact, keys: [person_oder_personengesellschaft, kapitalgesellschaft, verein_oder_oeffentlich] }
+    cells: [24500, 0, 5000]
+
+# ---------------------------------------------------------------------------
+rules:
+  abgerundeter_ertrag:
+    legal_ref: „GewStG § 11“ Abs. 1
+    type: amount
+    value: floor(gewerbeertrag / 100) * 100
+
+  ertrag_nach_freibetrag:
+    legal_ref: „GewStG § 11“ Abs. 1
+    type: amount
+    value: max(abgerundeter_ertrag - lookup(freibetraege, rechtsform), 0 EUR)
+
+  steuermessbetrag:
+    legal_ref: „GewStG § 11“ Abs. 1, 2
+    type: amount
+    value: if(messbetrag_bekannt, messbetrag, floor(ertrag_nach_freibetrag * messzahl / 100))
+
+  jahressteuer:
+    legal_ref: § 2 Nr. 2
+    type: amount
+    value: round(steuermessbetrag * hebesatz / 100, 2)
+
+  vorauszahlung:
+    legal_ref: „GewStG § 19“ Abs. 2, 5
+    type: amount
+    value: if(floor(jahressteuer / 4) >= mindestvorauszahlung, floor(jahressteuer / 4), 0 EUR)
+
+  hinweis:
+    legal_ref: „GewStG § 19“ Abs. 1, 5
+    type: text
+    value: >
+      if(vorauszahlung > 0 EUR,
+      "Vorauszahlungen sind am 15. Februar, 15. Mai, 15. August und 15. November fällig.",
+      "Vorauszahlungen setzt die Stadt bei diesem Betrag nicht fest.")
+
+outputs:
+  result:
+    - jahressteuer
+  derived:
+    - steuermessbetrag
+    - vorauszahlung
+  answer_template: >
+    Die Gewerbesteuer beträgt {jahressteuer} Euro im Jahr. {hinweis}
+    Das ist eine unverbindliche Auskunft. Verbindlich sind der Messbescheid des
+    Finanzamts und der Steuerbescheid der Stadt.
+
+explanation:
+  - legal_ref: „GewStG § 11“ Abs. 1
+    applies_when: not messbetrag_bekannt and lookup(freibetraege, rechtsform) > 0 EUR
+    text: >
+      Der Gewerbeertrag wird auf {abgerundeter_ertrag} Euro abgerundet. Nach dem Freibetrag von {lookup(freibetraege, rechtsform)} Euro bleiben {ertrag_nach_freibetrag} Euro.
+  - legal_ref: „GewStG § 11“ Abs. 1
+    applies_when: not messbetrag_bekannt and lookup(freibetraege, rechtsform) = 0 EUR
+    text: >
+      Der Gewerbeertrag wird auf {abgerundeter_ertrag} Euro abgerundet. Für diese Rechtsform gibt es keinen Freibetrag.
+  - legal_ref: „GewStG § 11“ Abs. 2
+    applies_when: not messbetrag_bekannt
+    text: Davon {messzahl} Prozent ergeben einen Steuermessbetrag von {steuermessbetrag} Euro.
+  - legal_ref: § 2 Nr. 2
+    text: >
+      Auf den Steuermessbetrag von {steuermessbetrag} Euro wendet die Stadt den Hebesatz von {hebesatz} Prozent an. Das sind {jahressteuer} Euro.
+  - legal_ref: „GewStG § 19“ Abs. 2, 5
+    applies_when: vorauszahlung > 0 EUR
+    text: Eine Vorauszahlung ist ein Viertel davon, auf volle Euro abgerundet {vorauszahlung} Euro.
+
+deadlines:
+  abschlusszahlung:
+    legal_ref: „GewStG § 20“ Abs. 2
+    from_event: bekanntgabe_gewerbesteuerbescheid
+    duration: 1 month
+    note: Für den Teil der Steuer, der über die Vorauszahlungen hinausgeht.
+
+human_decision:
+  fields: []
+  steps:
+    - Ob eine Tätigkeit ein Gewerbe oder ein freier Beruf ist, entscheidet das Finanzamt
+    - Festsetzung und Zerlegung des Steuermessbetrags durch das Finanzamt („GewStG § 14“, „GewStG § 28“)
+    - Anpassung der Vorauszahlungen („GewStG § 19“ Abs. 3)
+
+open_questions:
+  # Ohne Annahme: Der Server gibt dann kein Ergebnis aus.
+  - id: W1
+    legal_ref: „GewStG § 28“ Abs. 1
+    question: >
+      Welcher Teil des Steuermessbetrags entfällt auf Calw? Bei Betriebsstätten
+      in mehreren Gemeinden teilt das Finanzamt ihn auf. Mit dem Anteil für Calw
+      lässt sich die Steuer berechnen.
+    affects: [jahressteuer]
+    applies_when: not messbetrag_bekannt and not nur_in_calw
+  - id: W2
+    legal_ref: § 3
+    question: Gelten die Hebesätze der Satzung vom 24.10.2024 noch?
+    affects: [jahressteuer]
+    assumption: Die Hebesätze der veröffentlichten Satzung gelten weiter.
+  - id: W3
+    legal_ref: „GewStG § 11“ Abs. 1
+    question: Hat der Verein oder öffentliche Betrieb den Freibetrag von 5.000 Euro?
+    affects: [jahressteuer]
+    applies_when: not messbetrag_bekannt and rechtsform = "verein_oder_oeffentlich"
+    assumption: Der Freibetrag von 5.000 Euro gilt.
+  - id: W4
+    legal_ref: „GewStG § 14“
+    question: Wie wird der Steuermessbetrag gerundet? Das Gesetz sagt dazu nichts.
+    affects: [jahressteuer]
+    applies_when: not messbetrag_bekannt
+    assumption: Er wird auf volle Euro abgerundet, wie es die Gewerbesteuer-Richtlinien vorsehen.
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: W01
+    title: Einzelunternehmen, im Wortlaut der Person
+    channel: citizen
+    inputs: { messbetrag_bekannt: false, rechtsform: Einzelunternehmen, gewerbeertrag: 80000 }
+    expected: { status: computed, jahressteuer: "7962.20", steuermessbetrag: 1942, vorauszahlung: 1990 }
+  - id: W02
+    title: GmbH ohne Freibetrag
+    channel: citizen
+    inputs: { messbetrag_bekannt: false, rechtsform: GmbH, gewerbeertrag: 50000 }
+    expected: { status: computed, jahressteuer: 7175, steuermessbetrag: 1750, vorauszahlung: 1793 }
+  - id: W03
+    title: Unter dem Freibetrag fällt keine Steuer an
+    inputs: { messbetrag_bekannt: false, rechtsform: person_oder_personengesellschaft, gewerbeertrag: 24599 }
+    expected: { status: computed, jahressteuer: 0, vorauszahlung: 0 }
+  - id: W04
+    title: Der Ertrag wird auf volle 100 Euro abgerundet
+    inputs: { messbetrag_bekannt: false, rechtsform: kapitalgesellschaft, gewerbeertrag: "10099.99" }
+    expected: { status: computed, abgerundeter_ertrag: 10000, steuermessbetrag: 350, jahressteuer: 1435 }
+  - id: W05
+    title: Vorauszahlungen unter 50 Euro werden nicht festgesetzt
+    inputs: { messbetrag_bekannt: true, messbetrag: 48 }
+    expected: { status: computed, jahressteuer: "196.80", vorauszahlung: 0, hinweis: Vorauszahlungen setzt die Stadt bei diesem Betrag nicht fest. }
+  - id: W06
+    title: Messbetrag aus dem Bescheid
+    channel: citizen
+    inputs: { messbetrag_bekannt: true, messbetrag: 49 }
+    expected: { status: computed, jahressteuer: "200.90", vorauszahlung: 50 }
+  - id: W07
+    title: Mit Betriebsstätten in anderen Gemeinden
+    inputs: { messbetrag_bekannt: false, rechtsform: kapitalgesellschaft, gewerbeertrag: 50000, nur_in_calw: false }
+    expected: { status: interpretation_open }
+  - id: W08
+    title: Verein mit Freibetrag
+    inputs: { messbetrag_bekannt: false, rechtsform: verein_oder_oeffentlich, gewerbeertrag: 15000 }
+    expected: { status: computed, steuermessbetrag: 350, jahressteuer: 1435 }
+  - id: W09
+    title: Ohne Gewerbeertrag kein Ergebnis
+    inputs: { messbetrag_bekannt: false, rechtsform: kapitalgesellschaft }
+    expected: { status: inputs_missing, field: gewerbeertrag }

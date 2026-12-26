@@ -16,6 +16,7 @@ pub struct FromText {
     statement: String,
     cues: Vec<String>,
     unless: Vec<String>,
+    several_wordings: bool,
 }
 
 impl FromText {
@@ -30,6 +31,7 @@ impl FromText {
             statement,
             cues,
             unless,
+            several_wordings,
         } = spec.from_text.as_ref()?;
         if statement.matches(PLACEHOLDER).count() != 1 {
             problems.add(&place, "`statement` needs `{}` exactly once");
@@ -61,7 +63,15 @@ impl FromText {
             statement: statement.clone(),
             cues: comparable(cues),
             unless: comparable(unless),
+            several_wordings: *several_wordings,
         })
+    }
+
+    /// Whether different wordings of the same value may stand for one thing:
+    /// `mein Haus … das Grundstück`. Two breeds, however, are two dogs.
+    #[must_use]
+    pub fn allows_several_wordings(&self) -> bool {
+        self.several_wordings
     }
 
     /// Tells the person what was understood.

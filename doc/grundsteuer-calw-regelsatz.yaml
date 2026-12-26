@@ -1,0 +1,371 @@
+# Grundsteuer der Stadt Calw als ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Hebesatzsatzung vom 24.10.2024 und des
+# Landesgrundsteuergesetzes, kein Ersatz für ihren Text. Bei Abweichung gelten
+# Satzung und Gesetz. Keine Rechtsberatung.
+#
+# Den Steuermessbetrag setzt das Finanzamt fest, die Stadt wendet nur den
+# Hebesatz an. Ohne Messbescheid wird er hier für Grundstücke überschlagen.
+# Nicht abgebildet sind:
+#   - der Ertragswert land- und forstwirtschaftlicher Betriebe
+#   - Befreiungen und Erlass (LGrStG §§ 4 bis 9, 56 bis 58)
+#   - ein niedrigerer Wert nach Gutachten (LGrStG § 38 Abs. 4)
+#   - Vergünstigungen nur für einen Teil des Grundstücks
+#   - Grundsteuer für Jahre vor 2025
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.grundsteuer
+  title: Satzung über die Erhebung der Grundsteuer und Gewerbesteuer (Hebesatzsatzung), Grundsteuer
+  name: Grundsteuer Calw
+  examples:
+    - Wie viel Grundsteuer zahle ich für mein Haus?
+    - Wann ist die Grundsteuer fällig?
+    - Was ist ein Hebesatz?
+  summary: >
+    Wie viel Grundsteuer im Jahr für ein Haus, eine Wohnung, ein anderes
+    Grundstück oder einen land- und forstwirtschaftlichen Betrieb anfällt
+  shared_words: [Hebesatz, Messbetrag, Messbescheid]
+  own_words: [Grundsteuer, Grundstück, Wohnung, Einfamilienhaus, Bodenrichtwert]
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2024-10-24
+  valid_from: 2025-01-01
+  valid_to: null
+  legal_basis:
+    - GemO BW § 4
+    - KAG BW §§ 2, 9
+    - LGrStG BW §§ 1, 50, 52
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: grundsteuer-calw-satzung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  grundsteuer:
+    legal_ref: § 1 Abs. 1
+    description: >
+      Jährliche Steuer auf Grundbesitz in Calw. In Baden-Württemberg zählt nur
+      der Wert des Bodens, nicht der des Gebäudes. Sie ist nicht die
+      Grunderwerbsteuer, die beim Kauf anfällt.
+    synonyms: [Grundsteuer B, Grundsteuer A, Grundbesitzabgaben]
+  hebesatz:
+    legal_ref: § 2 Nr. 1
+    description: >
+      Prozentsatz, mit dem die Stadt den Steuermessbetrag vervielfacht. Er
+      beträgt 480 Prozent für Grundstücke (Grundsteuer B) und 495 Prozent für
+      Betriebe der Land- und Forstwirtschaft (Grundsteuer A).
+    synonyms: [Hebesätze, Grundsteuerhebesatz]
+  steuermessbetrag:
+    legal_ref: „LGrStG § 39“
+    description: >
+      Betrag, den das Finanzamt festsetzt und auf den die Stadt ihren Hebesatz
+      anwendet. Er steht im Grundsteuermessbescheid. Er ist nicht der
+      Grundsteuerwert und noch nicht die Steuer.
+    synonyms: [Messbetrag, Grundsteuermessbetrag, Messbescheid, Grundsteuermessbescheid]
+  grundsteuerwert:
+    legal_ref: „LGrStG § 38“ Abs. 1, „LGrStG § 16“ Abs. 1
+    description: >
+      Fläche des Grundstücks mal Bodenrichtwert, auf volle hundert Euro
+      abgerundet. Das Gebäude zählt nicht mit. Festgestellt wird er vom
+      Finanzamt im Grundsteuerwertbescheid.
+    synonyms: [Einheitswert, Grundstückswert, Grundsteuerwertbescheid]
+  bodenrichtwert:
+    legal_ref: „LGrStG § 38“ Abs. 1, 2, „LGrStG § 15“ Abs. 3
+    description: >
+      Durchschnittlicher Wert des Bodens je Quadratmeter in einer Zone, den der
+      Gutachterausschuss ermittelt. Für die Grundsteuer zählt der Wert vom
+      1. Januar 2022, nicht der neueste.
+    synonyms: [Bodenwert, Quadratmeterpreis, Richtwert]
+  wohnzwecke:
+    legal_ref: „LGrStG § 40“ Abs. 3
+    description: >
+      Überwiegend zum Wohnen dient ein Grundstück, wenn die Wohnfläche größer
+      ist als die übrige Nutzfläche. Dann sinkt die Steuermesszahl um 30
+      Prozent. Für unbebaute Grundstücke gilt das nicht.
+    synonyms: [Wohnnutzung, Wohngrundstück, Ermäßigung für Wohnen]
+  steuerschuldner:
+    legal_ref: „LGrStG § 10“
+    description: >
+      Wem das Grundstück bei der Feststellung des Grundsteuerwerts zugerechnet
+      wird, in der Regel dem Eigentümer oder der Eigentümerin. Mehrere haften
+      gemeinsam. Mietende zahlen sie allenfalls über ihre Nebenkosten.
+    synonyms: [Eigentümer, Eigentümerin, Mieter, Mieterin, Miteigentümer]
+  faelligkeit_der_grundsteuer:
+    legal_ref: „LGrStG § 52“ Abs. 1, § 4
+    description: >
+      Je ein Viertel am 15. Februar, 15. Mai, 15. August und 15. November. Bis
+      30 Euro im Jahr je die Hälfte am 15. Februar und 15. August, bis 15 Euro
+      alles am 15. August.
+    synonyms: [Fälligkeit, Zahlungstermine, Raten, Kleinbetrag, Kleinbeträge]
+  jahreszahlung:
+    legal_ref: „LGrStG § 52“ Abs. 3
+    description: >
+      Auf Antrag wird die Grundsteuer einmal im Jahr am 1. Juli gezahlt. Der
+      Antrag muss bis zum 30. September des Vorjahres gestellt sein.
+    synonyms: [Jahreszahler, jährliche Zahlung, einmal im Jahr zahlen]
+
+# ---------------------------------------------------------------------------
+types:
+  grundbesitz:
+    type: enum
+    values: [grundstueck, land_und_forstwirtschaft]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        grundstueck: [Haus oder anderes Grundstück, Grundstück, Haus, Wohnhaus, Einfamilienhaus, Reihenhaus, Doppelhaushälfte, Mehrfamilienhaus, Wohnung, Eigentumswohnung, Bauplatz, Baugrundstück, Garage]
+        land_und_forstwirtschaft: [Betrieb der Land- und Forstwirtschaft, Land- und Forstwirtschaft, Landwirtschaft, Bauernhof, Acker, Wald, Wiese, Weide, Streuobstwiese, landwirtschaftlicher Betrieb, landwirtschaftliche Fläche]
+
+inputs:
+  grundbesitz:
+    type: grundbesitz
+    origin: register
+    channel: [citizen, caseworker]
+    question: Geht es um ein Haus, eine Wohnung oder ein anderes Grundstück oder um Land- und Forstwirtschaft?
+    example: Haus
+    synonyms: [Grundstücksart, Art des Grundbesitzes]
+    from_text:
+      statement: "Art des Grundbesitzes: {}."
+      several_wordings: true      # "mein Haus … das Grundstück" meint dasselbe
+  messbetrag_bekannt:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Haben Sie den Grundsteuermessbescheid des Finanzamts zur Hand? Wenn nicht, geht es auch ohne ihn.
+    example: true
+    synonyms: [Messbescheid vorhanden]
+  messbetrag:
+    type: amount
+    min: 0
+    max: 10000000
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie hoch ist der Steuermessbetrag in Euro?
+    example: "91.00"
+    synonyms: [Steuermessbetrag, Grundsteuermessbetrag]
+  flaeche:
+    type: quantity
+    unit: m2
+    min: 1
+    max: 10000000
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Quadratmeter hat das Grundstück? Bei einer Eigentumswohnung zählt nur Ihr Anteil am Grundstück, nicht die Wohnfläche.
+    example: 500
+    synonyms: [Grundstücksfläche, Quadratmeter, Grundstücksgröße]
+  bodenrichtwert:
+    type: quantity
+    unit: EUR/m2
+    min: 0
+    max: 100000
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie hoch war der Bodenrichtwert am 1. Januar 2022 in Euro je Quadratmeter? Er steht im Grundsteuerwertbescheid des Finanzamts.
+    example: 200
+    synonyms: [Richtwert, Bodenwert]
+  ueberwiegend_wohnen:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Dient das Grundstück überwiegend zum Wohnen?
+    example: true
+    synonyms: [Wohnnutzung, Wohnzwecke]
+  gefoerderter_wohnraum:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Das Grundstück ist kein geförderter Wohnraum und gehört keiner begünstigten Wohnungsbaugesellschaft oder Genossenschaft.
+    relevant_when: grundbesitz = "grundstueck" and not messbetrag_bekannt
+    origin: register
+    channel: [citizen, caseworker]
+    question: Ist das Grundstück geförderter Wohnraum, oder gehört es einer begünstigten Wohnungsbaugesellschaft oder Genossenschaft?
+    example: false
+    synonyms: [Sozialwohnung, sozialer Wohnungsbau, Genossenschaft]
+  kulturdenkmal:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Auf dem Grundstück steht kein Kulturdenkmal.
+    relevant_when: grundbesitz = "grundstueck" and not messbetrag_bekannt
+    origin: register
+    channel: [citizen, caseworker]
+    question: Steht auf dem Grundstück ein Kulturdenkmal?
+    example: false
+    synonyms: [Denkmal, Denkmalschutz, denkmalgeschützt]
+
+# ---------------------------------------------------------------------------
+parameters:
+  hebesatz_a:             { type: number, value: 495, legal_ref: § 2 Nr. 1 }              # v. H.
+  hebesatz_b:             { type: number, value: 480, legal_ref: § 2 Nr. 1 }              # v. H.
+  messzahl_grundstuecke:  { type: number, value: "1.30", legal_ref: „LGrStG § 40“ Abs. 2 }  # Promille
+  ermaessigung_wohnen:    { type: number, value: 30, legal_ref: „LGrStG § 40“ Abs. 3 }    # Prozent
+  ermaessigung_gefoerdert: { type: number, value: 25, legal_ref: „LGrStG § 40“ Abs. 4 }   # Prozent, ebenso Abs. 5
+  ermaessigung_denkmal:   { type: number, value: 10, legal_ref: „LGrStG § 40“ Abs. 6 }    # Prozent
+
+# ---------------------------------------------------------------------------
+rules:
+  # Die Abrundung nennt das Gesetz in § 16 bei der Fortschreibung.
+  grundsteuerwert:
+    legal_ref: „LGrStG § 38“ Abs. 1, „LGrStG § 16“ Abs. 1
+    type: amount
+    value: floor(flaeche * bodenrichtwert / 100) * 100
+
+  ermaessigung:
+    legal_ref: „LGrStG § 40“ Abs. 3, 4, 5, 6, 7
+    type: number
+    value: >
+      if(ueberwiegend_wohnen, ermaessigung_wohnen, 0)
+      + if(gefoerderter_wohnraum, ermaessigung_gefoerdert, 0)
+      + if(kulturdenkmal, ermaessigung_denkmal, 0)
+
+  steuermesszahl:
+    legal_ref: „LGrStG § 40“ Abs. 2, 7
+    type: number
+    value: messzahl_grundstuecke * (100 - ermaessigung) / 100
+
+  steuermessbetrag:
+    legal_ref: „LGrStG § 39“
+    type: amount
+    value: if(messbetrag_bekannt, messbetrag, round(grundsteuerwert * steuermesszahl / 1000, 2))
+
+  hebesatz:
+    legal_ref: § 2 Nr. 1
+    type: number
+    value: if(grundbesitz = "grundstueck", hebesatz_b, hebesatz_a)
+
+  jahressteuer:
+    legal_ref: § 2 Nr. 1
+    type: amount
+    value: round(hebesatz * steuermessbetrag / 100, 2)
+
+  zahlungstermine:
+    legal_ref: „LGrStG § 52“ Abs. 1, § 4
+    type: text
+    value: >
+      if(jahressteuer <= 15 EUR, "Sie ist als Ganzes am 15. August fällig.",
+      if(jahressteuer <= 30 EUR, "Sie ist je zur Hälfte am 15. Februar und 15. August fällig.",
+      "Sie ist je zu einem Viertel am 15. Februar, 15. Mai, 15. August und 15. November fällig."))
+
+  rate:
+    legal_ref: „LGrStG § 52“ Abs. 1, § 4
+    type: amount
+    value: >
+      round(jahressteuer / if(jahressteuer <= 15 EUR, 1, if(jahressteuer <= 30 EUR, 2, 4)), 2)
+
+outputs:
+  result:
+    - jahressteuer
+  derived:
+    - steuermessbetrag
+    - hebesatz
+    - rate
+  answer_template: >
+    Die Grundsteuer beträgt {jahressteuer} Euro im Jahr. {zahlungstermine}
+    Das ist eine unverbindliche Auskunft. Verbindlich sind der Messbescheid des
+    Finanzamts und der Steuerbescheid der Stadt.
+
+explanation:
+  - legal_ref: „LGrStG § 38“ Abs. 1
+    applies_when: not messbetrag_bekannt
+    text: >
+      {flaeche} Quadratmeter zu je {bodenrichtwert} Euro ergeben, auf volle hundert Euro abgerundet, einen Grundsteuerwert von {grundsteuerwert} Euro.
+  - legal_ref: „LGrStG § 40“ Abs. 2, 7
+    applies_when: not messbetrag_bekannt and ermaessigung = 0
+    text: Die Steuermesszahl für Grundstücke beträgt {steuermesszahl} Promille.
+  - legal_ref: „LGrStG § 40“ Abs. 2, 3, 4, 5, 6, 7
+    applies_when: not messbetrag_bekannt and ermaessigung > 0
+    text: >
+      Die Steuermesszahl von {messzahl_grundstuecke} Promille wird um {ermaessigung} Prozent ermäßigt, auf {steuermesszahl} Promille.
+  - legal_ref: „LGrStG § 39“
+    applies_when: not messbetrag_bekannt
+    text: Daraus ergibt sich ein Steuermessbetrag von {steuermessbetrag} Euro.
+  - legal_ref: § 2 Nr. 1
+    text: >
+      Auf den Steuermessbetrag von {steuermessbetrag} Euro wendet die Stadt den Hebesatz von {hebesatz} Prozent an. Das sind {jahressteuer} Euro.
+  - legal_ref: „LGrStG § 52“ Abs. 1, § 4
+    applies_when: jahressteuer > 15 EUR
+    text: Eine Rate beträgt rund {rate} Euro.
+
+deadlines:
+  antrag_auf_jahreszahlung:
+    legal_ref: „LGrStG § 52“ Abs. 3
+    annual: 09-30
+    note: Nur, wenn die Grundsteuer ab dem Folgejahr einmal jährlich am 1. Juli gezahlt werden soll.
+  anzeige_bei_wegfall_der_ermaessigung:
+    legal_ref: „LGrStG § 44“ Abs. 2, 3
+    annual: 03-31
+    note: An das Finanzamt, wenn im Vorjahr die Voraussetzungen einer Ermäßigung weggefallen sind, etwa das überwiegende Wohnen.
+
+human_decision:
+  fields: []
+  steps:
+    - Festsetzung von Grundsteuerwert und Steuermessbetrag durch das Finanzamt
+    - Befreiung, Erlass oder ein niedrigerer Wert nach Gutachten („LGrStG § 38“ Abs. 4)
+    - Jeder Grundsteuerbescheid
+
+open_questions:
+  # Ohne Annahme: Der Server gibt dann kein Ergebnis aus.
+  - id: G1
+    legal_ref: „LGrStG § 39“, „LGrStG § 40“ Abs. 1
+    question: >
+      Wie hoch ist der Steuermessbetrag des land- und forstwirtschaftlichen
+      Betriebs? Er hängt vom Ertragswert ab, den das Finanzamt ermittelt. Mit dem
+      Betrag aus dem Grundsteuermessbescheid lässt sich die Steuer berechnen.
+    affects: [jahressteuer]
+    applies_when: grundbesitz = "land_und_forstwirtschaft" and not messbetrag_bekannt
+  - id: G2
+    legal_ref: § 3
+    question: Gelten die Hebesätze der Satzung vom 24.10.2024 noch?
+    affects: [jahressteuer]
+    assumption: Die Hebesätze der veröffentlichten Satzung gelten weiter.
+  - id: G3
+    legal_ref: „LGrStG § 39“
+    question: Wie wird der Steuermessbetrag gerundet? Das Gesetz sagt dazu nichts.
+    affects: [jahressteuer]
+    applies_when: grundbesitz = "grundstueck" and not messbetrag_bekannt
+    assumption: Er wird auf volle Cent gerundet.
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: G01
+    title: Wohnhaus ohne Messbescheid, im Wortlaut der Person
+    channel: citizen
+    inputs: { grundbesitz: Einfamilienhaus, messbetrag_bekannt: false, flaeche: 500, bodenrichtwert: 200, ueberwiegend_wohnen: true }
+    expected: { status: computed, jahressteuer: "436.80", steuermessbetrag: 91, hebesatz: 480, rate: "109.20" }
+  - id: G02
+    title: Messbetrag aus dem Bescheid
+    channel: citizen
+    inputs: { grundbesitz: Haus, messbetrag_bekannt: true, messbetrag: "84.17" }
+    expected: { status: computed, jahressteuer: "404.02" }
+  - id: G03
+    title: Unbebaut oder gewerblich, ohne Ermäßigung, abgerundeter Wert
+    inputs: { grundbesitz: grundstueck, messbetrag_bekannt: false, flaeche: 333, bodenrichtwert: 185, ueberwiegend_wohnen: false }
+    expected: { status: computed, grundsteuerwert: 61600, steuermesszahl: "1.3", steuermessbetrag: "80.08", jahressteuer: "384.38" }
+  - id: G04
+    title: Ermäßigungen werden addiert
+    inputs: { grundbesitz: grundstueck, messbetrag_bekannt: false, flaeche: 1000, bodenrichtwert: 100, ueberwiegend_wohnen: true, gefoerderter_wohnraum: true, kulturdenkmal: true }
+    expected: { status: computed, ermaessigung: 65, steuermesszahl: "0.455", steuermessbetrag: "45.50", jahressteuer: "218.40" }
+  - id: G05
+    title: Land- und Forstwirtschaft mit Messbetrag
+    inputs: { grundbesitz: land_und_forstwirtschaft, messbetrag_bekannt: true, messbetrag: 20 }
+    expected: { status: computed, jahressteuer: 99, hebesatz: 495 }
+  - id: G06
+    title: Land- und Forstwirtschaft ohne Messbetrag
+    channel: citizen
+    inputs: { grundbesitz: Acker, messbetrag_bekannt: false }
+    expected: { status: interpretation_open }
+  - id: G07
+    title: Kleinbetrag bis 15 Euro, einmal im Jahr
+    inputs: { grundbesitz: land_und_forstwirtschaft, messbetrag_bekannt: true, messbetrag: "3.03" }
+    expected: { status: computed, jahressteuer: 15, zahlungstermine: Sie ist als Ganzes am 15. August fällig., rate: 15 }
+  - id: G08
+    title: Kleinbetrag bis 30 Euro, zwei Raten
+    inputs: { grundbesitz: grundstueck, messbetrag_bekannt: true, messbetrag: "6.25" }
+    expected: { status: computed, jahressteuer: 30, zahlungstermine: Sie ist je zur Hälfte am 15. Februar und 15. August fällig., rate: 15 }
+  - id: G09
+    title: Knapp über 30 Euro, vier Raten
+    inputs: { grundbesitz: grundstueck, messbetrag_bekannt: true, messbetrag: "6.26" }
+    expected: { status: computed, jahressteuer: "30.05", rate: "7.51" }
+  - id: G10
+    title: Ohne Bodenrichtwert kein Ergebnis
+    inputs: { grundbesitz: grundstueck, messbetrag_bekannt: false, flaeche: 500 }
+    expected: { status: inputs_missing, field: bodenrichtwert }

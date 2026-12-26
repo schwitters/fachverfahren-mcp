@@ -81,6 +81,7 @@ struct Text<'a> {
 }
 
 /// A wording of `match_text` in a text.
+#[derive(Clone)]
 struct Wording {
     range: Range<usize>,
     text: String,
@@ -411,6 +412,12 @@ impl<'a> Text<'a> {
     fn wording(&self, match_text: &MatchText, from_text: &FromText) -> Option<Wording> {
         let mut found = self.wordings(match_text);
         found.dedup_by(|one, other| comparable_text(&one.text) == comparable_text(&other.text));
+        if from_text.allows_several_wordings() {
+            let first = found.first().cloned()?;
+            let value = match_text.find(&first.text);
+            found.retain(|one| match_text.find(&one.text) != value);
+            found.push(first);
+        }
         let one = found.pop().filter(|_| found.is_empty())?;
         let start = one.range.start;
         let sentence = self.segment(start, End::Sentence);

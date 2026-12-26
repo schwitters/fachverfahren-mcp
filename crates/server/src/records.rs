@@ -9,9 +9,13 @@ use fachverfahren_rules::{Passage, Ruleset, Section, Term, comparable_text};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::choice;
 use crate::german;
 use crate::services::ServiceCatalog;
 use crate::tool_error::{ErrorCode, ToolError};
+
+/// A reference in words is short; more would only cost time.
+const MAX_REFERENCE_WORDS: usize = 20;
 
 /// Shorter words match by accident in longer ones.
 const MIN_WORD_LENGTH: usize = 4;
@@ -298,7 +302,8 @@ pub(crate) fn law(ruleset: &Ruleset, legal_ref: Option<&str>) -> Option<Value> {
 }
 
 /// Explains a reference such as `§ 5 Abs. 2`, optionally with the service in
-/// front as in `stadt.gebuehr/§ 5`. `None` if it is no reference to an
+/// front as in `stadt.gebuehr/§ 5`, or in words as in `§ 5 Abs. 2
+/// Gebührensatzung`. `None` if it is no reference to an
 /// existing place, or if several laws have such a place.
 pub(crate) fn provision_at(services: &ServiceCatalog, id: &str, today: NaiveDate) -> Option<Value> {
     let mut found = services.current(today).into_iter().filter_map(|ruleset| {
@@ -308,11 +313,55 @@ pub(crate) fn provision_at(services: &ServiceCatalog, id: &str, today: NaiveDate
         let passages = ruleset.law.as_ref()?.passages(&legal_ref).ok()?;
         Some((ruleset, passages))
     });
-    let (ruleset, passages) = found.next()?;
-    if found.next().is_some() {
-        return None;
-    }
+    let only = found.next().filter(|_| found.next().is_none());
+    let (ruleset, passages) = only.or_else(|| provision_in_words(services, id, today))?;
     Some(provision(ruleset, id, &passages, today))
+}
+
+/// Reads `§ 9 Abs. 1 der Hundesteuersatzung` or `Hundesteuersatzung § 9`.
+fn provision_in_words<'a>(
+    services: &'a ServiceCatalog,
+    id: &str,
+    today: NaiveDate,
+) -> Option<(&'a Ruleset, Vec<Passage>)> {
+    let rulesets = services.current(today);
+    let ruleset = named_ruleset(&rulesets, id)?;
+    let law = ruleset.law.as_ref()?;
+    let words: Vec<&str> = id.split_whitespace().take(MAX_REFERENCE_WORDS).collect();
+    let passages = (1..words.len()).rev().find_map(|length| {
+        let front = words.split_at_checked(length);
+        let back = words.split_at_checked(words.len().saturating_sub(length));
+        let parts = [front, back.map(|(rest, part)| (part, rest))];
+        // `§ 9 Abs. 7` must not become `§ 9`, only because it does not exist.
+        let is_complete = |rest: &[&str]| !rest.concat().contains(|c: char| c.is_ascii_digit());
+        parts
+            .into_iter()
+            .flatten()
+            .filter(|(_, rest)| is_complete(rest))
+            .find_map(|(part, _)| law.passages(&part.join(" ")).ok())
+    })?;
+    Some((ruleset, passages))
+}
+
+/// The only ruleset of which the text mentions a word no other one shares.
+fn named_ruleset<'a>(rulesets: &[&'a Ruleset], text: &str) -> Option<&'a Ruleset> {
+    let text = choice::words(text);
+    let is_named = |ruleset: &&&Ruleset| {
+        let mut names = choice::words(&ruleset.header.name);
+        names.retain(|name| name.chars().count() >= MIN_WORD_LENGTH);
+        names.extend(ruleset.header.own_words.iter().cloned());
+        names.iter().any(|name| {
+            let name = std::slice::from_ref(name);
+            let others = rulesets
+                .iter()
+                .filter(|one| one.header.id != ruleset.header.id);
+            let mut others = others.map(|one| choice::words(&one.header.name));
+            choice::mentions(&text, name) && !others.any(|other| choice::mentions(&other, name))
+        })
+    };
+    let mut found = rulesets.iter().filter(is_named);
+    let one = found.next()?;
+    found.next().is_none().then_some(*one)
 }
 
 /// All records of one kind, in the versions that apply today.

@@ -954,6 +954,35 @@ async fn a_search_that_names_a_service_stays_within_it() {
 }
 
 #[tokio::test]
+async fn a_provision_is_found_with_its_law_in_words() {
+    let client = with_all_services().await;
+    let explain = |id: &str| {
+        let arguments = json!({"entity": "provision", "id": id});
+        client.call("explain_entity", arguments)
+    };
+    let (_, exact) = explain("calw.hundesteuer/§ 9 Abs. 1").await;
+    let wanted = exact["answer_text"].as_str().unwrap();
+    assert!(wanted.contains("innerhalb eines Monats"), "{exact}");
+    for id in [
+        "§ 9 Abs. 1 Hundesteuersatzung",
+        "§ 9 Abs. 1 der Hundesteuersatzung der Stadt Calw",
+        "Hundesteuersatzung § 9 Abs. 1",
+    ] {
+        let (failed, found) = explain(id).await;
+        assert!(!failed, "{id}: {found}");
+        assert_eq!(found["answer_text"], wanted, "{id}");
+    }
+    for id in [
+        "§ 9 Abs. 1",
+        "§ 9 Abs. 7 Hundesteuersatzung",
+        "§ 99 Hundesteuersatzung",
+        "§ 9 Bauordnung",
+    ] {
+        assert!(explain(id).await.0, "{id}");
+    }
+}
+
+#[tokio::test]
 async fn a_search_among_the_wrong_kind_leads_to_the_provision() {
     let client = Client::start().await;
     let arguments = json!({"entity": "term", "search": "Steuermarke"});

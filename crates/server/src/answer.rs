@@ -13,7 +13,8 @@ use crate::records::law;
 
 /// Comes with every question, because small models tend to answer it themselves.
 pub(crate) const ASK_THE_PERSON: &str = "Hat die Person das noch nicht gesagt, stelle ihr jetzt diese Frage und \
-warte auf ihre Antwort. Beantworte sie nie selbst, auch nicht mit einer naheliegenden Annahme.";
+warte auf ihre Antwort. Beantworte sie nie selbst, auch nicht mit einer naheliegenden Annahme. \
+Schicke jede Antwort an evaluate, auch ein Nein: Der Server weiß, wie es weitergeht.";
 
 /// The same for findings, which are up to the staff.
 const ASK_THE_STAFF: &str = "Diese Feststellung trifft die Sachbearbeitung, mit der du gerade \

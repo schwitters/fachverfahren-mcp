@@ -4,7 +4,7 @@
 
 ## 1 Ziel und Abgrenzung
 
-Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es elf, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
+Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es dreizehn, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
 
 Der Prototyp zeigt vier Dinge:
 
@@ -189,6 +189,7 @@ haltung_ende:
 - `statement` sagt der Person, was verstanden wurde. `{}` steht für den Wert.
 - `cues` sind Wörter, die eine Angabe dem Feld zuordnen: bei einem Datum im selben Satz, bei einer Zahl oder Anzahl direkt daneben. Ein `enum` mit `match_text` braucht keine, dort zählen die Schreibweisen selbst.
 - `unless` nennt Wörter, neben denen die Angabe nicht klar ist, bei der Rasse etwa „Mischling“ oder „Mutter“.
+- `several_wordings: true` erlaubt mehrere Schreibweisen desselben Wertes, etwa „mein Haus“ und „das Grundstück“. Ohne diese Angabe gelten zwei verschiedene Wörter als zwei Dinge, bei Hunderassen als zwei Hunde.
 - Zulässig ist `from_text` für `date`, ganze Zahlen, Listen und `enum` mit `match_text`, jeweils nur im Kanal `citizen`.
 
 Der Server übernimmt nur Eindeutiges. Zwei Rassen, zwei verschiedene Zahlen, Verneinungen und Wörter wie „vielleicht“ führen dazu, dass er wie sonst fragt. Felder einer Liste findet er nur, wenn sie genau ein Element hat. Auch in Antworten sucht er nach weiteren Angaben, überschreibt dabei aber nichts, was schon eingetragen ist. Alles so Verstandene lässt er vor dem ersten Ergebnis bestätigen (Abschnitt 6). Steht ein Signalwort ohne Datum da („mein Hund ist gestorben“), fragt er vor dem Ergebnis nach dem Tag.
@@ -220,7 +221,7 @@ Fehlt das Jahr, zählt das letzte Mal. Lässt der Regelsatz für das Feld nur sp
 
 ### Zahlen mit Einheit
 
-Eine Zahl darf ihre Einheit tragen: „100 m²“, „50 Quadratmeter“, „4.321,50 Euro“. Der Server liest sie, wenn die Einheit zum Feld passt. „1.800“ ohne Einheit bleibt bei Flächen und Mengen unklar, denn es könnte auch 1,8 heißen; dann fragt er nach.
+Eine Zahl darf ihre Einheit tragen: „100 m²“, „50 Quadratmeter“, „4.321,50 Euro“, „200 Euro pro Quadratmeter“. Bei solchen Verhältnissen genügt auch „200 Euro“, denn den Rest nennt die Frage. Der Server liest sie, wenn die Einheit zum Feld passt. „1.800“ ohne Einheit bleibt bei Flächen und Mengen unklar, denn es könnte auch 1,8 heißen; dann fragt er nach.
 
 ### Tabellen
 
@@ -303,6 +304,8 @@ rules:
 | `calw.musikschule` | ab 01.09.2025 | 12 | monatliches Entgelt nach Unterricht, Dauer, Gruppe und Wohnort |
 | `calw.markt` | 01.08.2025 bis 2026, ab 2027 | 9 und 16 | Gebühr für einen Stand auf Wochenmarkt, Krämermärkten und Weihnachtsmarkt |
 | `calw.hallen` | ab 28.07.2021 | 15 | Miete einer Halle oder eines Saals für Feiern, Veranstaltungen, Training und Sport |
+| `calw.grundsteuer` | ab 2025 | 10 | Grundsteuer im Jahr, aus dem Messbetrag oder aus Fläche und Bodenrichtwert |
+| `calw.gewerbesteuer` | ab 2025 | 9 | Gewerbesteuer im Jahr, aus dem Messbetrag oder dem Gewerbeertrag |
 
 Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie stehen als `open_questions` im Regelsatz:
 
@@ -314,6 +317,8 @@ Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie 
 - **Musikschule:** Ob die Geschwisterermäßigung vor oder nach der Jugendförderung abgezogen wird, ist nicht geregelt; angenommen wird davor. Bei Gruppen ab fünf Personen passen Monats- und Jahresbetrag nicht zusammen; es gilt der Monatsbetrag. Wo die Tabelle für eine Gemeinde keinen Betrag nennt, gibt es kein Ergebnis. Für Gruppen ab acht Personen nennt sie in Bad Teinach-Zavelstein und Neubulach 19,37 Euro, gerechnet sind es 19,38 Euro.
 - **Markt:** Ab 2027 steht für eigene Imbissstände auf dem Weihnachtsmarkt „zzgl. Frontmeter“ im Verzeichnis, aber kein Betrag je Meter; das endet mit `interpretation_open`. Angenommen wird, dass der Krämermarkt einen Tag dauert, dass die Handwascheinrichtung trotz § 12 Abs. 2 den Zuschlag kostet und dass die Tagesgebühr auf dem Wochenmarkt bis 2026 je Markttag gilt. Umsatzsteuer ist nicht eingerechnet. Bis 2026 fehlen die Kosten für Hütten und Strom, weil sie in einer eigenen Entgeltordnung stehen.
 - **Hallen:** Kein Ergebnis gibt es für Hochzeiten in der Gemeindehalle Stammheim und der Schwarzwaldhalle (nicht erlaubt), für auswärtige Vereine (nach Vereinbarung) und für Räume ohne Preis. Angenommen wird, dass Zuschläge, Küche und Versicherung jeden Tag anfallen und die Nebenkostenpauschale für Sportveranstaltungen je zwei angefangene Tage. Die Umsatzsteuer wird nur genannt, nicht berechnet.
+- **Grundsteuer:** Den Messbetrag setzt das Finanzamt fest. Ohne Messbescheid wird er für Grundstücke berechnet, für Land- und Forstwirtschaft gibt es dann kein Ergebnis. Angenommen wird, dass die Hebesätze von 2024 weiter gelten und dass der Messbetrag auf volle Cent gerundet wird. Befreiungen, Erlass und ein niedrigerer Wert nach Gutachten fehlen.
+- **Gewerbesteuer:** Gefragt wird nach dem Gewerbeertrag, der nach Hinzurechnungen und Kürzungen übrig bleibt. Bei Betriebsstätten in mehreren Gemeinden gibt es ohne den Anteil für Calw kein Ergebnis. Angenommen wird, dass die Hebesätze von 2024 weiter gelten, dass der Messbetrag auf volle Euro abgerundet wird und dass Vereine den Freibetrag von 5.000 Euro haben.
 
 ### Beispiel Hundesteuer
 
@@ -417,7 +422,7 @@ Die Auskunftswerkzeuge:
 - Passen mehrere Einträge, nennt `unknown_record` sie in `expected`. Der Server wählt nicht selbst aus. Gibt es einen Begriff in mehreren Regelsätzen, trägt die Kennung die Leistung: `calw.hundesteuer/halter`.
 - Findet sich nichts, soll das Modell das sagen und den Begriff nicht selbst erklären.
 - `answer_text` enthält Wortlaut, Fundstelle und Fassung. Es gilt die heute gültige Fassung.
-- `provision` ist eine Vorschrift im Wortlaut. `id` ist die Fundstelle, etwa `§ 5 Abs. 2` oder `§ 6 Nr. 1`. Die Suche durchsucht Überschriften und Text.
+- `provision` ist eine Vorschrift im Wortlaut. `id` ist die Fundstelle, etwa `§ 5 Abs. 2` oder `§ 6 Nr. 1`. Haben mehrere Satzungen diese Stelle, gehört die Satzung dazu, als id (`calw.hundesteuer/§ 9`) oder in Worten (`§ 9 Abs. 1 Hundesteuersatzung`). Die Suche durchsucht Überschriften und Text.
 - Die Erklärung eines Begriffs trägt den Wortlaut seiner Fundstelle in `law`.
 - `describe_entity` zeigt nur Felder, die der Kanal des Aufrufers setzen darf.
 
@@ -526,7 +531,7 @@ Felder, die jede Antwort trägt: `status`, `case_id`, `inputs_so_far`, `version`
     "question": "Welche Rasse hat der Hund? Nennen Sie bei einem Mischling bitte die Rassen der Eltern, soweit bekannt.",
     "example": "Labrador"
   },
-  "hint": "Hat die Person das noch nicht gesagt, stelle ihr jetzt diese Frage und warte auf ihre Antwort. Beantworte sie nie selbst, auch nicht mit einer naheliegenden Annahme.",
+  "hint": "Hat die Person das noch nicht gesagt, stelle ihr jetzt diese Frage und warte auf ihre Antwort. Beantworte sie nie selbst, auch nicht mit einer naheliegenden Annahme. Schicke jede Antwort an evaluate, auch ein Nein: Der Server weiß, wie es weitergeht.",
   "version": "calw.hundesteuer@2026-01-01",
   "today": "2026-12-25",
   "binding": false
@@ -700,7 +705,7 @@ Der Prototyp gilt als fertig, wenn sechs Testgruppen grün sind.
 
 | Gruppe | Was geprüft wird | Umfang |
 | --- | --- | --- |
-| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 158 Fälle in 13 Dateien, siehe „Vorhandene Regelsätze“; dazu alle 80 Beträge der amtlichen Kita-Übersicht und alle Beträge des Jugendtarifs der Musikschule |
+| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 177 Fälle in 15 Dateien, siehe „Vorhandene Regelsätze“; dazu alle 80 Beträge der amtlichen Kita-Übersicht und alle Beträge des Jugendtarifs der Musikschule |
 | Ausdrucksmaschine | Rechnen, Vergleiche, Datumsfunktionen, Fehlerfälle | je Funktion mindestens 3 Fälle, dazu Monatsenden und Schaltjahr |
 | Typen und Tabellen | Typfehler und fehlerhafte Tabellen werden beim Laden abgewiesen | je Regel der Typprüfung und je Ladeprüfung der Tabellen ein fehlerhafter Regelsatz; dazu `lookup` an jeder Stufengrenze |
 | Werkzeuge | jede Antwortform und jeder Fehlercode aus Abschnitt 6 und 9 | je Werkzeug Gutfall und Fehlerfälle |
@@ -740,7 +745,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 60 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 65 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,

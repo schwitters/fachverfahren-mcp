@@ -264,6 +264,8 @@ pub(crate) struct FromTextSpec {
     pub(crate) cues: Vec<String>,
     #[serde(default)]
     pub(crate) unless: Vec<String>,
+    #[serde(default)]
+    pub(crate) several_wordings: bool,
 }
 
 /// Where the value of a field comes from.

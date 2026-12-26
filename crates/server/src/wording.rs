@@ -6,6 +6,25 @@
 use chrono::NaiveDate;
 use fachverfahren_expr::dates;
 
+/// Without their endings.
+const ORDINALS: [(&str, u32); 10] = [
+    ("erst", 1),
+    ("zweit", 2),
+    ("dritt", 3),
+    ("viert", 4),
+    ("fünft", 5),
+    ("sechst", 6),
+    ("siebt", 7),
+    ("acht", 8),
+    ("neunt", 9),
+    ("zehnt", 10),
+];
+
+const ORDINAL_OPENINGS: [&str; 13] = [
+    "es", "sie", "er", "ist", "wäre", "das", "der", "die", "unser", "unsere", "mein", "meine",
+    "dann",
+];
+
 const NUMBER_WORDS: [(&str, u32); 22] = [
     // As in `zu dritt`.
     ("zweit", 2),
@@ -109,6 +128,22 @@ const ARTICLES: [&str; 15] = [
     "ein", "eine", "einen", "der", "die", "das", "den", "mein", "meine", "meinen", "meinem",
     "unser", "unsere", "unseren", "unserem",
 ];
+
+/// `Das zweite.` or `Es ist das dritte Kind`, as an answer to `Das wievielte
+/// Kind ist es?`. Nothing with more words, as they could be about another one.
+pub(crate) fn ordinal(text: &str) -> Option<u32> {
+    let words = words(text);
+    let is_opening = |word: &&String| ORDINAL_OPENINGS.contains(&word.as_str());
+    let mut rest = words.iter().skip_while(is_opening);
+    let word = rest.next()?;
+    let stem = ["en", "er", "es", "e"]
+        .iter()
+        .find_map(|ending| word.strip_suffix(ending))?;
+    let (_, number) = ORDINALS.iter().find(|(name, _)| *name == stem)?;
+    let is_doubt = |word: &&String| is_number_doubt(word) || number_word(word).is_some();
+    let noun = rest.next();
+    (rest.next().is_none() && noun.filter(is_doubt).is_none()).then_some(*number)
+}
 
 /// `sieben` or `7`; anything unclear is none.
 pub(crate) fn number_word(word: &str) -> Option<u32> {
@@ -368,6 +403,17 @@ mod tests {
             assert_eq!(whole_number(text), Some(1), "{text}");
         }
         assert_eq!(whole_number("Für 2026."), Some(2026));
+        for (text, number) in [
+            ("Das zweite.", Some(2)),
+            ("Es ist unser drittes Kind", Some(3)),
+            ("Erstes", Some(1)),
+            ("Das zweite oder dritte", None),
+            ("Das zweite, vielleicht", None),
+            ("Das zweite fängt später an", None),
+            ("Das letzte", None),
+        ] {
+            assert_eq!(ordinal(text), number, "{text}");
+        }
         assert_eq!(whole_number("Wir sind zu dritt."), Some(3));
         assert_eq!(whole_number("Zwei, das Dach und der Hof."), Some(2));
         for text in [

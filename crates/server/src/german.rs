@@ -199,6 +199,28 @@ pub(crate) fn is_name_of(name: &str, unit: &Unit) -> bool {
     let (Some((base, exponent)), None) = (factors.next(), factors.next()) else {
         return false;
     };
+    exponent > 0 && is_base_name(&name, base, exponent)
+}
+
+/// Whether a person means this rate: `Euro pro Quadratmeter`, `€/m²`, or just
+/// `Euro`, as the question names the rest.
+pub(crate) fn is_rate_name(text: &str, unit: &Unit) -> bool {
+    let is_counted = |(_, exponent): &(BaseUnit, i8)| *exponent > 0;
+    let (counted, per): (Vec<_>, Vec<_>) = unit.factors().partition(is_counted);
+    let ([(base, exponent)], [(per, per_exponent)]) = (counted.as_slice(), per.as_slice()) else {
+        return false;
+    };
+    let text = text.trim_end_matches(['.', ',', '!']).to_lowercase();
+    let parts = [" pro ", " je ", " per ", "/"]
+        .iter()
+        .find_map(|between| text.split_once(between));
+    let (amount, rest) = parts.unwrap_or((&text, ""));
+    let fits = rest.is_empty() && parts.is_none()
+        || is_base_name(rest.trim(), *per, per_exponent.saturating_neg());
+    fits && is_base_name(amount.trim(), *base, *exponent)
+}
+
+fn is_base_name(name: &str, base: BaseUnit, exponent: i8) -> bool {
     let symbols: &[&str] = match (base, exponent) {
         (BaseUnit::Euro, 1) => &["€", "eur"],
         (BaseUnit::Metre, 1) => &["m"],
@@ -211,7 +233,7 @@ pub(crate) fn is_name_of(name: &str, unit: &Unit) -> bool {
         let full = power_name(base, exponent.unsigned_abs(), *singular);
         full.is_some_and(|full| full.to_lowercase() == name)
     });
-    exponent > 0 && (is_full || symbols.contains(&name.as_str()))
+    is_full || symbols.contains(&name)
 }
 
 fn power_name(base: BaseUnit, exponent: u8, singular: bool) -> Option<&'static str> {

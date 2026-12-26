@@ -2090,5 +2090,137 @@
         "kein"
       ]
     }
+  },
+  {
+    "id": "grundsteuer-haus",
+    "start": "Wie viel Grundsteuer zahle ich für mein Haus?",
+    "told": [
+      "grundbesitz"
+    ],
+    "replies": {
+      "grundbesitz": [
+        "Ein Haus."
+      ],
+      "messbetrag_bekannt": [
+        "Nein, den habe ich nicht."
+      ],
+      "flaeche": [
+        "500 Quadratmeter."
+      ],
+      "bodenrichtwert": [
+        "200 Euro pro Quadratmeter."
+      ],
+      "ueberwiegend_wohnen": [
+        "Ja, wir wohnen dort."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "436.8"
+      ]
+    }
+  },
+  {
+    "id": "grundsteuer-messbetrag",
+    "start": "Im Grundsteuermessbescheid für unsere Wohnung steht ein Betrag. Was müssen wir der Stadt zahlen?",
+    "told": [
+      "grundbesitz"
+    ],
+    "replies": {
+      "grundbesitz": [
+        "Eine Eigentumswohnung."
+      ],
+      "messbetrag_bekannt": [
+        "Ja, der liegt vor mir."
+      ],
+      "messbetrag": [
+        "84,17 Euro."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "404.02"
+      ]
+    }
+  },
+  {
+    "id": "gewerbesteuer-gmbh",
+    "start": "Wie viel Gewerbesteuer zahlt meine GmbH in Calw?",
+    "told": [
+      "rechtsform"
+    ],
+    "replies": {
+      "messbetrag_bekannt": [
+        "Nein."
+      ],
+      "rechtsform": [
+        "GmbH."
+      ],
+      "gewerbeertrag": [
+        "50.000 Euro."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "7175"
+      ]
+    }
+  },
+  {
+    "id": "gewerbesteuer-einzelunternehmen",
+    "start": "Ich bin Einzelunternehmerin. Wie viel Gewerbesteuer muss ich zahlen?",
+    "told": [
+      "rechtsform"
+    ],
+    "replies": {
+      "messbetrag_bekannt": [
+        "Nein, noch nicht."
+      ],
+      "rechtsform": [
+        "Einzelunternehmen."
+      ],
+      "gewerbeertrag": [
+        "80.000 Euro."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "7962.2"
+      ]
+    }
+  },
+  {
+    "id": "grundsteuer-faellig",
+    "start": "Wann ist die Grundsteuer in Calw fällig?",
+    "told": [],
+    "expect": {
+      "tool": "explain_entity",
+      "or_tools": [
+        "find_records"
+      ],
+      "mentions": [
+        "15. Februar"
+      ]
+    }
   }
 ]

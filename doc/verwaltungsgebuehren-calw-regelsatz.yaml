@@ -37,7 +37,7 @@ ruleset:
   # Entwurf, fachlich zu prüfen. Neues Verfahren? Dann hier streichen.
   not_covered: [Reisepass, Personalausweis, Kinderreisepass, Führerschein, Führungszeugnis,
     Geburtsurkunde, Heiratsurkunde, Sterbeurkunde, Fischereischein, Fischereierlaubnis,
-    Jagdschein, Baugenehmigung, Aufenthaltstitel, Wohngeld, Grundsteuer, Gewerbesteuer]
+    Jagdschein, Baugenehmigung, Aufenthaltstitel, Wohngeld]
   issuer: Stadt Calw, Gemeinderat
   enacted: 2006-12-15
   valid_from: 2025-08-01

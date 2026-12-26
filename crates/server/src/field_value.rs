@@ -43,7 +43,7 @@ pub(crate) fn accept(
     let text = match &field.kind {
         FieldType::Bool => wording::truth(&text).map_or(text, |value| value.to_string()),
         FieldType::Quantity { integer: true, .. } if value.is_string() => {
-            let number = wording::whole_number(&text);
+            let number = wording::whole_number(&text).or_else(|| wording::ordinal(&text));
             number.ok_or(ErrorCode::InvalidFormat)?.to_string()
         }
         FieldType::Quantity { unit, .. } => measured(&text, unit)
@@ -171,11 +171,22 @@ fn measured(text: &str, unit: &Unit) -> Option<String> {
     let (before, rest) = words.split_at_checked(index)?;
     let (amount, behind) = rest.split_first()?;
     let is_doubt = |word: &&str| wording::is_number_doubt(&word.to_lowercase());
-    if behind.iter().any(has_digit) || before.iter().any(is_doubt) {
+    if before.iter().any(is_doubt) {
+        return None;
+    }
+    let is_digit = |c: char| c.is_ascii_digit() || ".,".contains(c);
+    // `200 Euro pro m2` is one amount, although it has two numbers.
+    let tail = [&[amount.trim_start_matches(is_digit)], behind].concat();
+    if german::is_rate_name(tail.join(" ").trim(), unit) {
+        let digits = amount.trim_end_matches(|c: char| !c.is_ascii_digit());
+        let end = digits.find(|c| !is_digit(c)).unwrap_or(digits.len());
+        return amount_of(digits.get(..end)?, true);
+    }
+    if behind.iter().any(has_digit) {
         return None;
     }
     let amount = amount.trim_end_matches(['.', '!', '€']);
-    let symbol = amount.trim_start_matches(|c: char| c.is_ascii_digit() || ".,".contains(c));
+    let symbol = amount.trim_start_matches(is_digit);
     let digits = amount.strip_suffix(symbol)?;
     let named = [
         Some(symbol).filter(|one| !one.is_empty()),
@@ -185,13 +196,18 @@ fn measured(text: &str, unit: &Unit) -> Option<String> {
     if !named.into_iter().flatten().all(is_unit) {
         return None;
     }
+    // A bare `1.800` could also mean 1.8, but not in euros.
+    let is_money = german::is_name_of("€", unit);
+    amount_of(digits, is_money || named != [None, None])
+}
+
+/// Reads `4.321,50`; whether `1.800` has thousands has to be clear.
+fn amount_of(digits: &str, is_clear: bool) -> Option<String> {
     let (whole, fraction) = digits.split_once(',').unwrap_or((digits, ""));
     let mut groups = whole.split('.');
     let first = groups.next()?;
     let mut others = groups.peekable();
-    // A bare `1.800` could also mean 1.8, but not in euros.
-    let is_money = german::is_name_of("€", unit);
-    let is_clear = digits.contains(',') || is_money || named != [None, None];
+    let is_clear = is_clear || digits.contains(',');
     if others.peek().is_some() && (!is_clear || !(1..=3).contains(&first.len())) {
         return None;
     }
@@ -473,6 +489,14 @@ mod tests {
             ("4.321,50 €", "EUR", "4321.50"),
             ("12€", "EUR", "12"),
             ("1.800 qm", "m2", "1800"),
+            ("200 Euro", "EUR/m2", "200"),
+            (
+                "Das waren 1.200,50 Euro pro Quadratmeter.",
+                "EUR/m2",
+                "1200.50",
+            ),
+            ("200 € je m2", "EUR/m2", "200"),
+            ("185€/m²", "EUR/m2", "185"),
         ] {
             assert_eq!(read(text, unit).as_deref(), Some(number), "{text}");
         }
@@ -484,6 +508,9 @@ mod tests {
             ("50 Cent", "EUR"),
             ("1.800", "m2"),
             ("viel", "EUR"),
+            ("200 Euro pro Jahr", "EUR/m2"),
+            ("200 Quadratmeter", "EUR/m2"),
+            ("200 Euro und 3 Cent", "EUR/m2"),
         ] {
             assert_eq!(read(text, unit), None, "{text}");
         }
