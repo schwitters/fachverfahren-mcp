@@ -719,6 +719,9 @@ fn take_answer(
     if let (Some(field), Some(text)) = (field, text)
         && field_value::is_unknown_wording(field, text)
     {
+        if field_value::is_other(field, text) {
+            return Some(in_own_words(field, &path));
+        }
         wording = understand::wording(field, text);
         let asks_again = wording.is_none() && field_value::asks_again(field);
         if asks_again && case.inputs.asked_again.insert(path.clone()) {
@@ -742,6 +745,23 @@ fn take_answer(
     }
     // `Geboren am 1.5.2020, bei uns seit 1.7.2020` answers both questions.
     refused.filter(|_| case.inputs.value(&path) == before)
+}
+
+/// Asks for something that is not among the common options.
+fn in_own_words(field: &Field, path: &str) -> ToolError {
+    let mut question = field_value::field_question(field, Channel::Citizen, path, "");
+    if let Some(question) = question.as_object_mut() {
+        question.remove("options");
+    }
+    let asked = field.question.text.as_deref().unwrap_or_default();
+    let hint = format!(
+        "Die Person hat angegeben, dass keine der Möglichkeiten passt. Stelle ihr die Frage noch einmal \
+         ohne Auswahl: „{asked}“ Schicke ihre Worte als answer mit dieser case_id."
+    );
+    ToolError::new(ErrorCode::ValueNotAllowed, hint)
+        .field(path)
+        .expected("Text")
+        .next_question(question)
 }
 
 /// Asks once more before the staff have to decide about a wording.

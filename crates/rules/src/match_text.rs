@@ -54,10 +54,11 @@ impl MatchText {
         let mut options = match &spec.options {
             Some(options) => {
                 let place = format!("{location}.options");
-                if !asks_again {
-                    problems.add(&place, format!("needs `unmatched: {ASK_AGAIN}`"));
+                // Without a way out people would pick what is close.
+                if !asks_again && spec.other.is_none() {
+                    problems.add(&place, "needs `other`");
                 }
-                check_options(options, &values, &place, problems);
+                check_options(options, &values, asks_again, &place, problems);
                 options.clone()
             }
             None if asks_again => first().collect(),
@@ -65,8 +66,8 @@ impl MatchText {
         };
         if let Some(other) = &spec.other {
             let place = format!("{location}.other");
-            if !asks_again {
-                problems.add(&place, format!("needs `unmatched: {ASK_AGAIN}`"));
+            if !asks_again && spec.options.is_none() {
+                problems.add(&place, "needs `options`");
             }
             if values.contains_key(&comparable_text(other)) {
                 problems.add(&place, format!("{other:?} already denotes a value"));
@@ -81,14 +82,15 @@ impl MatchText {
         }
     }
 
-    /// Wordings a person can choose from. Empty if a human decides about
-    /// unknown wordings: a choice would tempt people to pick what is close.
+    /// Wordings a person can choose from. If a human decides about unknown
+    /// wordings, these are only the most common ones, or none.
     #[must_use]
     pub fn options(&self) -> &[String] {
         &self.options
     }
 
-    /// The option for everything the values do not cover.
+    /// The option for everything that is not on offer. If a human decides
+    /// about unknown wordings, the person then says it in their own words.
     #[must_use]
     pub fn other(&self) -> Option<&str> {
         self.other.as_deref()
@@ -109,10 +111,12 @@ impl MatchText {
     }
 }
 
-/// Every option has to be understood, and every value has to be on offer.
+/// Every option has to be understood. If the options are all there is, every
+/// value has to be on offer.
 fn check_options(
     options: &[String],
     values: &HashMap<String, String>,
+    is_complete: bool,
     place: &str,
     problems: &mut Problems,
 ) {
@@ -127,7 +131,7 @@ fn check_options(
     }
     let missing: BTreeSet<&String> = values
         .values()
-        .filter(|one| !offered.contains(one))
+        .filter(|one| is_complete && !offered.contains(one))
         .collect();
     for value in missing {
         problems.add(place, format!("has nothing for `{value}`"));
@@ -190,6 +194,29 @@ mod tests {
             problems.contains("Vier") && problems.contains("`b`"),
             "{problems}"
         );
+    }
+
+    #[test]
+    fn common_options_leave_room_for_others() {
+        let compile = |text: &str| {
+            let text =
+                format!("unmatched: human_decides\nsynonyms: {{ a: [Eins], b: [Drei] }}\n{text}");
+            let spec: MatchTextSpec = yaml_serde::from_str(&text).unwrap();
+            let mut problems = Problems::default();
+            let allowed = ["a".to_owned(), "b".to_owned()];
+            let compiled = MatchText::compile(&spec, &allowed, "x", &mut problems);
+            (compiled.options, format!("{problems:?}"))
+        };
+        let (options, problems) = compile("options: [Eins]\nother: Andere");
+        assert_eq!(options, ["Eins", "Andere"]);
+        assert_eq!(problems, "Problems([])");
+        for (text, reason) in [
+            ("options: [Eins]", "needs `other`"),
+            ("other: Andere", "needs `options`"),
+            ("options: [Zwei]\nother: Andere", "none of the synonyms"),
+        ] {
+            assert!(compile(text).1.contains(reason), "{text}");
+        }
     }
 
     #[test]

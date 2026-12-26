@@ -1043,7 +1043,10 @@ async fn a_service_is_described_without_the_inputs_of_the_staff() {
     let fields = answer["fields"].as_array().unwrap();
     let find = |path: &str| fields.iter().find(|field| field["field"] == path);
     assert_eq!(find("hunde[0].rasse").unwrap()["type"], "text");
-    assert!(find("hunde[0].rasse").unwrap().get("options").is_none());
+    let breeds = find("hunde[0].rasse").unwrap()["options"]
+        .as_array()
+        .unwrap();
+    assert!(!breeds.contains(&json!("andere")), "{breeds:?}");
     assert_eq!(
         find("hunde[0].haltung_ende").unwrap()["empty_means"],
         "Die Haltung dauert an."
@@ -1510,5 +1513,41 @@ async fn the_help_explains_every_tool_and_argument() {
             let shown = format!("<code>{argument}</code>");
             assert!(section.contains(&shown), "{name}: {argument}");
         }
+    }
+}
+
+#[tokio::test]
+async fn a_breed_is_chosen_or_told_in_own_words() {
+    let client = Client::start().await;
+    let ask = || async {
+        let message = "Wie viel Hundesteuer zahle ich 2026 für einen Hund?";
+        let arguments = json!({"service": "calw.hundesteuer", "message": message});
+        let mut asked = client.call("evaluate", arguments).await.1;
+        while asked["next_question"]["type"] == "bool" {
+            asked = client.answer(&asked, "Ja.").await.1;
+        }
+        assert_eq!(asked["next_question"]["field"], "hunde[0].rasse", "{asked}");
+        asked
+    };
+    let asked = ask().await;
+    let options = asked["next_question"]["options"].as_array().unwrap();
+    assert!(options.contains(&json!("Dackel")));
+    let other = options.last().unwrap().as_str().unwrap();
+    assert_eq!(other, "Andere Rasse oder Mischling");
+    let (failed, answer) = client.answer(&asked, "Dackel").await;
+    assert!(!failed, "{answer}");
+    assert_eq!(answer["inputs_so_far"]["hunde[0].rasse"], "Dackel");
+
+    for (words, status) in [
+        ("Bullterrier", "inputs_missing"),
+        ("Staffordshire-Mischling", "human_decides"),
+    ] {
+        let (_, again) = client.answer(&ask().await, other).await;
+        assert_eq!(again["next_question"]["field"], "hunde[0].rasse", "{again}");
+        assert!(again["next_question"].get("options").is_none(), "{again}");
+        let (failed, answer) = client.answer(&again, words).await;
+        assert!(!failed, "{answer}");
+        assert_eq!(answer["inputs_so_far"]["hunde[0].rasse"], words);
+        assert_eq!(answer["status"], status, "{answer}");
     }
 }

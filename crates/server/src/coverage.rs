@@ -27,7 +27,9 @@ pub(crate) fn is_none_of_the_options(ruleset: &Ruleset, answer: &str) -> bool {
         let FieldType::Enum(enumeration) = &field.kind else {
             return None;
         };
-        enumeration.match_text.as_ref()?.other()
+        // Elsewhere the person goes on in their own words.
+        let match_text = enumeration.match_text.as_ref()?;
+        match_text.other().filter(|_| match_text.asks_again())
     });
     others.any(|other| comparable_text(other) == answer)
 }

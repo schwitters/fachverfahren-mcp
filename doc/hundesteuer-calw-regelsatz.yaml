@@ -121,6 +121,31 @@ types:
     # Die Liste ist ein Entwurf und fachlich zu prüfen.
     match_text:
       unmatched: human_decides
+      # Häufige Rassen zur Auswahl, nach dem Alphabet. Grundlage ist die
+      # Rangliste der Neuregistrierungen bei TASSO (2023 und 2025), ergänzt um
+      # weitere bekannte Rassen. Alles Übrige sagt die Person in eigenen Worten.
+      options:
+        - Australian Shepherd
+        - Beagle
+        - Border Collie
+        - Boxer
+        - Chihuahua
+        - Cocker Spaniel
+        - Dackel
+        - Deutscher Schäferhund
+        - Französische Bulldogge
+        - Golden Retriever
+        - Havaneser
+        - Jack Russell Terrier
+        - Labrador Retriever
+        - Malteser
+        - Mops
+        - Pudel
+        - Rottweiler
+        - Shih Tzu
+        - Yorkshire Terrier
+        - Zwergpudel
+      other: Andere Rasse oder Mischling
       synonyms:
         bullterrier: [Bullterrier, English Bull Terrier]
         pit_bull_terrier: [Pitbull, Pitbull Terrier, American Pit Bull Terrier]

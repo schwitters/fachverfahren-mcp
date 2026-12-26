@@ -173,7 +173,7 @@ Manche Angaben müssen fachlich eingeordnet werden, bei der Hundesteuer die Rass
 - Die internen Werte selbst nimmt der Server nur im Kanal `caseworker` und in den `tests` an. Im Kanal `citizen` stehen sie auch nicht im Schema; das Feld erscheint dort als Text.
 - Der Fall speichert den Wortlaut. Zugeordnet wird er bei jeder Auswertung neu, damit eine ergänzte Liste sofort wirkt.
 - Beim Laden wird geprüft, dass keine Schreibweise zu zwei Werten gehört.
-- Bei `unmatched: ask_again` nennt die Rückfrage unter `options` die Möglichkeiten in Alltagssprache; die Chatseite zeigt sie als Auswahlliste. Es ist jeweils die erste Schreibweise jedes Wertes, oder das, was unter `match_text.options` steht. `match_text.other` ergänzt eine letzte Möglichkeit wie „Etwas anderes“; wer sie wählt, erhält `not_covered`. Jede Möglichkeit muss eine der Schreibweisen sein, und jeder Wert muss vorkommen. Bei `unmatched: human_decides`, etwa der Rasse, gibt es keine Auswahl: Sonst wählte jemand die ähnlichste Rasse, statt die eigene zu nennen.
+- Bei `unmatched: ask_again` nennt die Rückfrage unter `options` die Möglichkeiten in Alltagssprache; die Chatseite zeigt sie als Auswahlliste. Es ist jeweils die erste Schreibweise jedes Wertes, oder das, was unter `match_text.options` steht. `match_text.other` ergänzt eine letzte Möglichkeit wie „Etwas anderes“; wer sie wählt, erhält `not_covered`. Jede Möglichkeit muss eine der Schreibweisen sein, und jeder Wert muss vorkommen. Bei `unmatched: human_decides`, etwa der Rasse, gibt es eine Auswahl nur, wenn `options` und `other` beide angegeben sind. Sie enthält dann nur die häufigsten Möglichkeiten und muss nicht jeden Wert abdecken. Wer `other` wählt, hier „Andere Rasse oder Mischling“, bekommt die Frage noch einmal ohne Auswahl und antwortet in eigenen Worten. Ohne diesen Ausweg wählte jemand die ähnlichste Rasse, statt die eigene zu nennen.
 
 ### Angaben aus freiem Text
 
@@ -767,7 +767,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 67 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 68 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,

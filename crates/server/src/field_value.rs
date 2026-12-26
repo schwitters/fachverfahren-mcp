@@ -304,6 +304,12 @@ pub(crate) fn is_known_wording(field: &Field, text: &str) -> bool {
     match_text(field).is_some_and(find)
 }
 
+/// Whether the person chose that none of the common options fits.
+pub(crate) fn is_other(field: &Field, text: &str) -> bool {
+    let other = match_text(field).and_then(MatchText::other);
+    other.is_some_and(|other| comparable_text(other) == comparable_text(text))
+}
+
 /// Whether the ruleset wants the person asked again about an unknown wording.
 pub(crate) fn asks_again(field: &Field) -> bool {
     matches!(&field.kind, FieldType::Enum(enumeration)
@@ -466,7 +472,7 @@ mod tests {
                     let question = field_question(field, Channel::Citizen, &field.name, "");
                     for option in question["options"].as_array().into_iter().flatten() {
                         // It stands for none of the values.
-                        if option == "Etwas anderes" {
+                        if option.as_str().is_some_and(|one| is_other(field, one)) {
                             continue;
                         }
                         let accepted =
