@@ -233,8 +233,13 @@ fn amended_dog_tax(directory: &Path) -> Ruleset {
 #[tokio::test]
 async fn a_draft_from_before_an_amendment_cannot_be_approved() {
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("amended");
+    // Cleaned up before the test: afterwards the servers still have the
+    // database open, and Windows does not delete open files.
+    if directory.exists() {
+        std::fs::remove_dir_all(&directory).unwrap();
+    }
     let amended = amended_dog_tax(&directory);
-    let database = directory.join(format!("{}.db", std::process::id()));
+    let database = directory.join("cases.db");
     let store = || CaseStore::open(&database).unwrap();
     let before = Client::with_store(vec![dog_tax()], store()).await;
     let path = draft(&before.with_code(CITIZEN_CODE)).await;
@@ -243,7 +248,6 @@ async fn a_draft_from_before_an_amendment_cannot_be_approved() {
     let browser = Browser::signed_in(&after).await;
     browser.post(&format!("{path}/approve"), "").await;
     let page = browser.get(&path).await;
-    std::fs::remove_file(&database).unwrap();
     assert!(page.contains("Die Regeln haben sich seit diesem Entwurf geändert"));
     assert!(!page.contains("Freigeben</button>"));
     assert!(!page.contains("Antrag ist gestellt"));
