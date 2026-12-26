@@ -19,18 +19,25 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    /// Loads every `*.yaml` file of a directory.
+    /// Loads every `*.yaml` file of a directory and the directories in it.
     ///
     /// # Errors
     ///
-    /// Returns an [`io::Error`] if the directory cannot be read. Faulty files
+    /// Returns an [`io::Error`] if a directory cannot be read. Faulty files
     /// are not an error; they are listed in [`Catalog::refused`].
     pub fn load(directory: &Path) -> Result<Self, io::Error> {
         let mut paths = Vec::new();
-        for entry in fs::read_dir(directory)? {
-            let path = entry?.path();
-            if path.extension().is_some_and(|found| found == EXTENSION) {
-                paths.push(path);
+        let mut directories = vec![directory.to_owned()];
+        while let Some(directory) = directories.pop() {
+            for entry in fs::read_dir(directory)? {
+                let entry = entry?;
+                let path = entry.path();
+                // Links to directories are not followed; they could form a circle.
+                if entry.file_type()?.is_dir() {
+                    directories.push(path);
+                } else if path.extension().is_some_and(|found| found == EXTENSION) {
+                    paths.push(path);
+                }
             }
         }
         // The order of a directory is arbitrary, that of messages must not be.

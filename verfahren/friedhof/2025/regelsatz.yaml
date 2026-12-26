@@ -36,7 +36,7 @@ ruleset:
     - GemO BW §§ 4, 11
     - KAG BW §§ 2, 11, 13
   source: https://rathauscalw.de/stadtrecht/
-  text_file: friedhof-calw-satzung.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

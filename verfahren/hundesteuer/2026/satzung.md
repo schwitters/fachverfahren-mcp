@@ -1,6 +1,6 @@
 # Satzung über die Erhebung der Hundesteuer vom 18.12.2025
 
-Nicht amtliche Abschrift der [unterschriebenen Fassung](<2025-12-20 Hundesteuersatzung.pdf>). Bei Abweichungen gilt das Original. Ausgefertigt in Calw am 19.12.2025 vom Oberbürgermeister. Zwei Trennstriche aus dem Zeilenumbruch in § 6 Nr. 3 sind entfernt.
+Nicht amtliche Abschrift der [unterschriebenen Fassung](original.pdf). Bei Abweichungen gilt das Original. Ausgefertigt in Calw am 19.12.2025 vom Oberbürgermeister. Zwei Trennstriche aus dem Zeilenumbruch in § 6 Nr. 3 sind entfernt.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz, eine Nummer oder, eingerückt, die Fortsetzung einer Nummer.
 

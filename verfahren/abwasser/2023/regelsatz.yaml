@@ -35,7 +35,7 @@ ruleset:
     - GemO BW §§ 4, 11
     - KAG BW §§ 2, 8, 9, 10, 10a
   source: https://rathauscalw.de/stadtrecht/
-  text_file: abwasser-calw-satzung.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

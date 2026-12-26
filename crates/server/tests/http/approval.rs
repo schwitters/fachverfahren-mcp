@@ -218,14 +218,14 @@ async fn only_citizens_propose_and_only_results_they_know() {
 
 /// The dog tax with another wording of the result, as after an amendment.
 fn amended_dog_tax(directory: &Path) -> Ruleset {
-    let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
-    let name = "hundesteuer-calw-regelsatz.yaml";
-    let text = std::fs::read_to_string(doc.join(name)).unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verfahren/hundesteuer/2026");
+    let name = "regelsatz.yaml";
+    let text = std::fs::read_to_string(source.join(name)).unwrap();
     let amended = text.replace("beträgt die Hundesteuer", "beträgt die neue Hundesteuer");
     assert_ne!(amended, text);
     std::fs::create_dir_all(directory).unwrap();
-    let law = "hundesteuer-calw-satzung.md";
-    std::fs::copy(doc.join(law), directory.join(law)).unwrap();
+    let law = "satzung.md";
+    std::fs::copy(source.join(law), directory.join(law)).unwrap();
     std::fs::write(directory.join(name), amended).unwrap();
     Ruleset::load(&directory.join(name)).unwrap()
 }

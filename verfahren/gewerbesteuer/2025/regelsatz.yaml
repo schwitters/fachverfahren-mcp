@@ -39,7 +39,7 @@ ruleset:
     - KAG BW §§ 2, 9
     - GewStG §§ 1, 4, 16
   source: https://rathauscalw.de/stadtrecht/
-  text_file: gewerbesteuer-calw-satzung.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

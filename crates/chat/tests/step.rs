@@ -211,7 +211,7 @@ fn the_help_quotes_the_rulesets_word_for_word() {
     for quote in help.split("<pre data-source=\"").skip(1) {
         let (file, rest) = quote.split_once("\"><code>").unwrap();
         let (lines, _) = rest.split_once("</code>").unwrap();
-        let ruleset = std::fs::read_to_string(folder.join("../../doc").join(file)).unwrap();
+        let ruleset = std::fs::read_to_string(folder.join("../../verfahren").join(file)).unwrap();
         let known: Vec<&str> = ruleset.lines().collect();
         for line in lines.lines().filter(|line| !line.is_empty()) {
             assert!(known.contains(&line), "{file}: {line}");

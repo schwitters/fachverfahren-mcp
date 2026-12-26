@@ -1,6 +1,6 @@
 # Satzung der Stadt Calw über die Erhebung von Verwaltungsgebühren vom 15.12.2006
 
-Nicht amtliche Abschrift der [veröffentlichten Fassung](<2025-08-01 Verwaltungsgebührensatzung.pdf>), zuletzt geändert am 24.07.2025, in Kraft seit 01.08.2025. Bei Abweichungen gilt das Original. Das [Gebührenverzeichnis](<2025-08-01 Gebührenverzeichnis.pdf>) ist Bestandteil der Satzung (§ 4 Abs. 1), steht aber nicht in dieser Datei. Ein Trennstrich aus dem Zeilenumbruch in § 2 Abs. 1 ist entfernt.
+Nicht amtliche Abschrift der [veröffentlichten Fassung](original-satzung.pdf), zuletzt geändert am 24.07.2025, in Kraft seit 01.08.2025. Bei Abweichungen gilt das Original. Das [Gebührenverzeichnis](original-gebuehrenverzeichnis.pdf) ist Bestandteil der Satzung (§ 4 Abs. 1), steht aber nicht in dieser Datei. Ein Trennstrich aus dem Zeilenumbruch in § 2 Abs. 1 ist entfernt.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz. Aufzählungen mit Buchstaben stehen deshalb in einer Zeile mit ihrem Absatz.
 

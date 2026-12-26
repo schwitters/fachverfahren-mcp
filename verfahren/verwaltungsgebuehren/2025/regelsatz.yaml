@@ -48,7 +48,7 @@ ruleset:
     - KAG BW §§ 2, 11
     - LGebG BW
   source: https://rathauscalw.de/stadtrecht/
-  text_file: verwaltungsgebuehren-calw-satzung.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

@@ -31,7 +31,7 @@ ruleset:
     - GemO BW § 4
     - KAG BW § 2
   source: https://rathauscalw.de/stadtrecht/
-  text_file: schulkindbetreuung-calw-satzung.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

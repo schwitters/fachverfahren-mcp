@@ -8,8 +8,8 @@ use fachverfahren_rules::Ruleset;
 
 #[test]
 fn the_ruleset_in_the_repository_is_valid() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc/hundesteuer-calw-regelsatz.yaml");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../verfahren/hundesteuer/2026/regelsatz.yaml");
     match Ruleset::load(&path) {
         Ok(ruleset) => {
             assert_eq!(ruleset.version(), "calw.hundesteuer@2026-01-01");

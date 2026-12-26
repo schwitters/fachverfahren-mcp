@@ -146,7 +146,7 @@ flowchart TD
 </div>
 <div>
 <p>So steht es im Regelsatz (gekürzt):</p>
-<pre data-source="grundsteuer-calw-regelsatz.yaml"><code>parameters:
+<pre data-source="grundsteuer/2025/regelsatz.yaml"><code>parameters:
   hebesatz_b:             { type: number, value: 480, legal_ref: § 2 Nr. 1 }              # v. H.
   ermaessigung_wohnen:    { type: number, value: 30, legal_ref: „LGrStG § 40“ Abs. 3 }    # Prozent
 
@@ -195,7 +195,7 @@ rules:
 
 <section id="dsl">
 <h2>Die DSL</h2>
-<p>Ein Regelsatz ist eine YAML-Datei. Die Schlüsselwörter sind englisch und für alle Verfahren gleich. Namen und Texte sind deutsch, weil sie Rechtsbegriffe abbilden.</p>
+<p>Ein Regelsatz ist eine YAML-Datei. Er liegt mit dem Wortlaut der Satzung in einem Verzeichnis je Verfahren und Fassung, etwa <code>verfahren/markt/2027/</code>. Die Schlüsselwörter sind englisch und für alle Verfahren gleich. Namen und Texte sind deutsch, weil sie Rechtsbegriffe abbilden.</p>
 <figure>
 <pre class="mermaid">
 flowchart LR
@@ -232,7 +232,7 @@ flowchart LR
 
 <h3>Eine Angabe</h3>
 <p>Die Frage, die der Server stellt, steht wörtlich im Regelsatz. <code>channel</code> legt fest, wer die Angabe machen darf.</p>
-<pre data-source="grundsteuer-calw-regelsatz.yaml"><code>  bodenrichtwert:
+<pre data-source="grundsteuer/2025/regelsatz.yaml"><code>  bodenrichtwert:
     type: quantity
     unit: EUR/m2
     min: 0
@@ -245,7 +245,7 @@ flowchart LR
 
 <h3>Eine Tabelle</h3>
 <p>Gebührenverzeichnisse bleiben Tabellen, damit man sie mit der Satzung vergleichen kann. Eine Regel liest mit <code>lookup</code> genau eine Zelle.</p>
-<pre data-source="kita-calw-regelsatz.yaml"><code>  betreuungsgebuehr_30_stunden:
+<pre data-source="kita/2026/regelsatz.yaml"><code>  betreuungsgebuehr_30_stunden:
     legal_ref: § 4 Abs. 3, 4
     result: amount
     axes:
@@ -257,7 +257,7 @@ flowchart LR
 
 <h3>Eine offene Frage</h3>
 <p>Mit <code>assumption</code> rechnet der Server weiter und weist die Annahme aus. Ohne sie gibt es kein Ergebnis.</p>
-<pre data-source="grundsteuer-calw-regelsatz.yaml"><code>  - id: G3
+<pre data-source="grundsteuer/2025/regelsatz.yaml"><code>  - id: G3
     legal_ref: „LGrStG § 39“
     question: Wie wird der Steuermessbetrag gerundet? Das Gesetz sagt dazu nichts.
     affects: [jahressteuer]
@@ -265,7 +265,7 @@ flowchart LR
     assumption: Er wird auf volle Cent gerundet.</code></pre>
 
 <h3>Ein Testfall</h3>
-<pre data-source="grundsteuer-calw-regelsatz.yaml"><code>  - id: G02
+<pre data-source="grundsteuer/2025/regelsatz.yaml"><code>  - id: G02
     title: Messbetrag aus dem Bescheid
     channel: citizen
     inputs: { grundbesitz: Haus, messbetrag_bekannt: true, messbetrag: "84.17" }

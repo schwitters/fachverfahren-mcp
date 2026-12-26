@@ -33,7 +33,7 @@ ruleset:
     - privatrechtliches Entgelt (Nr. 1 der Entgeltordnung)
     - Benutzungsordnung für die städtischen Hallen vom 19.05.2016
   source: https://rathauscalw.de/stadtrecht/
-  text_file: hallen-calw-ordnung.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

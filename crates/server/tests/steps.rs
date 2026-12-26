@@ -86,8 +86,8 @@ fn has_default(ruleset: &Ruleset, path: &str) -> bool {
 
 #[test]
 fn every_test_case_is_reached_step_by_step() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc/hundesteuer-calw-regelsatz.yaml");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../verfahren/hundesteuer/2026/regelsatz.yaml");
     let source: Value = yaml_serde::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let ruleset = Ruleset::load(&path).unwrap();
     let evaluator = Evaluator::new(

@@ -38,7 +38,7 @@ ruleset:
     - SGB VIII §§ 22, 24, 90, 97a
     - KiTaG BW §§ 1, 6
   source: https://rathauscalw.de/stadtrecht/
-  text_file: kita-calw-satzung.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

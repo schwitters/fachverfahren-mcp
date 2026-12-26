@@ -124,7 +124,8 @@ Festlegungen zum Laden:
 - Zahlen mit Nachkommastellen stehen in `cells` und in `tests` in Anführungszeichen (`"2.50"`), sonst würde YAML sie als Gleitkommazahl lesen. Der Lader weist sie ohne Anführungszeichen ab. An allen anderen Stellen sind sie auch ohne genau.
 - `human_decision.fields` nennt genau die Eingaben mit `origin: human`.
 - Zwei Fassungen desselben Regelsatzes gelten nie am selben Tag. Die zweite wird sonst abgewiesen.
-- Der Server lädt beim Start alle `*.yaml` aus dem Verzeichnis `FACHVERFAHREN_RULESETS` (Vorgabe `doc`). Einen fehlerhaften Regelsatz meldet er und lässt ihn weg. Bleibt keiner übrig, startet er nicht.
+- Jedes Verfahren hat ein Verzeichnis unter `verfahren/` und darin eines je Fassung, benannt nach dem Jahr, ab dem sie gilt, etwa `verfahren/markt/2027/`. Kommt im selben Jahr eine weitere Fassung hinzu, trägt ihr Verzeichnis auch den Monat (`2027-07`). Es enthält `regelsatz.yaml`, den Wortlaut als `satzung.md` und, soweit vorhanden, die veröffentlichte Fassung als `original.pdf` (bei mehreren Teilen `original-….pdf`). Die Namen sind nur Ordnung: Welche Fassung gilt, bestimmen allein `id`, `valid_from` und `valid_to`.
+- Der Server lädt beim Start alle `*.yaml` aus dem Verzeichnis `FACHVERFAHREN_RULESETS` (Vorgabe `verfahren`) und allen Unterverzeichnissen. Einen fehlerhaften Regelsatz meldet er und lässt ihn weg. Bleibt keiner übrig, startet er nicht.
 
 Festlegungen zu Fassung, Fristen und offenen Fragen:
 
@@ -344,7 +345,7 @@ Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie 
 
 ### Beispiel Hundesteuer
 
-Der vollständige Regelsatz steht in [hundesteuer-calw-regelsatz.yaml](hundesteuer-calw-regelsatz.yaml). Ein Ausschnitt:
+Der vollständige Regelsatz steht in [verfahren/hundesteuer/2026/regelsatz.yaml](../verfahren/hundesteuer/2026/regelsatz.yaml). Ein Ausschnitt:
 
 ```yaml
 types:
@@ -825,7 +826,7 @@ Die Umsetzung läuft in sieben Abschnitten. Jeder endet mit grünen Tests und is
 5. **Rollen und Rechte.** Zwei feste Codes, Kanäle, Rechte je Feld, Eigentum an Fällen, `get_record`, Protokoll, Rollenauswahl auf der Chatseite. Fertig, wenn die Rechtetests grün sind.
 6. **Entwurf und Freigabe.** `propose_submission`, Freigabeseite mit simulierter Anmeldung, Verfall. Fertig, wenn ein Antrag nur über die Seite entstehen kann.
 7. **Dialogtests und zweiter Regelsatz.** 20 Dialoge mit dem kleinen Modell. Danach die Verwaltungsgebührensatzung als zweiter Regelsatz. Fertig, wenn der zweite Regelsatz ohne Änderung am Code läuft. Was dafür am Kern fehlt, wird als Erweiterung des Kerns festgehalten, nicht als Sonderfall im Code.
-   Ergebnis: Der [zweite Regelsatz](verwaltungsgebuehren-calw-regelsatz.yaml) bildet 30 Leistungen aus dem Gebührenverzeichnis ab, von jeder Gebührenart mindestens eine. Er lud ohne Änderung am Code. Die Dialogtests führten danach zu zwei allgemeinen Ergänzungen, `summary` (Abschnitt 3) und die Bestätigung der Annahmen (Abschnitt 6).
+   Ergebnis: Der [zweite Regelsatz](../verfahren/verwaltungsgebuehren/2025/regelsatz.yaml) bildet 30 Leistungen aus dem Gebührenverzeichnis ab, von jeder Gebührenart mindestens eine. Er lud ohne Änderung am Code. Die Dialogtests führten danach zu zwei allgemeinen Ergänzungen, `summary` (Abschnitt 3) und die Bestätigung der Annahmen (Abschnitt 6).
 
 ### Offene Erweiterungen des Kerns
 
@@ -893,7 +894,7 @@ Register und andere Drittsysteme werden auf ein kleines Modell abgebildet. Regel
 | --- | --- | --- |
 | Modell | `model/model.yaml` | Objekte und ihre Merkmale mit Typ und Einheit, bisher `Grundstueck` mit `gemarkung`, `flurstueck`, `flaeche` |
 | Anbindung | weitere Dateien in `model/`, etwa `kataster-calw.yaml` | welches Feld der Quelle welches Merkmal ist und wonach gesucht wird |
-| Regelsatz | `doc/*.yaml` | `from_model` und `identifies`, siehe Abschnitt 3 |
+| Regelsatz | `verfahren/*/*/regelsatz.yaml` | `from_model` und `identifies`, siehe Abschnitt 3 |
 
 Das Verzeichnis nennt `FACHVERFAHREN_MODEL` (Vorgabe `model`). Der Server liest beim Start die lokale Datei aus dem Import (Abschnitt 13) in den Speicher und öffnet sie nur lesend. Fehlt sie oder passt sie nicht zur Anbindung, meldet er das und fragt wie ohne Register. Verlangt ein Regelsatz ein Merkmal, das es im Modell nicht oder nur mit anderer Einheit gibt, startet der Server nicht. Je Objekt gibt es höchstens ein Register.
 

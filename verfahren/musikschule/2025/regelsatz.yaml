@@ -32,7 +32,7 @@ ruleset:
   legal_basis:
     - Schulordnung für die Musikschule der Stadt Calw vom 20.01.2000
   source: https://rathauscalw.de/stadtrecht/
-  text_file: musikschule-calw-ordnung.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

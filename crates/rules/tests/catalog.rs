@@ -12,13 +12,17 @@ const VALID: &str = include_str!("fixtures/kita.yaml");
 #[test]
 fn faulty_and_overlapping_versions_are_kept_out() {
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("catalog");
-    fs::create_dir_all(&directory).unwrap();
+    // Files of an earlier run would count as further versions.
+    if directory.exists() {
+        fs::remove_dir_all(&directory).unwrap();
+    }
+    fs::create_dir_all(directory.join("kita/2027")).unwrap();
     let next_year = VALID
         .replace("valid_from: 2026-01-01", "valid_from: 2027-01-01")
         .replace("valid_to: 2026-12-31", "valid_to: null");
     let overlapping = VALID.replace("valid_from: 2026-01-01", "valid_from: 2026-07-01");
     for (name, text) in [
-        ("a_next_year.yaml", next_year.as_str()),
+        ("kita/2027/ruleset.yaml", next_year.as_str()),
         ("b_this_year.yaml", VALID),
         ("c_overlapping.yaml", &overlapping),
         ("d_faulty.yaml", "language: admin-rules/1"),
@@ -42,21 +46,21 @@ fn faulty_and_overlapping_versions_are_kept_out() {
 
 #[test]
 fn every_reference_must_lead_to_the_text_of_the_law() {
-    let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
-    let ruleset = fs::read_to_string(doc.join("hundesteuer-calw-regelsatz.yaml")).unwrap();
-    let law = fs::read_to_string(doc.join("hundesteuer-calw-satzung.md")).unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verfahren/hundesteuer/2026");
+    let ruleset = fs::read_to_string(source.join("regelsatz.yaml")).unwrap();
+    let law = fs::read_to_string(source.join("satzung.md")).unwrap();
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("law");
     fs::create_dir_all(&directory).unwrap();
     let path = directory.join("ruleset.yaml");
     let message = |ruleset: &str, law: &str| {
         fs::write(&path, ruleset).unwrap();
-        fs::write(directory.join("hundesteuer-calw-satzung.md"), law).unwrap();
+        fs::write(directory.join("satzung.md"), law).unwrap();
         Ruleset::load(&path).err().map(|error| error.to_string())
     };
     let unchanged = message(&ruleset, &law);
     let removed = message(&ruleset, &law.replace("(3) Kampfhunde", "(5) Kampfhunde"));
     let missing = message(
-        &ruleset.replace("text_file: hundesteuer", "text_file: fehlt"),
+        &ruleset.replace("text_file: satzung", "text_file: fehlt"),
         &law,
     );
     let outside = message(&ruleset.replace("text_file: ", "text_file: ../"), &law);

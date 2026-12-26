@@ -18,8 +18,8 @@ fn accept(fields: &[&Field], name: &str, text: &str) -> Given {
 
 /// Two dogs; the second is kept since March 15, 2026.
 fn computed() -> Computed {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc/hundesteuer-calw-regelsatz.yaml");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../verfahren/hundesteuer/2026/regelsatz.yaml");
     let ruleset = Ruleset::load(&path).unwrap();
     let mut single = Vec::new();
     let mut of_dog = Vec::new();

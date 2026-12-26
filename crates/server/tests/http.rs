@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use chrono::{DateTime, NaiveDate};
-use fachverfahren_rules::Ruleset;
+use fachverfahren_rules::{Catalog, Ruleset};
 use fachverfahren_server::{
     AuditLog, CASEWORKER_CODE, CITIZEN_CODE, CaseStore, Evaluator, Registers, ServiceCatalog,
     Services, app, approval_app,
@@ -21,8 +21,8 @@ use tokio::net::{TcpListener, TcpStream};
 const INVENTED: &str = include_str!("../../rules/tests/fixtures/kita.yaml");
 
 fn dog_tax() -> Ruleset {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc/hundesteuer-calw-regelsatz.yaml");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../verfahren/hundesteuer/2026/regelsatz.yaml");
     Ruleset::load(&path).unwrap()
 }
 
@@ -545,7 +545,7 @@ async fn a_correction_sent_along_with_the_answer_counts() {
 #[tokio::test]
 async fn a_second_statute_is_served_next_to_the_first() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../doc/verwaltungsgebuehren-calw-regelsatz.yaml");
+        .join("../../verfahren/verwaltungsgebuehren/2025/regelsatz.yaml");
     let client = Client::with(vec![dog_tax(), Ruleset::load(&path).unwrap()]).await;
     let service = "calw.verwaltungsgebuehren";
     let arguments = json!({"service": service, "inputs": {"leistung": "Kopien"}});
@@ -753,8 +753,8 @@ async fn unknown_and_ambiguous_records_name_the_candidates() {
 
 #[tokio::test]
 async fn answers_belong_to_the_question_of_the_version_that_applies() {
-    let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
-    let load = |year| Ruleset::load(&doc.join(format!("markt-calw-regelsatz-{year}.yaml")));
+    let rulesets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verfahren");
+    let load = |year| Ruleset::load(&rulesets.join(format!("markt/{year}/regelsatz.yaml")));
     let client = Client::with(vec![load(2025).unwrap(), load(2027).unwrap()]).await;
     let message = "Was kostet ein Stand auf dem Weihnachtsmarkt?";
     let start = json!({"service": "calw.markt", "message": message});
@@ -783,17 +783,10 @@ async fn answers_belong_to_the_question_of_the_version_that_applies() {
 
 /// A client of a server with all rulesets of the project.
 async fn with_all_services() -> Client {
-    let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
-    let files = std::fs::read_dir(doc).unwrap();
-    let paths = files.map(|file| file.unwrap().path());
-    let rulesets = paths
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "yaml")
-        })
-        .map(|path| Ruleset::load(&path).unwrap())
-        .collect();
-    Client::with(rulesets).await
+    let rulesets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verfahren");
+    let catalog = Catalog::load(&rulesets).unwrap();
+    assert!(catalog.refused.is_empty());
+    Client::with(catalog.rulesets).await
 }
 
 #[tokio::test]
@@ -905,8 +898,8 @@ async fn clear_words_and_own_choices_are_not_questioned() {
 
 #[tokio::test]
 async fn only_assumptions_that_matter_are_confirmed() {
-    let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
-    let halls = Ruleset::load(&doc.join("hallen-calw-regelsatz.yaml")).unwrap();
+    let rulesets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verfahren");
+    let halls = Ruleset::load(&rulesets.join("hallen/2021/regelsatz.yaml")).unwrap();
     let client = Client::with(vec![halls]).await;
     let hall = |hall: &'static str| {
         let inputs = json!({"halle": hall, "zweck": "Hochzeit", "tage": 1});
@@ -931,12 +924,12 @@ async fn only_assumptions_that_matter_are_confirmed() {
 
 #[tokio::test]
 async fn a_search_that_names_a_service_stays_within_it() {
-    let doc = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
-    let load = |name| Ruleset::load(&doc.join(name)).unwrap();
+    let rulesets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verfahren");
+    let load = |name| Ruleset::load(&rulesets.join(name)).unwrap();
     let client = Client::with(vec![
-        load("musikschule-calw-regelsatz.yaml"),
-        load("vergnuegungssteuer-calw-regelsatz-2019.yaml"),
-        load("vergnuegungssteuer-calw-regelsatz-2027.yaml"),
+        load("musikschule/2025/regelsatz.yaml"),
+        load("vergnuegungssteuer/2019/regelsatz.yaml"),
+        load("vergnuegungssteuer/2027/regelsatz.yaml"),
     ])
     .await;
     for (entity, wanted) in [("term", "anmeldung_und_zahlung"), ("provision", "")] {
@@ -1424,7 +1417,7 @@ async fn a_remark_without_a_day_is_asked_about_before_the_result() {
 
 #[tokio::test]
 async fn a_service_is_found_in_a_sentence_or_asked_for_once_more() {
-    let fees = "../../doc/verwaltungsgebuehren-calw-regelsatz.yaml";
+    let fees = "../../verfahren/verwaltungsgebuehren/2025/regelsatz.yaml";
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(fees);
     let client = Client::with(vec![Ruleset::load(&path).unwrap()]).await;
     let start = |message| start_with(&client, "calw.verwaltungsgebuehren", message);

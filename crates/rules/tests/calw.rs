@@ -208,13 +208,13 @@ const MUSIC_PLACES: [&str; 6] = [
     "gechingen_ostelsheim_simmozheim",
 ];
 
-fn doc() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc")
+fn rulesets() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verfahren")
 }
 
 #[test]
 fn every_ruleset_in_the_repository_is_valid() {
-    let catalog = Catalog::load(&doc()).unwrap();
+    let catalog = Catalog::load(&rulesets()).unwrap();
     for (path, error) in &catalog.refused {
         println!("{}: {error}", path.display());
     }
@@ -251,7 +251,7 @@ fn amount(ruleset: &Ruleset, given: &[(&str, &str)], rule: &str) -> Option<Strin
 
 #[test]
 fn nursery_fees_match_the_overview_of_the_statute() {
-    let ruleset = Ruleset::load(&doc().join("kita-calw-regelsatz.yaml")).unwrap();
+    let ruleset = Ruleset::load(&rulesets().join("kita/2026/regelsatz.yaml")).unwrap();
     let mut wrong = Vec::new();
     for (birth, hours, fees) in NURSERY_FEES {
         for (income, row) in INCOMES.iter().zip(fees) {
@@ -275,7 +275,7 @@ fn nursery_fees_match_the_overview_of_the_statute() {
 
 #[test]
 fn music_school_fees_match_the_published_table() {
-    let ruleset = Ruleset::load(&doc().join("musikschule-calw-regelsatz.yaml")).unwrap();
+    let ruleset = Ruleset::load(&rulesets().join("musikschule/2025/regelsatz.yaml")).unwrap();
     let mut wrong = Vec::new();
     for (course, minutes, size, fees) in MUSIC_FEES {
         for (place, expected) in MUSIC_PLACES.iter().zip(fees) {

@@ -29,7 +29,7 @@ ruleset:
     - GemO BW § 4
     - KAG BW § 2
   source: https://rathauscalw.de/stadtrecht/
-  text_file: markt-calw-satzung-2025.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

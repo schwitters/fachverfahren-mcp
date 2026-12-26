@@ -525,12 +525,12 @@ mod tests {
     }
 
     fn ruleset(name: &str) -> Ruleset {
-        let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
-        Ruleset::load(&doc.join(name)).unwrap()
+        let rulesets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verfahren");
+        Ruleset::load(&rulesets.join(name)).unwrap()
     }
 
     fn dogs(text: &str) -> (Value, Option<String>) {
-        let ruleset = ruleset("hundesteuer-calw-regelsatz.yaml");
+        let ruleset = ruleset("hundesteuer/2026/regelsatz.yaml");
         let found = find(&ruleset, &CaseInputs::default(), text, today());
         (json!(found.inputs), found.undated)
     }
@@ -599,7 +599,7 @@ mod tests {
 
     #[test]
     fn single_fields_can_be_dates_too() {
-        let ruleset = ruleset("kita-calw-regelsatz.yaml");
+        let ruleset = ruleset("kita/2026/regelsatz.yaml");
         let found = |text| json!(find(&ruleset, &CaseInputs::default(), text, today()).inputs);
         assert_eq!(
             found("Was kostet die Kita für mein Kind, geboren am 10. Mai 2024, ab Januar 2027?"),
@@ -621,7 +621,7 @@ mod tests {
 
     #[test]
     fn a_bare_year_is_the_one_asked_about() {
-        let ruleset = ruleset("markt-calw-regelsatz-2027.yaml");
+        let ruleset = ruleset("markt/2027/regelsatz.yaml");
         let day = |text| {
             let found = find(&ruleset, &CaseInputs::default(), text, today());
             found.inputs.get("markttag").cloned()
@@ -682,7 +682,7 @@ mod tests {
 
     #[test]
     fn the_only_wording_in_a_sentence_counts() {
-        let ruleset = ruleset("verwaltungsgebuehren-calw-regelsatz.yaml");
+        let ruleset = ruleset("verwaltungsgebuehren/2025/regelsatz.yaml");
         let found = |text| json!(find(&ruleset, &CaseInputs::default(), text, today()).inputs);
         assert_eq!(
             found("Ich möchte ein Gewerbe anmelden. Was kostet das bei der Stadt?"),

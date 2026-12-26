@@ -37,7 +37,7 @@ ruleset:
     - KAG BW §§ 2, 9
     - LGrStG BW §§ 1, 50, 52
   source: https://rathauscalw.de/stadtrecht/
-  text_file: grundsteuer-calw-satzung.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

@@ -29,7 +29,7 @@ ruleset:
     - StVG § 6a Abs. 5a
     - ParkgebVO BW § 1
   source: https://rathauscalw.de/stadtrecht/
-  text_file: bewohnerparken-calw-verordnung.md
+  text_file: satzung.md
 
 # ---------------------------------------------------------------------------
 terms:

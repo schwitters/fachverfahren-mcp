@@ -43,7 +43,7 @@ ruleset:
     - GemO BW § 4
     - KAG BW §§ 2, 8 Abs. 2, 9 Abs. 3
   source: https://rathauscalw.de/stadtrecht/
-  text_file: hundesteuer-calw-satzung.md   # Wortlaut; jede Fundstelle wird darin geprüft
+  text_file: satzung.md   # Wortlaut; jede Fundstelle wird darin geprüft
 
 # ---------------------------------------------------------------------------
 terms:

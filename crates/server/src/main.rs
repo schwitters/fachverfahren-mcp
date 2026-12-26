@@ -16,9 +16,9 @@ use fachverfahren_server::{
 /// Address to listen on, e.g. `127.0.0.1:8750`.
 const LISTEN_VARIABLE: &str = "FACHVERFAHREN_LISTEN";
 const DEFAULT_LISTEN: &str = "127.0.0.1:8750";
-/// Directory whose `*.yaml` files are the rulesets.
+/// Directory whose `*.yaml` files, at any depth, are the rulesets.
 const RULESETS_VARIABLE: &str = "FACHVERFAHREN_RULESETS";
-const DEFAULT_RULESETS: &str = "doc";
+const DEFAULT_RULESETS: &str = "verfahren";
 /// Directory with the semantic model and the registers bound to it.
 const MODEL_VARIABLE: &str = "FACHVERFAHREN_MODEL";
 const DEFAULT_MODEL: &str = "model";

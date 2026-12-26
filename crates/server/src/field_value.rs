@@ -449,20 +449,15 @@ fn worded_question(question: &Question, prefix: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use fachverfahren_rules::Ruleset;
+    use fachverfahren_rules::Catalog;
 
     use super::*;
 
     #[test]
     fn every_choice_offered_is_accepted() {
-        let doc = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
+        let rulesets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verfahren");
         let mut count = 0_usize;
-        for file in std::fs::read_dir(doc).unwrap() {
-            let path = file.unwrap().path();
-            if path.extension().is_none_or(|extension| extension != "yaml") {
-                continue;
-            }
-            let ruleset = Ruleset::load(&path).unwrap();
+        for ruleset in Catalog::load(&rulesets).unwrap().rulesets {
             for input in &ruleset.inputs {
                 let fields = match input {
                     Input::Field(field) => std::slice::from_ref(field),

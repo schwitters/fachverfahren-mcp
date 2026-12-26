@@ -96,7 +96,7 @@ fn with_data(name: &str) -> PathBuf {
 }
 
 fn ruleset() -> Ruleset {
-    Ruleset::load(&repository().join("doc/grundsteuer-calw-regelsatz.yaml")).unwrap()
+    Ruleset::load(&repository().join("verfahren/grundsteuer/2025/regelsatz.yaml")).unwrap()
 }
 
 /// A case as the model continues it.
