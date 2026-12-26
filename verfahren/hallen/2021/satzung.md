@@ -1,6 +1,6 @@
 # Entgeltordnung für Hallen und Räume der Stadt Calw mit Auszug aus der Benutzungsordnung
 
-Nicht amtliche Abschrift der veröffentlichten Fassungen „2013-07-05_Entgeltordnung für Hallen und Räume der Stadt Calw.pdf“, mit der Anlage 1 nach dem Beschluss vom 24.06.2021 und der Anordnung vom 28.07.2021, und „2016-05-19_Benutzungsordnung Hallen.pdf“ (nur Abschnitt III Nr. 1 bis 4), Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Tabellen sind als Sätze wiedergegeben, die Absatznummern sind ergänzt. Bei Abweichungen gilt das Original.
+Nicht amtliche Abschrift der veröffentlichten Fassungen [„2013-07-05_Entgeltordnung für Hallen und Räume der Stadt Calw.pdf“](original-entgeltordnung.pdf), mit der Anlage 1 nach dem Beschluss vom 24.06.2021 und der Anordnung vom 28.07.2021, und [„2016-05-19_Benutzungsordnung Hallen.pdf“](original-benutzungsordnung.pdf) (nur Abschnitt III Nr. 1 bis 4), Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Tabellen sind als Sätze wiedergegeben, die Absatznummern sind ergänzt. Bei Abweichungen gilt das Original.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz.
 

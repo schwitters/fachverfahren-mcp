@@ -1,6 +1,6 @@
 # Gebührensatzung zur Marktsatzung der Stadt Calw vom 24.07.2025, Fassung bis 31.12.2026
 
-Nicht amtliche Abschrift der veröffentlichten Fassung „2025-08-01_Gebührensatzung zur Marktsatzung.pdf“, in Kraft seit 01.08.2025, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original.
+Nicht amtliche Abschrift der veröffentlichten Fassung [„2025-08-01_Gebührensatzung zur Marktsatzung.pdf“](original.pdf), in Kraft seit 01.08.2025, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz. Aufzählungen stehen deshalb in einer Zeile mit ihrem Absatz.
 

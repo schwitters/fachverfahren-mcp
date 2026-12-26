@@ -1,6 +1,6 @@
 # Schulordnung und Entgeltordnung der Musikschule Calw
 
-Nicht amtliche Abschrift der veröffentlichten Fassungen „2000-01-21_Schulordnung der Musikschule Calw.pdf“, gültig ab 21.01.2000, und „2025-07-24_Entgeltordnung der Musikschule Calw.pdf“, gültig ab September 2025, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original. Die Tabelle der Entgeltordnung ist als Sätze wiedergegeben, ihre Zwischenüberschriften stehen in Anführungszeichen. Es fehlen: Musik für Eltern und Baby, Kooperationen, verkaufter Gruppenunterricht und die Aurelius Sängerknaben.
+Nicht amtliche Abschrift der veröffentlichten Fassungen [„2000-01-21_Schulordnung der Musikschule Calw.pdf“](original-schulordnung.pdf), gültig ab 21.01.2000, und [„2025-07-24_Entgeltordnung der Musikschule Calw.pdf“](original-entgeltordnung.pdf), gültig ab September 2025, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original. Die Tabelle der Entgeltordnung ist als Sätze wiedergegeben, ihre Zwischenüberschriften stehen in Anführungszeichen. Es fehlen: Musik für Eltern und Baby, Kooperationen, verkaufter Gruppenunterricht und die Aurelius Sängerknaben.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz.
 

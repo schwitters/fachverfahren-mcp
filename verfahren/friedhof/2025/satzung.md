@@ -1,6 +1,6 @@
 # Friedhofssatzung der Stadt Calw vom 05.11.2025
 
-Nicht amtliche Abschrift der veröffentlichten Fassung „2025-10-23_Friedhofssatzung.pdf“, in Kraft seit 15.11.2025, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original. Das Gebührenverzeichnis (Anlage zu § 36) fehlt hier.
+Nicht amtliche Abschrift der veröffentlichten Fassung [„2025-10-23_Friedhofssatzung.pdf“](original.pdf), in Kraft seit 15.11.2025, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original. Das Gebührenverzeichnis (Anlage zu § 36) fehlt hier.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz. Aufzählungen stehen deshalb in einer Zeile mit ihrem Absatz.
 

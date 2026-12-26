@@ -1,6 +1,6 @@
 # Gebührensatzung für Kindertageseinrichtungen der Stadt Calw vom 23.07.2026
 
-Nicht amtliche Abschrift der veröffentlichten Fassung „2026-09-01 Gebührensatzung Kindertageseinrichtungen.pdf“, in Kraft seit 01.09.2026, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original. Die Tabellen in § 4 sind als Sätze wiedergegeben. Die Übersichtstabelle am Ende des Originals fehlt hier; ihre 80 Beträge prüft der Test `calw.rs`.
+Nicht amtliche Abschrift der veröffentlichten Fassung [„2026-09-01 Gebührensatzung Kindertageseinrichtungen.pdf“](original.pdf), in Kraft seit 01.09.2026, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original. Die Tabellen in § 4 sind als Sätze wiedergegeben. Die Übersichtstabelle am Ende des Originals fehlt hier; ihre 80 Beträge prüft der Test `calw.rs`.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz. Aufzählungen stehen deshalb in einer Zeile mit ihrem Absatz.
 

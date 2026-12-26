@@ -1,6 +1,6 @@
 # Abwassersatzung der Stadt Calw vom 14.12.2001
 
-Nicht amtliche Abschrift der veröffentlichten Fassung „2023-01-01_Abwassersatzung.pdf“, in Kraft seit 01.01.2023 in der Fassung der Änderung vom 22.11.2022, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original.
+Nicht amtliche Abschrift der veröffentlichten Fassung [„2023-01-01_Abwassersatzung.pdf“](original.pdf), in Kraft seit 01.01.2023 in der Fassung der Änderung vom 22.11.2022, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz. Aufzählungen stehen deshalb in einer Zeile mit ihrem Absatz.
 

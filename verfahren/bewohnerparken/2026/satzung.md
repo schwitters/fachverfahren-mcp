@@ -1,6 +1,6 @@
 # Bewohnerparkverordnung der Stadt Calw vom 15.12.2025
 
-Nicht amtliche Abschrift der veröffentlichten Fassung „2025-12-16 Rechtsverordnung Bewohnerparken Stadt Calw.pdf“, in Kraft seit 01.01.2026, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original.
+Nicht amtliche Abschrift der veröffentlichten Fassung [„2025-12-16 Rechtsverordnung Bewohnerparken Stadt Calw.pdf“](original.pdf), in Kraft seit 01.01.2026, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz. Aufzählungen stehen deshalb in einer Zeile mit ihrem Absatz.
 

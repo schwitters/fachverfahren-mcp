@@ -1,6 +1,6 @@
 # Marktsatzung der Stadt Calw vom 24.11.2026 mit Gebührenverzeichnis
 
-Nicht amtliche Abschrift der veröffentlichten Fassung „2027-01-01 Marktsatzung_Marktgebührensatzung.pdf“, in Kraft seit 01.01.2027, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original. Das Gebührenverzeichnis (Anlage) steht am Ende; seine Tabellen sind als Sätze wiedergegeben.
+Nicht amtliche Abschrift der veröffentlichten Fassung [„2027-01-01 Marktsatzung_Marktgebührensatzung.pdf“](original.pdf), in Kraft seit 01.01.2027, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Bei Abweichungen gilt das Original. Das Gebührenverzeichnis (Anlage) steht am Ende; seine Tabellen sind als Sätze wiedergegeben.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz. Aufzählungen stehen deshalb in einer Zeile mit ihrem Absatz.
 

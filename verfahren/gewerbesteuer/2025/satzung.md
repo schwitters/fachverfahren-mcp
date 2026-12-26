@@ -1,6 +1,6 @@
 # Hebesatzsatzung der Stadt Calw vom 24.10.2024, Gewerbesteuer
 
-Nicht amtliche Abschrift der veröffentlichten Fassung „2024-10-25_Satzung über die Erhebung der Grundsteuer und Gewerbesteuer.pdf“, Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Danach folgen Auszüge aus dem [Gewerbesteuergesetz](https://www.gesetze-im-internet.de/gewstg/), abgerufen am 26.12.2026. Bei Abweichungen gilt das Original.
+Nicht amtliche Abschrift der veröffentlichten Fassung [„2024-10-25_Satzung über die Erhebung der Grundsteuer und Gewerbesteuer.pdf“](original.pdf), Quelle: [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Danach folgen Auszüge aus dem [Gewerbesteuergesetz](https://www.gesetze-im-internet.de/gewstg/), abgerufen am 26.12.2026. Bei Abweichungen gilt das Original.
 
 Diese Datei liest auch der Server: Jede Zeile ist ein Absatz. Aufzählungen stehen deshalb in einer Zeile mit ihrem Absatz.
 
