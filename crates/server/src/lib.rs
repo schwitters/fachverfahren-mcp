@@ -24,6 +24,7 @@ mod mcp;
 mod merge;
 
 mod period;
+mod platform;
 mod records;
 mod register;
 mod register_file;

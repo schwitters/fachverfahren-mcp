@@ -1,8 +1,6 @@
 //! Keeps cases in SQLite.
 
-use std::fs::{File, OpenOptions};
-use std::io::{self, Read};
-use std::os::unix::fs::OpenOptionsExt;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
@@ -14,6 +12,7 @@ use crate::caller::Caller;
 use crate::case_inputs::CaseInputs;
 use crate::choice::Choice;
 use crate::draft_store;
+use crate::platform;
 use crate::review::Review;
 
 /// How long an anonymous case is kept after its last change.
@@ -24,15 +23,6 @@ const MAX_CASES: u32 = 10_000;
 
 /// The start of every case identifier.
 const CASE_PREFIX: &str = "c_";
-
-/// Random bytes in an identifier (80 bits).
-const ID_BYTES: usize = 10;
-
-/// Linux' cryptographically secure random source.
-const RANDOM_SOURCE: &str = "/dev/urandom";
-
-/// Only the server's user may read the database.
-const DATABASE_MODE: u32 = 0o600;
 
 const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS cases (
@@ -66,7 +56,7 @@ pub enum StoreError {
     #[error("damaged case: {0}")]
     Content(#[from] serde_json::Error),
     /// No random identifier could be created.
-    #[error("cannot read {RANDOM_SOURCE}: {0}")]
+    #[error("cannot read the random source: {0}")]
     Random(io::Error),
 }
 
@@ -110,15 +100,10 @@ impl CaseStore {
     ///
     /// Returns a [`StoreError`] if the file cannot be opened or is no database.
     pub fn open(path: &Path) -> Result<Self, StoreError> {
-        OpenOptions::new()
-            .append(true)
-            .create(true)
-            .mode(DATABASE_MODE)
-            .open(path)
-            .map_err(|source| StoreError::Open {
-                path: path.to_owned(),
-                source,
-            })?;
+        platform::open_private(path).map_err(|source| StoreError::Open {
+            path: path.to_owned(),
+            source,
+        })?;
         Self::prepare(Connection::open(path)?)
     }
 
@@ -317,10 +302,7 @@ fn oldest(now: DateTime<Utc>) -> i64 {
 
 /// An identifier nobody can guess.
 pub(crate) fn new_id(prefix: &str) -> Result<String, io::Error> {
-    let mut bytes = [0_u8; ID_BYTES];
-    File::open(RANDOM_SOURCE)?.read_exact(&mut bytes)?;
-    let digits: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-    Ok(format!("{prefix}{digits}"))
+    Ok(format!("{prefix}{}", platform::random_digits()?))
 }
 
 #[cfg(test)]
@@ -368,7 +350,6 @@ mod tests {
 
     #[test]
     fn cases_survive_a_restart_and_are_private() {
-        use std::os::unix::fs::PermissionsExt;
         let path = std::env::temp_dir().join(format!("{}.db", new_id(CASE_PREFIX).unwrap()));
         let day = NaiveDate::from_ymd_opt(2026, 1, 1);
         let store = CaseStore::open(&path).unwrap();
@@ -383,10 +364,15 @@ mod tests {
             .update(Some(&id), "s", Caller::Anonymous, at(2), |_| ())
             .unwrap()
             .unwrap();
-        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        drop(store);
         std::fs::remove_file(&path).unwrap();
         assert_eq!(case.as_of, day);
-        assert_eq!(mode & 0o777, 0o600);
     }
 
     #[test]

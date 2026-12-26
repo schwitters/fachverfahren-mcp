@@ -1,0 +1,3 @@
+# Rulesets, law texts and quotes are compared line by line on every system.
+* text=auto eol=lf
+*.pdf binary

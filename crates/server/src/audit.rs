@@ -1,8 +1,7 @@
 //! The log of all tool calls and approvals: who did what, without any values.
 
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -11,9 +10,7 @@ use serde_json::{Map, Value, json};
 
 use crate::caller::Caller;
 use crate::draft_store::Draft;
-
-/// Only the server's user may read the log.
-const LOG_MODE: u32 = 0o600;
+use crate::platform;
 
 /// Appends one JSON line for each tool call and each action on the approval page.
 #[derive(Debug)]
@@ -28,11 +25,7 @@ impl AuditLog {
     ///
     /// Returns an [`io::Error`] if the file cannot be opened.
     pub fn open(path: &Path) -> Result<Self, io::Error> {
-        let file = OpenOptions::new()
-            .append(true)
-            .create(true)
-            .mode(LOG_MODE)
-            .open(path)?;
+        let file = platform::open_private(path)?;
         Ok(Self {
             file: Mutex::new(file),
         })
