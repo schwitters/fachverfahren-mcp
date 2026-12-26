@@ -141,7 +141,7 @@ Unter Windows enden die Namen auf `.exe`. Der Server braucht zur Laufzeit die Ve
 | --- | --- |
 | Linux (x86-64) | gebaut, alle Tests bestanden, im Einsatz |
 | Windows (x86-64) | gebaut, alle Tests bestanden, Server gestartet und befragt, jeweils auf GitHub Actions; Chatseite dort nicht ausprobiert |
-| macOS (Apple Silicon) | wie Windows |
+| macOS (Apple Silicon) | im Dezember 2026 einmal wie Windows geprüft, seither nicht mehr automatisch |
 
 ## Sprachmodell
 
@@ -199,7 +199,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Dasselbe prüft [GitHub Actions](.github/workflows/ci.yml) bei jedem Push auf `main` und bei jedem Pull Request, auf Linux, macOS und Windows. Dazu baut es die Programme, startet den Server und stellt ihm die Frage aus dem Tutorial. Die fertigen Programme hängen 14 Tage lang am jeweiligen Lauf.
+Dasselbe prüft [GitHub Actions](.github/workflows/ci.yml) bei jedem Push auf `main` und bei jedem Pull Request, auf Linux und Windows. Dazu baut es die Programme, startet den Server und stellt ihm die Frage aus dem Tutorial. Die fertigen Programme hängen 14 Tage lang am jeweiligen Lauf.
 
 Die Tests brauchen weder Netz noch Sprachmodell. Die Gespräche unter `dialogs/` laufen getrennt davon gegen ein echtes Modell, siehe [Tutorial, Schritt 7](doc/tutorial.md#7-ein-sprachmodell-messen).
 
