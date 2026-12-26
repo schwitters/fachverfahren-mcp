@@ -168,3 +168,10 @@ Die Tests brauchen weder Netz noch Sprachmodell. Die Gespräche unter `dialogs/`
 | `Address already in use` | Die Adresse ist belegt, meist von einem noch laufenden Server. |
 | `linker 'cc' not found`, `link.exe not found` | Der C-Compiler fehlt, siehe [Bauen](#bauen). |
 | `refused model/…` | Die Katasterdatei fehlt. Das ist in Ordnung, der Server fragt dann nach den Werten. |
+
+## Lizenz
+
+Das Projekt steht unter der [MIT-Lizenz](LICENSE). Davon ausgenommen sind:
+
+- **Satzungen und Verordnungen der Stadt Calw:** die PDF-Dateien und die Abschriften `satzung.md` unter `verfahren/`, siehe [verfahren/LIZENZ.md](verfahren/LIZENZ.md). Die Regelsätze `regelsatz.yaml` stehen dagegen unter der MIT-Lizenz.
+- **Mermaid:** Die Datei unter `crates/chat/src/vendor/` hat eine [eigene MIT-Lizenz](crates/chat/src/vendor/mermaid.LICENSE).

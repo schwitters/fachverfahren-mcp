@@ -4,6 +4,7 @@ description = "Copies objects with their location from a service or file into a 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]
