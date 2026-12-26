@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fachverfahren ausprobieren</title>
+<title>Chat with your Verordnung</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -29,7 +29,7 @@
     padding: 10px 20px; border-bottom: 1px solid var(--line);
   }
   h1 { font-size: 1.05rem; margin: 0; }
-  .controls h1 label { color: inherit; }
+  .controls h1 { margin-right: 12px; }
   .controls select { max-width: 100%; }
   h2 { font-size: .9rem; margin: 0; padding: 12px 20px 0; color: var(--muted); font-weight: 600; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
@@ -100,7 +100,8 @@
 <body>
 <header>
   <div class="controls">
-    <h1><label for="service">Fachverfahren ausprobieren:</label></h1>
+    <h1><span lang="en">Chat with your</span> Verordnung</h1>
+    <label for="service">Fachverfahren</label>
     <strong id="only-service" hidden></strong>
     <select id="service" hidden></select>
   </div>
