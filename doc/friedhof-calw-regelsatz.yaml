@@ -141,6 +141,7 @@ types:
     values: [urne, erde]
     match_text:
       unmatched: ask_again
+      options: [Urnenbeisetzung, Erdbestattung]
       synonyms:
         urne: [Urne, Urnengrab, Urnenbeisetzung, Urnenbestattung, Feuerbestattung, Einäscherung, Baumbestattung, mit Urne]
         erde: [Sarg, Erdbestattung, Sargbestattung, Tuchbestattung, Erdgrab, mit Sarg]

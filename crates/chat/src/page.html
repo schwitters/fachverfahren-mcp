@@ -66,8 +66,9 @@
   .reasons summary { cursor: pointer; font-weight: 600; }
   .reasons ol { margin: 8px 0 0; padding-left: 1.4em; }
   .reasons li { margin-bottom: 6px; overflow-wrap: anywhere; }
-  .reasons .ref { padding: 0; border: 0; border-radius: 2px; background: none; color: var(--accent);
+  .ref { padding: 0; border: 0; border-radius: 2px; background: none; color: var(--accent);
     font-size: .85rem; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .message .ref { font-size: inherit; }
   #law { position: fixed; margin: 0; width: min(32rem, calc(100vw - 24px)); max-height: 45dvh; overflow-y: auto;
     padding: 10px 14px; border: 1px solid var(--accent); border-radius: 10px;
     background: var(--surface); color: inherit; font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -170,14 +171,14 @@ function link(address) {
   return node;
 }
 
-function say(className, text) {
+function say(className, text, law = null) {
   const node = element("p", "message " + className);
   // Models write **bold**; everything else stays plain text.
   text.split("**").forEach((part, index) => {
     const target = index % 2 ? element("strong") : document.createDocumentFragment();
     // The odd parts are addresses, without punctuation after them.
     part.split(/(https?:\/\/[\w.:/-]*[\w/])/).forEach((piece, place) =>
-      target.append(place % 2 ? link(piece) : piece));
+      target.append(...(place % 2 ? [link(piece)] : withReferences(piece, law))));
     node.append(target);
   });
   chat.append(node);
@@ -262,9 +263,6 @@ function questionControls(question) {
   const options = (question.options ?? []).map((value) => String(value));
   const worded = (value) => value.replaceAll("_", " ");
   if (question.type === "bool") return [choice("Ja", "Ja"), choice("Nein", "Nein")];
-  if (options.length > 0 && options.length <= MAX_BUTTONS) {
-    return options.map((value) => choice(worded(value), worded(value)));
-  }
   if (options.length > 0) {
     const select = element("select");
     select.append(new Option("Bitte wählen", ""),
@@ -375,6 +373,62 @@ law.onpointerleave = hideLawSoon;
 law.ontoggle = (event) => { if (event.newState === "closed") isPinned = false; };
 chat.addEventListener("scroll", () => { if (law.matches(":popover-open")) law.hidePopover(); });
 
+/**
+ * The provisions behind an explanation. The model may have looked in several
+ * places; only those it names count, or else the last one.
+ */
+function sources(turn, reply) {
+  const found = turn
+    .filter((call) => call.name === "explain_entity" && !call.failed && ["term", "provision"].includes(call.answer.entity))
+    .map(({ answer }) => ({
+      service: answer.service,
+      legalRef: answer.entity === "term" ? answer.legal_ref : answer.id.split("/").at(-1),
+    }))
+    .filter((one) => one.legalRef);
+  const last = found.at(-1);
+  if (!last) return [];
+  const own = found.filter((one, index) => one.service === last.service
+    && found.findIndex((other) => other.service === one.service && other.legalRef === one.legalRef) === index);
+  const mentioned = sections(reply);
+  const named = own.filter((one) => sections(one.legalRef).some((section) => mentioned.includes(section)));
+  return named.length > 0 ? named : [last];
+}
+
+const SECTION = /§ ?\d+[a-z]?|Nr\. ?\d+(?:\.\d+)*/g;
+const REFERENCE = /((?:§ ?\d+[a-z]?|Nr\. ?\d+(?:\.\d+)*)(?: (?:Abs\.|Absatz) ?\d+[a-z]?)?(?: Nr\. ?\d+)?)/;
+
+/** The sections in a text, `§ 11` for `§11 Abs. 1`. */
+function sections(text) {
+  return (text.match(SECTION) ?? []).map((one) => one.replace(/^(§|Nr\.) ?/, "$1 "));
+}
+
+/** Makes references readable by hover, but only to sections the server explained. */
+function withReferences(text, law) {
+  if (law === null) return [text];
+  return text.split(REFERENCE).map((piece, index) => {
+    const [section] = index % 2 ? sections(piece) : [];
+    if (!law.sections.includes(section)) return piece;
+    const legalRef = piece.replace(/^(§|Nr\.) ?/, "$1 ").replace("Absatz", "Abs.");
+    const button = reference(law.service, legalRef);
+    button.textContent = piece;
+    return button;
+  });
+}
+
+/** Where an explanation without a calculation comes from. */
+function showSources(found) {
+  if (found.length === 0) return;
+  const box = element("p", "reasons", "Rechtsgrundlage: ");
+  found.forEach((one, index) => {
+    if (index > 0) box.append("; ");
+    box.append(reference(one.service, one.legalRef));
+  });
+  const name = services.find((one) => one.id === found[0].service)?.name;
+  if (name) box.append(` (${name})`);
+  chat.append(box);
+  chat.scrollTop = chat.scrollHeight;
+}
+
 /** How the server came to its decision, in its own words, not the model's. */
 function showReasons(turn) {
   const answer = turn.findLast((call) => call.name === "evaluate" || call.name === "get_record")?.answer;
@@ -473,6 +527,7 @@ async function ask(text, isAnswer = false) {
   messages = [...messages, { role: "user", content: text }];
   send.disabled = true;
   const waiting = say("waiting", "Das Modell antwortet …");
+  let found = [];
   try {
     let done = false;
     for (let count = 0; count < MAX_STEPS && !done; count += 1) {
@@ -496,7 +551,11 @@ async function ask(text, isAnswer = false) {
       give(asking, text);
     }
     if (done) {
-      const reply = say("assistant", messages.at(-1).content || "(leere Antwort)");
+      const content = messages.at(-1).content || "(leere Antwort)";
+      found = sources(turn, content);
+      const law = found.length === 0 ? null
+        : { service: found[0].service, sections: found.flatMap((one) => sections(one.legalRef)) };
+      const reply = say("assistant", content, law);
       if (openQuestion && turn.some((call) => call.name === "evaluate")) questionMessage = reply;
     }
     else say("problem", "Das Modell hat nur Werkzeuge aufgerufen und nicht geantwortet.");
@@ -511,6 +570,7 @@ async function ask(text, isAnswer = false) {
     say("problem", "Das hat nicht geklappt: " + error.message + ". Schicken Sie die Nachricht noch einmal.");
   }
   showReasons(turn);
+  showSources(found);
   showControls(turn);
   send.disabled = false;
   input.focus();

@@ -1,6 +1,6 @@
 //! A checked ruleset.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -279,6 +279,13 @@ impl Ruleset {
     #[must_use]
     pub fn has_version_date(&self) -> bool {
         self.version_date.is_some()
+    }
+
+    /// The names the day that determines the version is computed from.
+    #[must_use]
+    pub fn version_inputs(&self) -> BTreeSet<String> {
+        let expression = self.version_date.as_ref();
+        expression.map(Expression::names).unwrap_or_default()
     }
 
     /// The input with this name.

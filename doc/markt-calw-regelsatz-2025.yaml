@@ -1,0 +1,320 @@
+# Gebührensatzung zur Marktsatzung der Stadt Calw als ausführbarer Regelsatz,
+# Fassung vom 01.08.2025 bis zum 31.12.2026
+#
+# Nicht amtlich. Eine Lesart der Satzung, kein Ersatz für ihren Text. Bei
+# Abweichung gilt die Satzung. Keine Rechtsberatung.
+#
+# Beide Fassungen stellen möglichst dieselben Fragen. Gerechnet wird die Gebühr
+# für einen Stand. Der Naturpark-Markt gehört nicht dazu.
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.markt
+  title: Gebührensatzung zur Marktsatzung
+  name: Marktgebühren Calw
+  examples:
+    - Was kostet ein Stand auf dem Weihnachtsmarkt?
+    - Ich möchte auf dem Wochenmarkt Gemüse verkaufen. Was kostet der Platz im Monat?
+    - Was kostet ein Imbissstand auf dem Krämermarkt?
+  summary: >
+    Was ein Stand auf dem Wochenmarkt, einem Krämermarkt (Jahrmarkt) oder dem
+    Weihnachtsmarkt kostet
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2025-07-24
+  valid_from: 2025-08-01
+  valid_to: 2026-12-31
+  version_date: markttag
+  legal_basis:
+    - GemO BW § 4
+    - KAG BW § 2
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: markt-calw-satzung-2025.md
+
+# ---------------------------------------------------------------------------
+terms:
+  frontmeter:
+    legal_ref: § 2 Abs. 2
+    description: >
+      Länge des Standes an der Verkaufsseite. Jeder angefangene Meter wird voll
+      berechnet.
+    synonyms: [Standlänge, laufender Meter]
+  faelligkeit:
+    legal_ref: § 4
+    description: >
+      Beim Wochenmarkt ist die Gebühr für Dauerplätze sofort mit dem Bescheid
+      fällig, danach jährlich am 15. Februar. Bei Krämer- und Weihnachtsmarkt
+      steht die Frist im Zulassungsbescheid. Tagesplätze werden sofort bezahlt.
+    synonyms: [Zahlung, bezahlen, wann zahlen]
+  nicht_genutzter_standplatz:
+    legal_ref: § 2 Abs. 2
+    description: >
+      Wer den Platz nicht oder nur teilweise nutzt, bekommt keine Erstattung.
+    synonyms: [Absage, Erstattung, Rückerstattung]
+
+# ---------------------------------------------------------------------------
+types:
+  markt:
+    type: enum
+    values: [wochenmarkt, kraemermarkt_calw, kraemermarkt_stammheim, kraemermarkt_altburg, weihnachtsmarkt]
+    # "Krämermarkt" allein steht nicht hier: Der Ort entscheidet über die Gebühr.
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        wochenmarkt: [Wochenmarkt, Samstagsmarkt]
+        kraemermarkt_calw: [Krämermarkt Calw, Krämermarkt in Calw, Krämermarkt in der Kernstadt, Krämermarkt in der Innenstadt, Jahrmarkt in Calw, Kernstadt, in der Kernstadt]
+        kraemermarkt_stammheim: [Krämermarkt Stammheim, Krämermarkt in Stammheim, Jahrmarkt in Stammheim, in Stammheim]
+        kraemermarkt_altburg: [Krämermarkt Altburg, Krämermarkt in Altburg, Jahrmarkt in Altburg, Frühlingsmarkt, Frühlingsmarkt in Altburg, in Altburg]
+        weihnachtsmarkt: [Weihnachtsmarkt, Christkindlesmarkt]
+
+  zulassung:
+    type: enum
+    values: [dauer, tag]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        dauer: [Dauerplatz, Dauerzulassung, Dauererlaubnis, dauerhaft, jede Woche, jeden Samstag, regelmäßig, das ganze Jahr]
+        tag: [Platz für einzelne Tage, Tagesplatz, Tageszulassung, Tageserlaubnis, einzelne Tage, für einzelne Tage, an einzelnen Tagen, nur einen Tag, für einen Tag, einmalig, ein Mal]
+
+  angebot:
+    type: enum
+    values: [waren, speisen_und_getraenke]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        waren: [Waren, Warenverkauf, Kunsthandwerk, Handwerk, Schmuck, Kleidung, Spielzeug, Kerzen, Dekoration, Keramik, Holzwaren]
+        speisen_und_getraenke: [Speisen und Getränke, Speisen, Getränke, Essen und Trinken, Essen, Imbiss, Imbissstand, Glühwein, Punsch, Bratwurst, Bratwürste, Crêpes, Waffeln]
+
+  anbieter:
+    type: enum
+    values: [gewerblich, gemeinnuetzig]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        gewerblich: [gewerblich, Gewerbe, Firma, Händler, Händlerin, selbstständig, als Betrieb]
+        gemeinnuetzig: ["Verein, Schule oder soziale Einrichtung", Verein, Sportverein, Musikverein, Förderverein, Schule, Schulklasse, Kindergarten, Kita, soziale Einrichtung, Kirchengemeinde, gemeinnützig]
+
+# ---------------------------------------------------------------------------
+inputs:
+  markt:
+    type: markt
+    origin: register
+    channel: [citizen, caseworker]
+    question: >
+      Um welchen Markt geht es: Wochenmarkt, Weihnachtsmarkt oder Krämermarkt in
+      Calw, in Stammheim oder in Altburg?
+    example: Wochenmarkt
+    synonyms: [Jahrmarkt, Veranstaltung]
+    from_text:
+      statement: "Markt: {}."
+  markttag:
+    type: date
+    min: 2025-08-01
+    origin: register
+    channel: [citizen, caseworker]
+    question: Für welchen Tag, welchen Monat oder welches Jahr fragen Sie?
+    example: 2027-12-10
+    synonyms: [Datum, Zeitpunkt, Termin, Jahr]
+    from_text:
+      statement: "Zeitpunkt: {}."
+      cues: [im, am, ab, für, auf, Weihnachtsmarkt, Krämermarkt, Wochenmarkt]
+  zulassung:
+    type: zulassung
+    origin: register
+    channel: [citizen, caseworker]
+    question: Möchten Sie einen Dauerplatz oder einen Platz für einzelne Tage?
+    example: Dauerplatz
+    synonyms: [Dauerzulassung, Tageszulassung]
+    from_text:
+      statement: "Art der Zulassung: {}."
+  standflaeche:
+    type: quantity
+    unit: m2
+    min: 1
+    max: 1000
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Quadratmeter hat der Stand?
+    example: 12
+    synonyms: [Fläche, Größe, Quadratmeter]
+  frontmeter:
+    type: quantity
+    unit: m
+    min: 1
+    max: 100
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Meter lang ist die Front des Standes?
+    example: 4
+    synonyms: [Länge, Breite, Meter]
+  angebot:
+    type: angebot
+    origin: register
+    channel: [citizen, caseworker]
+    question: Verkaufen Sie Waren oder Speisen und Getränke?
+    example: Waren
+    synonyms: [Sortiment, Ware]
+    from_text:
+      statement: "Angebot: {}."
+  anbieter:
+    type: anbieter
+    origin: register
+    channel: [citizen, caseworker]
+    question: Ist es ein gewerblicher Stand, oder kommen Sie von einem Verein, einer Schule oder einer sozialen Einrichtung?
+    example: Verein
+    synonyms: [Gewerbe, Verein, Schule]
+    from_text:
+      statement: "Anbieter: {}."
+
+# ---------------------------------------------------------------------------
+parameters:
+  dauerplatz_je_m2: { type: { type: quantity, unit: EUR/m2 }, value: 2, legal_ref: "§ 2 Abs. 1, 2" }
+  tagesplatz:       { type: amount, value: 5, legal_ref: "§ 2 Abs. 1, 2" }
+
+tables:
+  kraemermarkt_je_meter:
+    legal_ref: § 2 Abs. 1, 2
+    result: { type: quantity, unit: EUR/m }
+    axes:
+      - { name: angebot, type: angebot, match: exact, keys: [waren, speisen_und_getraenke] }
+    cells: [5, 7]
+
+  weihnachtsmarkt_je_meter:
+    legal_ref: § 2 Abs. 1, 2
+    result: { type: quantity, unit: EUR/m }
+    axes:
+      - { name: anbieter, type: anbieter, match: exact, keys: [gewerblich, gemeinnuetzig] }
+      - { name: angebot, type: angebot, match: exact, keys: [waren, speisen_und_getraenke] }
+    cells:
+      - [0, 75]
+      - [0, 30]
+
+rules:
+  ist_kostenloser_kraemermarkt:
+    legal_ref: § 2 Abs. 1, 2
+    type: bool
+    when: markt = "kraemermarkt_stammheim" or markt = "kraemermarkt_altburg"
+
+  # Stände für Waren sind auf dem Weihnachtsmarkt kostenlos. Dann muss niemand
+  # nach Anbieter und Länge gefragt werden.
+  weihnachtsmarktgebuehr:
+    legal_ref: § 2 Abs. 1, 2
+    type: amount
+    value: >
+      if(angebot = "waren", 0 EUR,
+      ceil(frontmeter) * lookup(weihnachtsmarkt_je_meter, anbieter, angebot))
+
+  gebuehr:
+    legal_ref: § 2 Abs. 1, 2
+    type: amount
+    value: >
+      if(markt = "wochenmarkt",
+      if(zulassung = "dauer", ceil(standflaeche) * dauerplatz_je_m2, tagesplatz),
+      if(ist_kostenloser_kraemermarkt, 0 EUR,
+      if(markt = "kraemermarkt_calw", ceil(frontmeter) * lookup(kraemermarkt_je_meter, angebot),
+      weihnachtsmarktgebuehr)))
+
+  zeitraum:
+    legal_ref: § 2 Abs. 1, 2
+    type: text
+    value: >
+      if(markt = "wochenmarkt", if(zulassung = "dauer", "im Monat", "je Markttag"),
+      "für die ganze Marktdauer")
+
+outputs:
+  result:
+    - gebuehr
+  derived:
+    - zeitraum
+  answer_template: >
+    Der Standplatz kostet {gebuehr} Euro {zeitraum}. Hütte, Strom und andere
+    Ausstattung berechnet die Stadt zusätzlich nach einer eigenen Entgeltordnung.
+    Das ist eine unverbindliche Auskunft. Verbindlich ist der Bescheid der Stadt.
+
+explanation:
+  - legal_ref: § 2 Abs. 1, 2
+    applies_when: markt = "wochenmarkt" and zulassung = "dauer"
+    text: >
+      Ein Dauerplatz kostet 2 Euro je Quadratmeter und Monat. Berechnet werden volle
+      Quadratmeter, hier {ceil(standflaeche)}.
+  - legal_ref: § 2 Abs. 1, 2
+    applies_when: markt = "wochenmarkt" and zulassung = "tag"
+    text: Ein Tagesplatz kostet {tagesplatz} Euro je Markttag, unabhängig von der Größe.
+  - legal_ref: § 2 Abs. 1, 2
+    applies_when: ist_kostenloser_kraemermarkt
+    text: Auf den Krämermärkten in Stammheim und Altburg kostet der Platz nichts.
+  - legal_ref: § 2 Abs. 1, 2
+    applies_when: markt = "kraemermarkt_calw"
+    text: >
+      Auf dem Krämermarkt in Calw kostet der Stand {if(angebot = "waren", 5, 7)} Euro je Frontmeter. Berechnet
+      werden volle Meter, hier {ceil(frontmeter)}.
+  - legal_ref: § 2 Abs. 1
+    applies_when: markt = "weihnachtsmarkt" and angebot = "waren"
+    text: Für Stände mit Waren erhebt die Stadt auf dem Weihnachtsmarkt keine Platzgebühr.
+  - legal_ref: § 2 Abs. 1, 2
+    applies_when: markt = "weihnachtsmarkt" and angebot = "speisen_und_getraenke"
+    text: >
+      Ein Imbissplatz auf dem Weihnachtsmarkt kostet {if(anbieter = "gewerblich", 75, 30)} Euro je Frontmeter. Berechnet
+      werden volle Meter, hier {ceil(frontmeter)}.
+
+deadlines:
+  zahlung_im_folgejahr:
+    legal_ref: § 4 Abs. 1
+    applies_when: markt = "wochenmarkt" and zulassung = "dauer"
+    annual: 02-15
+    note: Gilt ab dem zweiten Jahr. Im ersten Jahr ist die Gebühr sofort fällig.
+
+human_decision:
+  fields: []
+  steps:
+    - Zuweisung des Standplatzes nach der Marktsatzung
+    - Kosten für Hütte, Strom und weitere Ausstattung (§ 2 Abs. 1)
+
+open_questions:
+  - id: G1
+    legal_ref: § 2 Abs. 1
+    question: Gilt der Betrag für einen Tagesplatz auf dem Wochenmarkt je Markttag? Die Satzung nennt keinen Zeitraum.
+    affects: [gebuehr]
+    applies_when: markt = "wochenmarkt" and zulassung = "tag"
+    assumption: Der Betrag gilt je Markttag.
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: G01
+    title: Dauerplatz, angefangene Quadratmeter zählen voll
+    inputs: { markt: wochenmarkt, markttag: 2026-11-07, zulassung: dauer, standflaeche: "11.5" }
+    expected: { status: computed, gebuehr: 24, zeitraum: im Monat }
+  - id: G02
+    title: Tagesplatz im Wortlaut der Person
+    channel: citizen
+    inputs: { markt: Wochenmarkt, markttag: 2026-11-07, zulassung: Tagesplatz }
+    expected: { status: computed, gebuehr: 5 }
+  - id: G03
+    title: Krämermarkt mit Waren
+    inputs: { markt: kraemermarkt_calw, markttag: 2026-09-15, angebot: waren, frontmeter: "3.2" }
+    expected: { status: computed, gebuehr: 20 }
+  - id: G04
+    title: Krämermarkt mit Imbiss
+    inputs: { markt: kraemermarkt_calw, markttag: 2026-09-15, angebot: speisen_und_getraenke, frontmeter: 5 }
+    expected: { status: computed, gebuehr: 35 }
+  - id: G05
+    title: Stammheim kostet nichts, mehr wird nicht gefragt
+    inputs: { markt: kraemermarkt_stammheim, markttag: 2026-09-15 }
+    expected: { status: computed, gebuehr: 0 }
+  - id: G06
+    title: Gewerblicher Imbiss auf dem Weihnachtsmarkt
+    inputs: { markt: weihnachtsmarkt, markttag: 2026-12-10, angebot: speisen_und_getraenke, anbieter: gewerblich, frontmeter: 4 }
+    expected: { status: computed, gebuehr: 300 }
+  - id: G07
+    title: Glühwein vom Verein
+    channel: citizen
+    inputs: { markt: Weihnachtsmarkt, markttag: 2026-12-10, angebot: Glühwein, anbieter: Verein, frontmeter: 3 }
+    expected: { status: computed, gebuehr: 90 }
+  - id: G08
+    title: Waren auf dem Weihnachtsmarkt
+    inputs: { markt: weihnachtsmarkt, markttag: 2026-12-10, angebot: waren }
+    expected: { status: computed, gebuehr: 0 }
+  - id: G09
+    title: Ohne Länge kein Ergebnis
+    inputs: { markt: kraemermarkt_calw, markttag: 2026-09-15, angebot: waren }
+    expected: { status: inputs_missing, field: frontmeter }

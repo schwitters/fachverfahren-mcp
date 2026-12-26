@@ -752,6 +752,30 @@ async fn unknown_and_ambiguous_records_name_the_candidates() {
 }
 
 #[tokio::test]
+async fn a_search_that_names_a_service_stays_within_it() {
+    let doc = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
+    let load = |name| Ruleset::load(&doc.join(name)).unwrap();
+    let client = Client::with(vec![
+        load("musikschule-calw-regelsatz.yaml"),
+        load("vergnuegungssteuer-calw-regelsatz-2019.yaml"),
+        load("vergnuegungssteuer-calw-regelsatz-2027.yaml"),
+    ])
+    .await;
+    for (entity, wanted) in [("term", "anmeldung_und_zahlung"), ("provision", "")] {
+        let arguments = json!({"entity": entity, "search": "Vergnügungssteuer Anmeldung"});
+        let (_, found) = client.call("find_records", arguments).await;
+        let ids: Vec<&str> = found["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| one["id"].as_str().unwrap())
+            .collect();
+        assert!(!ids.contains(&"Nr. 5"), "{entity}: {found}");
+        assert!(wanted.is_empty() || ids.contains(&wanted), "{found}");
+    }
+}
+
+#[tokio::test]
 async fn a_search_among_the_wrong_kind_leads_to_the_provision() {
     let client = Client::start().await;
     let arguments = json!({"entity": "term", "search": "Steuermarke"});

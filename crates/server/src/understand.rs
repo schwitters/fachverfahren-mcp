@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 
 use crate::case_inputs::{CaseInputs, item_path};
 use crate::field_value;
-use crate::period::{self, Time};
+use crate::period::{self, Period, Time};
 use crate::wording;
 
 /// Longest text that is searched, in words.
@@ -76,6 +76,8 @@ struct Word<'a> {
 struct Text<'a> {
     words: Vec<Word<'a>>,
     times: Vec<(Range<usize>, Time)>,
+    /// Years without a day or month, by position.
+    years: Vec<(usize, Time)>,
 }
 
 /// A wording of `match_text` in a text.
@@ -93,7 +95,11 @@ pub(crate) fn find(ruleset: &Ruleset, inputs: &CaseInputs, text: &str, today: Na
         Input::List(_) => None,
     });
     let path = |field: &Field| field.name.clone();
-    text.dates(&dated(single), &path, &mut found);
+    let dates = dated(single);
+    text.dates(&dates, &path, &mut found);
+    if let Some((name, period)) = text.asked_year(ruleset, &dates) {
+        found.inputs.entry(name).or_insert(json!(period.stored()));
+    }
     for input in &ruleset.inputs {
         match input {
             Input::Field(field) => {
@@ -186,12 +192,14 @@ impl<'a> Text<'a> {
         Self {
             words,
             times: Vec::new(),
+            years: Vec::new(),
         }
     }
 
     fn with_times(mut self, today: NaiveDate) -> Self {
         let lower: Vec<&str> = self.words.iter().map(|word| word.lower.as_str()).collect();
         let mut times = Vec::new();
+        let mut years = Vec::new();
         let mut index = 0_usize;
         while let Some(rest) = lower.get(index..).filter(|rest| !rest.is_empty()) {
             // A bare year is mostly the one somebody asks about.
@@ -204,10 +212,13 @@ impl<'a> Text<'a> {
             let end = index.saturating_add(time.map_or(1, |time| time.length));
             if let Some(time) = time {
                 times.push((index..end, time));
+            } else if let Some(time) = rest.first().and_then(|word| period::year(word)) {
+                years.push((index, time));
             }
             index = end;
         }
         self.times = times;
+        self.years = years;
         self
     }
 
@@ -463,6 +474,21 @@ impl<'a> Text<'a> {
         }
     }
 
+    /// The year somebody asks about, for the date that decides the version:
+    /// `Was kostet 2027 ein Stand?`
+    fn asked_year(&self, ruleset: &Ruleset, fields: &[&Field]) -> Option<(String, Period)> {
+        let [(index, time)] = self.years.as_slice() else {
+            return None;
+        };
+        if self.is_hedged(*index) {
+            return None;
+        }
+        let field = self.cued(fields, self.segment(*index, End::Sentence))?;
+        let decides = ruleset.version_inputs().contains(&field.name);
+        let period = field_value::meant(field, time).filter(|_| decides)?;
+        Some((field.name.clone(), period))
+    }
+
     /// The only field with a cue in this part of the text.
     fn cued<'b>(&self, fields: &[&'b Field], place: Range<usize>) -> Option<&'b Field> {
         let has_cue = |field: &&&Field| {
@@ -584,6 +610,29 @@ mod tests {
             json!({"monat": "2027-01-01/2027-01-31"})
         );
         assert_eq!(found("Was kostete die Kita im Januar 2020?"), json!({}));
+    }
+
+    #[test]
+    fn a_bare_year_is_the_one_asked_about() {
+        let ruleset = ruleset("markt-calw-regelsatz-2027.yaml");
+        let day = |text| {
+            let found = find(&ruleset, &CaseInputs::default(), text, today());
+            found.inputs.get("markttag").cloned()
+        };
+        assert_eq!(
+            day("Wir wollen 2027 auf dem Weihnachtsmarkt Glühwein verkaufen."),
+            Some(json!("2027-01-01/2027-12-31"))
+        );
+        assert_eq!(day("Was kostet ein Stand auf dem Weihnachtsmarkt?"), None);
+        assert_eq!(
+            day("Ist der Weihnachtsmarkt 2027 teurer als 2026?"),
+            None,
+            "two years"
+        );
+        assert_eq!(
+            day("Der Weihnachtsmarkt im Dezember 2026 war schön."),
+            Some(json!("2026-12-01/2026-12-31"))
+        );
     }
 
     #[test]

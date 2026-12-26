@@ -2,6 +2,8 @@
 //!
 //! Everything said here comes from the rulesets.
 
+use std::collections::BTreeMap;
+
 use chrono::NaiveDate;
 use fachverfahren_rules::{Passage, Ruleset, Section, Term, comparable_text};
 use serde::Deserialize;
@@ -209,10 +211,18 @@ fn service_facts(ruleset: &Ruleset) -> Value {
     json!({
         "terms": terms,
         "provisions": provisions,
-        "hint": "answer_text beschreibt nur die Leistung. Fragt die Person nach etwas \
-                 Bestimmtem, etwa einer Frist oder einer anderen Gebühr, rufe explain_entity auf: \
-                 mit entity term und einem Eintrag aus terms als id oder mit entity provision \
-                 und einem Eintrag aus provisions.",
+        "hint": format!(
+            "answer_text beschreibt nur die Leistung. Sie berechnet: {} Will die Person das \
+             wissen, rufe evaluate mit service {} auf und suche den Betrag nicht im Gesetz. \
+             Fragt sie nach etwas anderem, etwa einer Frist, rufe explain_entity auf: mit entity \
+             term und einem Eintrag aus terms als id oder mit entity provision und einem Eintrag \
+             aus provisions.",
+            header.summary.as_deref().map_or_else(
+                || format!("{}.", header.title),
+                |summary| format!("{}.", summary.trim().trim_end_matches('.')),
+            ),
+            header.id,
+        ),
         "title": header.title,
         "name": header.name,
         "examples": header.examples,
@@ -361,6 +371,32 @@ impl<'a> Records<'a> {
             })
     }
 
+    /// The only service whose name the search mentions: whoever looks for
+    /// `Vergnügungssteuer Anmeldung` does not want the music school's rules.
+    fn named_service(&self, search: &str) -> Option<&'a str> {
+        let words = |text: &str| -> Vec<String> {
+            let words = text.split(|c: char| !c.is_alphanumeric());
+            words.map(comparable_text).collect()
+        };
+        let names: BTreeMap<&'a str, Vec<String>> = self
+            .entries
+            .iter()
+            .map(|(_, record)| &record.ruleset.header)
+            .map(|header| (header.id.as_str(), words(&header.name)))
+            .collect();
+        words(search)
+            .iter()
+            .filter(|word| word.chars().count() >= MIN_WORD_LENGTH)
+            .find_map(|word| {
+                // `Gebühren` is a part of many names.
+                let mut similar = names
+                    .iter()
+                    .filter(|(_, name)| name.iter().any(|part| part.contains(word)));
+                let (id, name) = similar.next()?;
+                (similar.next().is_none() && name.contains(word)).then_some(*id)
+            })
+    }
+
     /// The best matches first; all records without a search.
     fn matching(&self, search: Option<&str>) -> Vec<(&str, Record<'a>)> {
         let mut found: Vec<(Fit, &str, Record<'a>)> = self
@@ -375,6 +411,11 @@ impl<'a> Records<'a> {
                 Some((fit, id.as_str(), *record))
             })
             .collect();
+        let named = search.and_then(|search| self.named_service(search));
+        let is_named = |record: &Record<'_>| named == Some(record.ruleset.header.id.as_str());
+        if named.is_some() {
+            found.retain(|(fit, _, record)| *fit == Fit::Exact || is_named(record));
+        }
         // Loose matches would only distract from good ones.
         let best = found.iter().map(|(fit, ..)| *fit).max();
         if best > Some(Fit::SomeWords) {

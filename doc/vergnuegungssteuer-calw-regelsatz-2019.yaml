@@ -62,6 +62,20 @@ terms:
       Volkshochschulen, Spielgeräte auf Jahrmärkten und Volksfesten sowie
       Vorführgeräte im Fachhandel.
     synonyms: [befreit, Ausnahme, steuerfrei]
+  anmeldung_und_zahlung:
+    legal_ref: § 10 Abs. 1, § 11 Abs. 1
+    description: >
+      Die Steuer wird für jeden Kalendermonat angemeldet und bezahlt, jeweils
+      bis zum 15. Tag des folgenden Monats, für März also bis zum 15. April.
+      Die Anmeldung mit der eigenen Berechnung geht auf dem amtlichen Vordruck
+      an die Stadt Calw.
+    synonyms: [Anmeldung, Anmeldefrist, Steueranmeldung, Vergnügungssteuer anmelden, Anmeldung der Vergnügungssteuer, Fälligkeit, Zahlungsfrist, Vordruck, Frist]
+  aufstellung_anzeigen:
+    legal_ref: § 11 Abs. 3
+    description: >
+      Wer Spielgeräte aufstellt oder entfernt, zeigt das der Stadt bis zum
+      15. Tag des folgenden Kalendermonats an.
+    synonyms: [Gerät aufstellen, Gerät abmelden, Aufstellung, Entfernung von Spielgeräten]
   mehrere_spielstellen:
     legal_ref: § 7
     description: >
@@ -77,6 +91,7 @@ types:
     # Wort sagt nicht, ob man Geld gewinnen kann.
     match_text:
       unmatched: ask_again
+      options: [Geldspielgeräte, Spielapparat ohne Gewinnmöglichkeit, Billard, Dart, Tischfußball, Musikautomat, Diskothek, Tanzlokal, Spielclub]
       synonyms:
         geldspielgeraet: [Geldspielgerät, Geldspielgeräte, Geldspielautomat, Geldspielautomaten, Spielapparat mit Gewinnmöglichkeit]
         spielapparat_ohne_gewinn: [Spielapparat ohne Gewinnmöglichkeit, Spielgerät ohne Gewinnmöglichkeit, Flipper, Flipperautomat, Videospielautomat, Unterhaltungsautomat]
@@ -89,9 +104,10 @@ types:
     values: [spielhalle, anderer_ort]
     match_text:
       unmatched: ask_again
+      options: [Spielhalle, Gaststätte, anderer Ort]
       synonyms:
         spielhalle: [Spielhalle, in einer Spielhalle, Spielothek]
-        anderer_ort: [Gaststätte, Gastwirtschaft, Kneipe, Bar, Café, Restaurant, Imbiss, Internetcafé, Hotel, woanders]
+        anderer_ort: [Gaststätte, Gastwirtschaft, Kneipe, Bar, Café, Restaurant, Imbiss, Internetcafé, Hotel, woanders, anderer Ort]
 
 # ---------------------------------------------------------------------------
 inputs:

@@ -114,6 +114,7 @@ types:
     values: [calw, althengstett, bad_liebenzell_oberreichenbach, bad_teinach_zavelstein, neubulach, gechingen_ostelsheim_simmozheim, anderer_ort]
     match_text:
       unmatched: ask_again
+      options: [Calw, Althengstett, Bad Liebenzell, Bad Teinach-Zavelstein, Gechingen, Neubulach, Oberreichenbach, Ostelsheim, Simmozheim, anderer Ort]
       synonyms:
         calw: [Calw, Altburg, Alzenberg, Heumaden, Hirsau, Holzbronn, Stammheim, Wimberg]
         althengstett: [Althengstett, Neuhengstett, Ottenbronn]

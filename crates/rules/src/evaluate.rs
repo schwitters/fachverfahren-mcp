@@ -98,6 +98,13 @@ impl<'a> Evaluation<'a> {
     ///
     /// Returns an [`EvalError`] if a calculation fails, e.g. by overflow.
     pub fn outcome(&mut self) -> Result<Outcome, EvalError> {
+        // Without it, nobody knows whether this version applies at all, even if
+        // no rule needs the input.
+        if let Some(expression) = &self.ruleset.version_date
+            && let Err(EvalError::Missing(field)) = expression.evaluate_in(self, None)
+        {
+            return Ok(self.stopped_at(field));
+        }
         // No answer to further questions could settle an open interpretation.
         if let Some(question) = self.unanswerable_question()? {
             return Ok(Outcome::InterpretationOpen { question });

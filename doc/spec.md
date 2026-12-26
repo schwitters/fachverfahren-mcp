@@ -4,7 +4,7 @@
 
 ## 1 Ziel und Abgrenzung
 
-Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es neun, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
+Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es zehn, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
 
 Der Prototyp zeigt vier Dinge:
 
@@ -117,7 +117,7 @@ Festlegungen zum Laden:
 
 Festlegungen zu Fassung, Fristen und offenen Fragen:
 
-- `version_date` ist ein Ausdruck für den Tag, der die Fassung bestimmt, bei der Hundesteuer `year_start(steuerjahr)`. Solange die Angaben dafür fehlen, gilt die neueste Fassung; danach wird die passende gewählt.
+- `version_date` ist ein Ausdruck für den Tag, der die Fassung bestimmt, bei der Hundesteuer `year_start(steuerjahr)`. Solange die Angaben dafür fehlen, gilt die neueste Fassung; danach wird die passende gewählt. Der Server fragt nach diesen Angaben zuerst und gibt ohne sie kein Ergebnis aus, auch wenn keine Regel sie braucht. Ist die Angabe ein Datum mit `from_text`, liest er auch eine bloße Jahreszahl, z. B. „Wir wollen 2027 auf dem Weihnachtsmarkt verkaufen“.
 - `applies_when` ist eine Bedingung. Eine Frist oder eine offene Frage erscheint nur, wenn sie erfüllt ist. Ohne `applies_when` gilt sie immer. Eine Angabe, die nur für `applies_when` gebraucht wird, löst keine Rückfrage aus; die Frist oder Frage entfällt dann.
 - Fristen haben drei Formen: `from` mit `duration` (Ereignis im Fall), `from_event` mit `duration` (Ereignis außerhalb des Falls, nur als Text ausgegeben) und `annual` (fester Tag im Jahr, `MM-DD`).
 - `answer_template` ist Text mit Platzhaltern wie `{jahressteuer}`. Erlaubt sind Eingaben und Regeln mit genau einem Wert. Beträge erscheinen in deutscher Schreibweise, mit Nachkommastellen nur bei Centbeträgen, Daten als `1. April 2026`. Schleifen und Bedingungen gibt es nicht.
@@ -161,6 +161,7 @@ Manche Angaben müssen fachlich eingeordnet werden, bei der Hundesteuer die Rass
 - Die internen Werte selbst nimmt der Server nur im Kanal `caseworker` und in den `tests` an. Im Kanal `citizen` stehen sie auch nicht im Schema; das Feld erscheint dort als Text.
 - Der Fall speichert den Wortlaut. Zugeordnet wird er bei jeder Auswertung neu, damit eine ergänzte Liste sofort wirkt.
 - Beim Laden wird geprüft, dass keine Schreibweise zu zwei Werten gehört.
+- Bei `unmatched: ask_again` nennt die Rückfrage unter `options` die Möglichkeiten in Alltagssprache; die Chatseite zeigt sie als Auswahlliste. Es ist jeweils die erste Schreibweise jedes Wertes, oder das, was unter `match_text.options` steht. Jede Möglichkeit muss eine der Schreibweisen sein, und jeder Wert muss vorkommen. Bei `unmatched: human_decides`, etwa der Rasse, gibt es keine Auswahl: Sonst wählte jemand die ähnlichste Rasse, statt die eigene zu nennen.
 
 ### Angaben aus freiem Text
 
@@ -289,6 +290,7 @@ rules:
 | `calw.vergnuegungssteuer` | 2019 bis 2026, ab 2027 | 9 und 9 | Steuer im Monat für Spielgeräte |
 | `calw.friedhof` | ab 15.11.2025 | 10 | Grab und Leistungen der Stadt bei einer Bestattung |
 | `calw.musikschule` | ab 01.09.2025 | 12 | monatliches Entgelt nach Unterricht, Dauer, Gruppe und Wohnort |
+| `calw.markt` | 01.08.2025 bis 2026, ab 2027 | 9 und 16 | Gebühr für einen Stand auf Wochenmarkt, Krämermärkten und Weihnachtsmarkt |
 
 Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie stehen als `open_questions` im Regelsatz:
 
@@ -298,6 +300,7 @@ Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie 
 - **Abwasser:** Angenommen wird, dass die Sätze der veröffentlichten Fassung von 2022 weiter gelten. Zisterne, Versickerungsanlage und Zwischenzähler werden nicht berechnet. Abwasserbeiträge fehlen.
 - **Friedhof:** Für Kinder unter zehn Jahren nennt die Satzung Reihengräber nicht. Rasenwahlgräber mit mehr als zwei Stellen gibt es nicht. Angenommen wird, dass keine Umsatzsteuer anfällt.
 - **Musikschule:** Ob die Geschwisterermäßigung vor oder nach der Jugendförderung abgezogen wird, ist nicht geregelt; angenommen wird davor. Bei Gruppen ab fünf Personen passen Monats- und Jahresbetrag nicht zusammen; es gilt der Monatsbetrag. Wo die Tabelle für eine Gemeinde keinen Betrag nennt, gibt es kein Ergebnis. Für Gruppen ab acht Personen nennt sie in Bad Teinach-Zavelstein und Neubulach 19,37 Euro, gerechnet sind es 19,38 Euro.
+- **Markt:** Ab 2027 steht für eigene Imbissstände auf dem Weihnachtsmarkt „zzgl. Frontmeter“ im Verzeichnis, aber kein Betrag je Meter; das endet mit `interpretation_open`. Angenommen wird, dass der Krämermarkt einen Tag dauert, dass die Handwascheinrichtung trotz § 12 Abs. 2 den Zuschlag kostet und dass die Tagesgebühr auf dem Wochenmarkt bis 2026 je Markttag gilt. Umsatzsteuer ist nicht eingerechnet. Bis 2026 fehlen die Kosten für Hütten und Strom, weil sie in einer eigenen Entgeltordnung stehen.
 
 ### Beispiel Hundesteuer
 
@@ -681,7 +684,7 @@ Der Prototyp gilt als fertig, wenn sechs Testgruppen grün sind.
 
 | Gruppe | Was geprüft wird | Umfang |
 | --- | --- | --- |
-| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 118 Fälle in zehn Dateien, siehe „Vorhandene Regelsätze“; dazu alle 80 Beträge der amtlichen Kita-Übersicht und alle Beträge des Jugendtarifs der Musikschule |
+| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 143 Fälle in zwölf Dateien, siehe „Vorhandene Regelsätze“; dazu alle 80 Beträge der amtlichen Kita-Übersicht und alle Beträge des Jugendtarifs der Musikschule |
 | Ausdrucksmaschine | Rechnen, Vergleiche, Datumsfunktionen, Fehlerfälle | je Funktion mindestens 3 Fälle, dazu Monatsenden und Schaltjahr |
 | Typen und Tabellen | Typfehler und fehlerhafte Tabellen werden beim Laden abgewiesen | je Regel der Typprüfung und je Ladeprüfung der Tabellen ein fehlerhafter Regelsatz; dazu `lookup` an jeder Stufengrenze |
 | Werkzeuge | jede Antwortform und jeder Fehlercode aus Abschnitt 6 und 9 | je Werkzeug Gutfall und Fehlerfälle |
@@ -721,7 +724,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 46 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 52 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,

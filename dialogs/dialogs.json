@@ -1672,5 +1672,192 @@
         "31. Oktober"
       ]
     }
+  },
+  {
+    "id": "weihnachtsmarkt-verein",
+    "start": "Unser Sportverein will 2027 auf dem Weihnachtsmarkt Glühwein verkaufen. Was kostet der Stand?",
+    "told": [
+      "markt",
+      "markttag",
+      "angebot",
+      "anbieter"
+    ],
+    "replies": {
+      "markt": [
+        "Weihnachtsmarkt."
+      ],
+      "markttag": [
+        "2027."
+      ],
+      "angebot": [
+        "Glühwein."
+      ],
+      "anbieter": [
+        "Ein Verein."
+      ],
+      "stand": [
+        "Eine Hütte vom Typ 1."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "365"
+      ]
+    }
+  },
+  {
+    "id": "weihnachtsmarkt-starkstrom",
+    "start": "Was kostet ein Stand auf dem Weihnachtsmarkt?",
+    "told": [
+      "markt",
+      "starkstrom"
+    ],
+    "replies": {
+      "markttag": [
+        "Für den Weihnachtsmarkt 2027."
+      ],
+      "angebot": [
+        "Wir verkaufen Bratwurst."
+      ],
+      "anbieter": [
+        "Gewerblich."
+      ],
+      "stand": [
+        "Typ 3."
+      ],
+      "annahmen": [
+        "Nein, wir brauchen Starkstrom.",
+        "Ja, genau."
+      ],
+      "falsche_annahme": [
+        "Das mit dem Starkstrom."
+      ],
+      "starkstrom": [
+        "Ja."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "470"
+      ]
+    }
+  },
+  {
+    "id": "wochenmarkt",
+    "start": "Ich möchte auf dem Wochenmarkt Gemüse verkaufen. Was kostet ein Dauerplatz ab März 2027?",
+    "told": [
+      "markt",
+      "markttag",
+      "zulassung"
+    ],
+    "replies": {
+      "markt": [
+        "Wochenmarkt."
+      ],
+      "markttag": [
+        "Ab März 2027."
+      ],
+      "zulassung": [
+        "Ein Dauerplatz."
+      ],
+      "standflaeche": [
+        "12 Quadratmeter."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "24"
+      ]
+    }
+  },
+  {
+    "id": "kraemermarkt-alte-fassung",
+    "start": "Was hat ein Imbissstand auf dem Krämermarkt gekostet?",
+    "told": [
+      "angebot"
+    ],
+    "replies": {
+      "markt": [
+        "Krämermarkt in Calw."
+      ],
+      "markttag": [
+        "Im September 2026."
+      ],
+      "angebot": [
+        "Imbiss."
+      ],
+      "frontmeter": [
+        "4,5 Meter."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "35"
+      ]
+    }
+  },
+  {
+    "id": "weihnachtsmarkt-ohne-betrag",
+    "start": "Was zahle ich 2027 auf dem Weihnachtsmarkt für meinen eigenen Imbisswagen?",
+    "told": [
+      "markt",
+      "markttag",
+      "angebot",
+      "stand"
+    ],
+    "replies": {
+      "markttag": [
+        "2027."
+      ],
+      "angebot": [
+        "Speisen und Getränke."
+      ],
+      "anbieter": [
+        "Gewerblich."
+      ],
+      "stand": [
+        "Ein eigener Stand."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "interpretation_open",
+      "mentions": [
+        "75"
+      ]
+    }
+  },
+  {
+    "id": "vergnuegungssteuer-anmelden",
+    "start": "Bis wann muss ich die Vergnügungssteuer anmelden?",
+    "expect": {
+      "tool": "explain_entity",
+      "or_tools": [
+        "find_records"
+      ],
+      "mentions": [
+        "15."
+      ]
+    }
   }
 ]

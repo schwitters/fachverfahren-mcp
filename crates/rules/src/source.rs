@@ -219,6 +219,8 @@ impl<'de> Deserialize<'de> for Condition {
 #[serde(deny_unknown_fields)]
 pub(crate) struct MatchTextSpec {
     pub(crate) unmatched: String,
+    /// What to offer a person, if not the first wording of each value.
+    pub(crate) options: Option<Vec<String>>,
     pub(crate) synonyms: Entries<Vec<String>>,
 }
 

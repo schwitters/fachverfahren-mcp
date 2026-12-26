@@ -158,6 +158,14 @@ impl Expression {
         Syntax::parse(text)?.check(&NoNames, None, None)
     }
 
+    /// All names the expression mentions, including lists but not tables.
+    #[must_use]
+    pub fn names(&self) -> BTreeSet<String> {
+        let mut names = BTreeSet::new();
+        self.root.collect_names(&mut names);
+        names
+    }
+
     /// The type every successful evaluation yields.
     #[must_use]
     pub fn result_type(&self) -> &Type {

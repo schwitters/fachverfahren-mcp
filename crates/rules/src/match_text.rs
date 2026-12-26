@@ -1,6 +1,6 @@
 //! Maps a person's wording to the values of an enumeration.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use crate::error::Problems;
 use crate::source::MatchTextSpec;
@@ -13,6 +13,7 @@ const ASK_AGAIN: &str = "ask_again";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MatchText {
     values: HashMap<String, String>,
+    options: Vec<String>,
     asks_again: bool,
 }
 
@@ -44,10 +45,35 @@ impl MatchText {
                 }
             }
         }
+        let asks_again = spec.unmatched == ASK_AGAIN;
+        let first = || {
+            let wordings = spec.synonyms.iter();
+            wordings.filter_map(|(_, wordings)| wordings.first().cloned())
+        };
+        let options = match &spec.options {
+            Some(options) => {
+                let place = format!("{location}.options");
+                if !asks_again {
+                    problems.add(&place, format!("needs `unmatched: {ASK_AGAIN}`"));
+                }
+                check_options(options, &values, &place, problems);
+                options.clone()
+            }
+            None if asks_again => first().collect(),
+            None => Vec::new(),
+        };
         Self {
             values,
-            asks_again: spec.unmatched == ASK_AGAIN,
+            options,
+            asks_again,
         }
+    }
+
+    /// Wordings a person can choose from. Empty if a human decides about
+    /// unknown wordings: a choice would tempt people to pick what is close.
+    #[must_use]
+    pub fn options(&self) -> &[String] {
+        &self.options
     }
 
     /// Whether the person is asked once more before a human decides.
@@ -62,6 +88,31 @@ impl MatchText {
         self.values
             .get(&comparable_text(wording))
             .map(String::as_str)
+    }
+}
+
+/// Every option has to be understood, and every value has to be on offer.
+fn check_options(
+    options: &[String],
+    values: &HashMap<String, String>,
+    place: &str,
+    problems: &mut Problems,
+) {
+    let mut offered = BTreeSet::new();
+    for option in options {
+        match values.get(&comparable_text(option)) {
+            Some(value) => {
+                offered.insert(value);
+            }
+            None => problems.add(place, format!("{option:?} is none of the synonyms")),
+        }
+    }
+    let missing: BTreeSet<&String> = values
+        .values()
+        .filter(|one| !offered.contains(one))
+        .collect();
+    for value in missing {
+        problems.add(place, format!("has nothing for `{value}`"));
     }
 }
 
@@ -92,7 +143,30 @@ pub fn comparable_text(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::comparable_text;
+    use super::*;
+
+    #[test]
+    fn options_are_understood_and_complete() {
+        let compile = |text: &str| {
+            let spec: MatchTextSpec = yaml_serde::from_str(text).unwrap();
+            let mut problems = Problems::default();
+            let allowed = ["a".to_owned(), "b".to_owned()];
+            let compiled = MatchText::compile(&spec, &allowed, "x", &mut problems);
+            (compiled.options, format!("{problems:?}"))
+        };
+        let synonyms = "synonyms: { a: [Eins, Zwei], b: [Drei] }";
+        let (options, _) = compile(&format!("unmatched: ask_again\n{synonyms}"));
+        assert_eq!(options, ["Eins", "Drei"]);
+        let (options, _) = compile(&format!("unmatched: human_decides\n{synonyms}"));
+        assert!(options.is_empty());
+        let (_, problems) = compile(&format!(
+            "unmatched: ask_again\noptions: [Zwei, Vier]\n{synonyms}"
+        ));
+        assert!(
+            problems.contains("Vier") && problems.contains("`b`"),
+            "{problems}"
+        );
+    }
 
     #[test]
     fn spelling_variants_are_equal() {

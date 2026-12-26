@@ -100,6 +100,7 @@ types:
     values: [bis_25000, bis_35000, bis_50000, bis_65000, ueber_65000, keine_angabe]
     match_text:
       unmatched: ask_again
+      options: [bis 25.000 Euro, über 25.000 bis 35.000 Euro, über 35.000 bis 50.000 Euro, über 50.000 bis 65.000 Euro, über 65.000 Euro, keine Angabe]
       synonyms:
         bis_25000: [bis 25.000 Euro, unter 25.000 Euro, höchstens 25.000 Euro, Stufe I, Stufe 1]
         bis_35000: [bis 35.000 Euro, 25.000 bis 35.000 Euro, über 25.000 bis 35.000 Euro, zwischen 25.000 und 35.000 Euro, Stufe II, Stufe 2]

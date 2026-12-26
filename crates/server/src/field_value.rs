@@ -354,11 +354,15 @@ pub(crate) fn field_question(field: &Field, channel: Channel, path: &str, prefix
         "question": worded_question(&field.question, prefix),
         "example": example,
     });
-    if type_name(field, channel) == "enum"
-        && let FieldType::Enum(enumeration) = &field.kind
-        && let Some(question) = question.as_object_mut()
+    if let (FieldType::Enum(enumeration), Some(question)) = (&field.kind, question.as_object_mut())
     {
-        question.insert("options".to_owned(), json!(enumeration.values.as_ref()));
+        let options = match &enumeration.match_text {
+            Some(match_text) if is_worded(field, channel) => match_text.options(),
+            Some(_) | None => enumeration.values.as_ref(),
+        };
+        if !options.is_empty() {
+            question.insert("options".to_owned(), json!(options));
+        }
     }
     question
 }
@@ -380,7 +384,44 @@ fn worded_question(question: &Question, prefix: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use fachverfahren_rules::Ruleset;
+
     use super::*;
+
+    #[test]
+    fn every_choice_offered_is_accepted() {
+        let doc = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
+        let mut count = 0_usize;
+        for file in std::fs::read_dir(doc).unwrap() {
+            let path = file.unwrap().path();
+            if path.extension().is_none_or(|extension| extension != "yaml") {
+                continue;
+            }
+            let ruleset = Ruleset::load(&path).unwrap();
+            for input in &ruleset.inputs {
+                let fields = match input {
+                    Input::Field(field) => std::slice::from_ref(field),
+                    Input::List(list) => list.fields.as_slice(),
+                };
+                for field in fields {
+                    let question = field_question(field, Channel::Citizen, &field.name, "");
+                    for option in question["options"].as_array().into_iter().flatten() {
+                        let accepted =
+                            accept(field, Channel::Citizen, option, NaiveDate::default());
+                        assert!(accepted.is_ok(), "{}: {option}", field.name);
+                        let stored = restore(field, Channel::Citizen, option);
+                        assert!(
+                            matches!(stored, Some(Given::Value(_))),
+                            "{}: {option}",
+                            field.name
+                        );
+                        count += 1;
+                    }
+                }
+            }
+        }
+        assert!(count > 80, "{count}");
+    }
 
     #[test]
     fn numbers_may_have_their_unit() {
