@@ -1,14 +1,52 @@
-# fachverfahren-mcp
+<div align="center">
 
-Ein Prototyp, der Fragen zu Satzungen beantwortet: „Wie viel Hundesteuer zahle ich?“, „Darf ich am Samstag um 19 Uhr bohren?“ Die Regeln stehen in lesbaren Dateien, gerechnet wird in einem Server, und ein kleines Sprachmodell vermittelt nur zwischen Mensch und Server.
+# Chat with your Verordnung
+
+**Fragen zu Satzungen beantworten, mit einem kleinen Sprachmodell, das nicht rechnen muss**
+
+[![CI](https://github.com/schwitters/fachverfahren-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/schwitters/fachverfahren-mcp/actions/workflows/ci.yml)
+[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-0b5f58)](#lizenz)
+![Rust 1.100](https://img.shields.io/badge/Rust-1.100-b7410e)
+![Linux, macOS, Windows](https://img.shields.io/badge/Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-555)
+
+[Schnellstart](#schnellstart) · [Bauen](#bauen) · [Tutorial](doc/tutorial.md) · [Verfahren](#enthaltene-verfahren) · [Spezifikation](doc/spec.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="doc/bilder/chat-dark.png">
+  <img src="doc/bilder/chat-light.png" width="860" alt="Chat zur Frage „Darf ich am Samstag um 19 Uhr bohren?“: links Antwort und Begründung mit Fundstellen, rechts die Werkzeugaufrufe des Modells">
+</picture>
+
+</div>
+
+`fachverfahren-mcp` ist ein Prototyp. Die Regeln einer Satzung stehen in einer lesbaren Datei, ein Server rechnet damit, und das Sprachmodell vermittelt nur zwischen Mensch und Server.
 
 - **Das Modell rechnet nicht.** Es reicht Fragen und Antworten weiter. Ergebnis, Rechenweg und Fundstellen kommen vom Server.
 - **Jede Satzung ist ein Regelsatz.** Die YAML-Datei enthält Angaben, Regeln, Antworttexte und Testfälle. Ein Regelsatz mit fehlgeschlagenem Testfall wird nicht geladen.
 - **Anträge gibt ein Mensch frei.** Das Modell kann nur Entwürfe anlegen.
 
-Enthalten sind 14 Verfahren der Stadt Calw, von der Hundesteuer bis zur Polizeiverordnung. Alle sind **nicht amtliche Lesarten** und keine Rechtsberatung.
+```mermaid
+flowchart LR
+  person(["Person"]) <-->|Alltagssprache| modell["Sprachmodell<br>vermittelt"]
+  modell <-->|MCP| server["Server<br>fragt, rechnet, begründet"]
+  regeln[("Regelsätze<br>mit Testfällen")] --> server
+  kataster[("Kataster")] --> server
+  server -->|Entwurf| freigabe["Freigabeseite"]
+  person -->|gibt frei| freigabe
+```
 
+> [!WARNING]
 > **Nur zum Ausprobieren.** Die Zugangscodes sind fest eingebaut und keine Geheimnisse. Chatseite und Freigabeseite sind in der Voreinstellung im ganzen lokalen Netz erreichbar. Nicht ins Internet stellen.
+
+## Enthaltene Verfahren
+
+14 Verfahren der Stadt Calw. Alle sind **nicht amtliche Lesarten** und keine Rechtsberatung.
+
+| Bereich | Verfahren |
+| --- | --- |
+| Steuern | [Hundesteuer](verfahren/hundesteuer), [Grundsteuer](verfahren/grundsteuer), [Gewerbesteuer](verfahren/gewerbesteuer), [Vergnügungssteuer](verfahren/vergnuegungssteuer) |
+| Kinder und Bildung | [Kita](verfahren/kita), [Schulkindbetreuung](verfahren/schulkindbetreuung), [Musikschule](verfahren/musikschule) |
+| Wohnen und Ordnung | [Abwasser](verfahren/abwasser), [Bewohnerparken](verfahren/bewohnerparken), [Polizeiverordnung](verfahren/polizeiverordnung) |
+| Rathaus und Veranstaltungen | [Verwaltungsgebühren](verfahren/verwaltungsgebuehren), [Friedhof](verfahren/friedhof), [Hallenmiete](verfahren/hallen), [Märkte](verfahren/markt) |
 
 ## Schnellstart
 
@@ -102,8 +140,8 @@ Unter Windows enden die Namen auf `.exe`. Der Server braucht zur Laufzeit die Ve
 | System | Stand |
 | --- | --- |
 | Linux (x86-64) | gebaut, alle Tests bestanden, im Einsatz |
-| Windows (x86-64) | Rust-Code für Windows übersetzt und geprüft, aber noch nicht auf einem Windows-Rechner gebaut oder gestartet |
-| macOS | noch nicht geprüft |
+| Windows (x86-64) | gebaut, alle Tests bestanden, Server gestartet und befragt, jeweils auf GitHub Actions; Chatseite dort nicht ausprobiert |
+| macOS (Apple Silicon) | wie Windows |
 
 ## Sprachmodell
 
@@ -160,6 +198,8 @@ cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
+
+Dasselbe prüft [GitHub Actions](.github/workflows/ci.yml) bei jedem Push auf `main` und bei jedem Pull Request, auf Linux, macOS und Windows. Dazu baut es die Programme, startet den Server und stellt ihm die Frage aus dem Tutorial. Die fertigen Programme hängen 14 Tage lang am jeweiligen Lauf.
 
 Die Tests brauchen weder Netz noch Sprachmodell. Die Gespräche unter `dialogs/` laufen getrennt davon gegen ein echtes Modell, siehe [Tutorial, Schritt 7](doc/tutorial.md#7-ein-sprachmodell-messen).
 
