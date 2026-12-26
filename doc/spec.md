@@ -750,7 +750,7 @@ Messbedingungen (Vorschlag): Gemma 4 12B über eine OpenAI-kompatible Schnittste
 
 Die Dialoge decken ab: einfache Auskunft, zweiter Hund im laufenden Jahr, Welpe, Ende der Haltung, Kampfhund nach Rasse, mehrdeutige Rasse, Frage nach Gefährlichkeit, Befreiung, Zwinger, ungenaues Datum, Nebenrechnung mit `calculate`, Entwurf mit und ohne Schlüssel, Abbruch und Wiederaufnahme mit `case_id`. Für jeden später hinzugekommenen Regelsatz gibt es mindestens einen Dialog.
 
-Messung vom 25.12.2026 unter diesen Bedingungen, 28 Dialoge mit je fünf Läufen, Regelsätze `calw.hundesteuer@2026-01-01` und `calw.verwaltungsgebuehren@2025-08-01`, Server auf dem Stand kurz vor Commit `914e028` (noch ohne Auswahl des Fachverfahrens):
+Messung vom 25.12.2026 unter diesen Bedingungen, 28 Dialoge mit je fünf Läufen, Regelsätze `calw.hundesteuer@2026-01-01` und `calw.verwaltungsgebuehren@2025-08-01`, Server auf dem Stand kurz vor Commit `365e2c9` (noch ohne Auswahl des Fachverfahrens):
 
 | Modell | fehlerfreie Läufe | bestandene Dialoge | nicht bestanden |
 | --- | --- | --- | --- |
@@ -764,14 +764,14 @@ Messung vom 25.12.2026 unter diesen Bedingungen, 28 Dialoge mit je fünf Läufen
 
 Die Fehler in `wiederaufnahme`, `gewerbe`, `kopien` und `welpe` sind seitdem behoben: Der Server liest Angaben aus freiem Text (Abschnitt 3), und die simulierte Person nennt die Nummer ihres Falls. Ein Probelauf am 26.12.2026 mit ein bis zwei Läufen je Dialog ergab bei Gemma 37 von 38, bei Muse 38 von 38 fehlerfreie Läufe.
 
-Vollständige Messung vom 26.12.2026, 32 Dialoge mit je fünf Läufen, zwei Regelsätze (Hundesteuer, Verwaltungsgebühren), Server auf dem Stand von Commit `809143a`:
+Vollständige Messung vom 26.12.2026, 32 Dialoge mit je fünf Läufen, zwei Regelsätze (Hundesteuer, Verwaltungsgebühren), Server auf dem Stand von Commit `2059d47`:
 
 | Modell | fehlerfreie Läufe | bestandene Dialoge | nicht bestanden |
 | --- | --- | --- | --- |
 | Gemma 4 12B (`gemma-4-12b-qat`) | 158 von 160 | 31 von 32 | `zwei-leistungen` 3 von 5 |
 | Muse Glimmer 1.5 30B (Q4_K_XL) | 160 von 160 | 32 von 32 | keiner |
 
-Vollständige Messung vom 26.12.2026, 42 Dialoge mit je fünf Läufen, 8 Verfahren, Server auf dem Stand von Commit `1849cc0` (noch ohne Musikschule, Marktgebühren, Hallenmiete und automatische Auswahl des Fachverfahrens):
+Vollständige Messung vom 26.12.2026, 42 Dialoge mit je fünf Läufen, 8 Verfahren, Server auf dem Stand von Commit `0688c66` (noch ohne Musikschule, Marktgebühren, Hallenmiete und automatische Auswahl des Fachverfahrens):
 
 | Modell | fehlerfreie Läufe | bestandene Dialoge | nicht bestanden |
 | --- | --- | --- | --- |
