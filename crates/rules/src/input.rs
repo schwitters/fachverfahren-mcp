@@ -97,6 +97,7 @@ impl Input {
                     ("optional", spec.optional),
                     ("default", spec.default.is_some()),
                     ("empty_means", spec.empty_means.is_some()),
+                    ("relevant_when", spec.relevant_when.is_some()),
                     ("origin", spec.origin.is_some()),
                 ] {
                     if present {
@@ -108,6 +109,9 @@ impl Input {
                     .iter()
                     .filter_map(|(field, spec)| {
                         let place = format!("types.{item_type}.fields.{field}");
+                        if spec.relevant_when.is_some() {
+                            problems.add(&place, "takes no `relevant_when`");
+                        }
                         let kind = types.value(&field_type_spec(spec), &place, problems)?;
                         Field::compile(field, spec, kind, &place, problems)
                     })

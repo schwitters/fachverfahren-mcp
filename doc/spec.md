@@ -4,7 +4,7 @@
 
 ## 1 Ziel und Abgrenzung
 
-Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es zehn, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
+Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es elf, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
 
 Der Prototyp zeigt vier Dinge:
 
@@ -61,7 +61,7 @@ Ein Regelsatz ist eine YAML-Datei mit festen Schlüsselwörtern. Der Kern ist f�
 | `ruleset` | `id`, `title`, optional `name`, `examples` und `summary`, `issuer`, `enacted`, `valid_from`, `valid_to`, `version_date`, `replaces`, `legal_basis`, `source`, `text_file` | ja |
 | `terms` | je Begriff: `description` (mit Abgrenzung), `legal_ref`, `synonyms` | ja |
 | `types` | benannte Typen, die Eingaben, Parameter, Tabellen und Regeln wiederverwenden | nein |
-| `inputs` | je Feld: `type`, `origin`, `channel`, `question`, `example`, `synonyms`, `optional`, `default`, `empty_means`, bei Listen `item_label` | ja |
+| `inputs` | je Feld: `type`, `origin`, `channel`, `question`, `example`, `synonyms`, `optional`, `default`, `empty_means`, `relevant_when`, bei Listen `item_label` | ja |
 | `parameters` | benannte Konstanten mit `type` und `value`, z. B. Steuersätze | nein |
 | `tables` | Tabellen mit einer bis drei Achsen, z. B. Gebührenverzeichnisse und Staffeln | nein |
 | `rules` | je Regel: `legal_ref`, `type`, `kind`, und entweder `when` (Bedingung) oder `value` (Ausdruck) | ja |
@@ -149,6 +149,7 @@ Regeln der Typprüfung:
 - Es gibt keine stillschweigende Umwandlung, auch nicht zwischen `month` und `day`.
 - Jeder Parameter, jede Tabelle und jede Regel nennt ihren Typ. Der berechnete Typ des Ausdrucks muss dazu passen.
 - Ein Feld ist Pflicht, außer es trägt `optional: true`. Dann nennt `default` den Wert, der bei leerem Feld gilt, und `empty_means` seine Bedeutung. Ob die Angabe wirklich vorliegt, prüft `is_set(feld)`.
+- `relevant_when` sagt bei einem freiwilligen Feld, wann es zählt. Ist die Bedingung falsch, nennt der Server die Annahme dazu nicht, etwa die Küche beim Training. Ohne `relevant_when` zählt das Feld immer. Felder in Listen nehmen es nicht an.
 - Nach außen bleiben Werte flach: In den Werkzeugen sind Größen einfache Zahlen. Die Einheit steht im Schema aus `describe_entity` und im `answer_text`.
 
 ### Zuordnung von Wortlaut
@@ -291,6 +292,7 @@ rules:
 | `calw.friedhof` | ab 15.11.2025 | 10 | Grab und Leistungen der Stadt bei einer Bestattung |
 | `calw.musikschule` | ab 01.09.2025 | 12 | monatliches Entgelt nach Unterricht, Dauer, Gruppe und Wohnort |
 | `calw.markt` | 01.08.2025 bis 2026, ab 2027 | 9 und 16 | Gebühr für einen Stand auf Wochenmarkt, Krämermärkten und Weihnachtsmarkt |
+| `calw.hallen` | ab 28.07.2021 | 15 | Miete einer Halle oder eines Saals für Feiern, Veranstaltungen, Training und Sport |
 
 Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie stehen als `open_questions` im Regelsatz:
 
@@ -301,6 +303,7 @@ Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie 
 - **Friedhof:** Für Kinder unter zehn Jahren nennt die Satzung Reihengräber nicht. Rasenwahlgräber mit mehr als zwei Stellen gibt es nicht. Angenommen wird, dass keine Umsatzsteuer anfällt.
 - **Musikschule:** Ob die Geschwisterermäßigung vor oder nach der Jugendförderung abgezogen wird, ist nicht geregelt; angenommen wird davor. Bei Gruppen ab fünf Personen passen Monats- und Jahresbetrag nicht zusammen; es gilt der Monatsbetrag. Wo die Tabelle für eine Gemeinde keinen Betrag nennt, gibt es kein Ergebnis. Für Gruppen ab acht Personen nennt sie in Bad Teinach-Zavelstein und Neubulach 19,37 Euro, gerechnet sind es 19,38 Euro.
 - **Markt:** Ab 2027 steht für eigene Imbissstände auf dem Weihnachtsmarkt „zzgl. Frontmeter“ im Verzeichnis, aber kein Betrag je Meter; das endet mit `interpretation_open`. Angenommen wird, dass der Krämermarkt einen Tag dauert, dass die Handwascheinrichtung trotz § 12 Abs. 2 den Zuschlag kostet und dass die Tagesgebühr auf dem Wochenmarkt bis 2026 je Markttag gilt. Umsatzsteuer ist nicht eingerechnet. Bis 2026 fehlen die Kosten für Hütten und Strom, weil sie in einer eigenen Entgeltordnung stehen.
+- **Hallen:** Kein Ergebnis gibt es für Hochzeiten in der Gemeindehalle Stammheim und der Schwarzwaldhalle (nicht erlaubt), für auswärtige Vereine (nach Vereinbarung) und für Räume ohne Preis. Angenommen wird, dass Zuschläge, Küche und Versicherung jeden Tag anfallen und die Nebenkostenpauschale für Sportveranstaltungen je zwei angefangene Tage. Die Umsatzsteuer wird nur genannt, nicht berechnet.
 
 ### Beispiel Hundesteuer
 
@@ -391,7 +394,7 @@ Der Server bietet genau neun Werkzeuge. Alle Argumente sind flach. `inputs` in `
 | `list_entities` | keine | offen | Objektarten: `service`, `term`, `provision`, mit Code auch `case` |
 | `describe_entity` | `entity`, `id` (optional) | offen | Felder der Objektart. Mit `id` einer Leistung: die Eingaben für den Kanal des Aufrufers |
 | `explain_entity` | `entity`, `id` | offen | geprüfter Klartext mit Fundstelle, Fassung und Stand |
-| `find_records` | `entity`, `search` (optional), `limit` (höchstens 25, Vorgabe 10) | offen für `service`, `term` und `provision`, sonst Schlüssel | Trefferliste mit `id` und einer Zeile Beschreibung |
+| `find_records` | `entity`, `search` (optional), `limit` (höchstens 25, Vorgabe 10, bei `service` 25) | offen für `service`, `term` und `provision`, sonst Schlüssel | Trefferliste mit `id` und einer Zeile Beschreibung |
 | `get_record` | `entity`, `id` | Schlüssel | ein Fall mit seinem letzten Entwurf, nur erlaubte Felder |
 | `evaluate` | `service`, `message` (optional), `answer` (optional), `inputs` (optional), `case_id` (optional), `as_of` (optional) | offen | einen von vier Status (Abschnitt 6) |
 | `propose_submission` | `case_id` | Bürger-Code | `draft_id`, `approval_url`, `valid_until` |
@@ -686,7 +689,7 @@ Der Prototyp gilt als fertig, wenn sechs Testgruppen grün sind.
 
 | Gruppe | Was geprüft wird | Umfang |
 | --- | --- | --- |
-| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 143 Fälle in zwölf Dateien, siehe „Vorhandene Regelsätze“; dazu alle 80 Beträge der amtlichen Kita-Übersicht und alle Beträge des Jugendtarifs der Musikschule |
+| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 158 Fälle in 13 Dateien, siehe „Vorhandene Regelsätze“; dazu alle 80 Beträge der amtlichen Kita-Übersicht und alle Beträge des Jugendtarifs der Musikschule |
 | Ausdrucksmaschine | Rechnen, Vergleiche, Datumsfunktionen, Fehlerfälle | je Funktion mindestens 3 Fälle, dazu Monatsenden und Schaltjahr |
 | Typen und Tabellen | Typfehler und fehlerhafte Tabellen werden beim Laden abgewiesen | je Regel der Typprüfung und je Ladeprüfung der Tabellen ein fehlerhafter Regelsatz; dazu `lookup` an jeder Stufengrenze |
 | Werkzeuge | jede Antwortform und jeder Fehlercode aus Abschnitt 6 und 9 | je Werkzeug Gutfall und Fehlerfälle |
@@ -726,7 +729,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 52 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 56 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,

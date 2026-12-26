@@ -1,0 +1,549 @@
+# Entgeltordnung für Hallen und Räume der Stadt Calw als ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Entgeltordnung von 2013 mit der Entgelttabelle
+# von 2021, kein Ersatz für ihren Text. Bei Abweichung gilt die Ordnung. Keine
+# Rechtsberatung.
+#
+# Gerechnet wird das Entgelt für eine Veranstaltung oder eine Belegung. Nicht
+# abgebildet sind:
+#   - Nachreinigung und Technik nach Stunden, Müll, Sicherheitsdienst
+#   - die externe Nutzung von Tischen, Stühlen, Geschirr und Küche
+#   - die Umsatzsteuer; die Antwort sagt nur, ob sie hinzukommt
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.hallen
+  title: Entgeltordnung für Hallen und Räume der Stadt Calw
+  name: Hallenmiete Calw
+  examples:
+    - Ich möchte im Dorfsaal Holzbronn meinen Geburtstag feiern. Was kostet das?
+    - Was kostet eine Hochzeit in der Aula?
+    - Was zahlt unser Verein für zwei Stunden Training in der Turnhalle?
+  summary: >
+    Was es kostet, eine Halle oder einen Saal der Stadt zu mieten, für Feiern,
+    Hochzeiten und Veranstaltungen, für Training und für Sportveranstaltungen
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2013-06-27
+  valid_from: 2021-07-28
+  valid_to: null
+  legal_basis:
+    - privatrechtliches Entgelt (Nr. 1 der Entgeltordnung)
+    - Benutzungsordnung für die städtischen Hallen vom 19.05.2016
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: hallen-calw-ordnung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  nebenkosten:
+    legal_ref: „Kosten pro Tag“
+    description: >
+      Fester Betrag je Tag für Verwaltung, Verbrauchsmaterial, Strom, Wasser,
+      Heizung und Lüftung. In der Gemeindehalle, der Aula, der Schwarzwaldhalle
+      und dem Dorfsaal ist auch die Grundreinigung enthalten.
+    synonyms: [Grundreinigung, Heizkosten, Strom und Wasser]
+  antrag_auf_ueberlassung:
+    legal_ref: „Antrag“, „Vergabe“
+    description: >
+      Eine Halle beantragt man mindestens vier Wochen vor der Veranstaltung bei
+      der Stadt. Für die Schwarzwaldhalle, die Gemeindehalle Stammheim und den
+      Dorfsaal Holzbronn sind die Ortsverwaltungen zuständig.
+    synonyms: [Antragsfrist, Halle buchen, Halle reservieren, Reservierung, Buchung, Frist, Anmeldung]
+  stornierung:
+    legal_ref: Nr. 1.4
+    description: >
+      Wer absagt oder die gebuchte Zeit nicht nutzt, bekommt das Entgelt nicht
+      zurück, außer die Stadt hat abgesagt.
+    synonyms: [Absage, absagen, stornieren, Rücktritt, Erstattung]
+  zahlungsfrist:
+    legal_ref: Nr. 1.2, Nr. 1.3
+    description: >
+      Das Entgelt ist spätestens zwei Wochen nach der Zahlungsaufforderung zu
+      zahlen, wenn nichts anderes vereinbart ist.
+    synonyms: [Zahlung, Fälligkeit, Rechnung, wann zahlen]
+  gutschrift_fuer_vereine:
+    legal_ref: „Gutschrift“
+    description: >
+      Lokale Vereine bekommen im Jahr eine Gutschrift von 400 Euro auf der
+      Buchungsplattform, um eine Veranstaltung durchzuführen.
+    synonyms: [Vereinsgutschrift, Vereinsförderung, Gutschrift]
+  nachreinigung:
+    legal_ref: „Kosten pro Tag“
+    description: >
+      Muss nach einer Veranstaltung noch einmal gereinigt werden, kostet das 50
+      Euro je Stunde.
+    synonyms: [Reinigung, Putzen, Endreinigung]
+  inventar_ausleihen:
+    legal_ref: „Externe Inventarnutzung“
+    description: >
+      Aus der Gemeindehalle, der Schwarzwaldhalle und dem Dorfsaal kann man
+      Inventar für außerhalb leihen, je Tag: Tisch 3 Euro, Stuhl 1 Euro,
+      Geschirr oder Besteck 0,20 Euro, Servierwagen 3 Euro.
+    synonyms: [Tische leihen, Stühle leihen, Geschirr leihen, Inventar]
+
+# ---------------------------------------------------------------------------
+types:
+  halle:
+    type: enum
+    values:
+      - gemeindehalle_stammheim
+      - aula
+      - schwarzwaldhalle
+      - kursaal
+      - klosterkeller
+      - dorfsaal_holzbronn
+      - vereinsraum_altburg
+      - walter_lindner_sporthalle
+      - turnhalle_hirsau
+      - weitere_turnhalle           # ohne Umsatzsteuer: Wimberg, Badstraße, Heumaden, Kreissporthalle, Sprachheilzentrum
+    # "Turnhalle" allein steht nicht hier: In Hirsau kommt Umsatzsteuer hinzu.
+    match_text:
+      unmatched: ask_again
+      options:
+        - Gemeindehalle Stammheim
+        - Aula Calw
+        - Schwarzwaldhalle Altburg
+        - Kursaal Hirsau
+        - Klosterkeller Hirsau
+        - Dorfsaal Holzbronn
+        - Vereinsraum Altburg
+        - Walter-Lindner-Sporthalle
+        - Turnhalle Hirsau
+        - Turnhalle Wimberg
+        - Turnhalle Badstraße
+        - Turnhalle Heumaden
+        - Kreissporthalle Wimberg
+        - Halle Sprachheilzentrum
+      synonyms:
+        gemeindehalle_stammheim: [Gemeindehalle Stammheim, Gemeindehalle, Gemeindehalle in Stammheim, Halle in Stammheim]
+        aula: [Aula Calw, Aula, Aula in Calw]
+        schwarzwaldhalle: [Schwarzwaldhalle Altburg, Schwarzwaldhalle, Schwarzwaldhalle in Altburg]
+        kursaal: [Kursaal Hirsau, Kursaal, Kursaal in Hirsau]
+        klosterkeller: [Klosterkeller Hirsau, Klosterkeller, Klosterkeller in Hirsau]
+        dorfsaal_holzbronn: [Dorfsaal Holzbronn, Dorfsaal, Dorfsaal in Holzbronn]
+        vereinsraum_altburg: [Vereinsraum Altburg, Vereinsraum, Vereinsraum in Altburg]
+        walter_lindner_sporthalle: [Walter-Lindner-Sporthalle, Walter-Lindner-Halle]
+        turnhalle_hirsau: [Turnhalle Hirsau, Turnhalle in Hirsau]
+        weitere_turnhalle: [Turnhalle Wimberg, Turnhalle Badstraße, Turnhalle Heumaden, alte Turnhalle Heumaden, neue Turnhalle Heumaden, Turnhalle in Heumaden, Turnhalle auf dem Wimberg, Kreissporthalle Wimberg, Kreissporthalle, Halle Sprachheilzentrum, Sprachheilzentrum]
+
+  zweck:
+    type: enum
+    values: [private_feier, hochzeit, gewerbe_oder_politik, andere_veranstaltung, training, sportveranstaltung]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        private_feier: [private Feier, Geburtstag, Geburtstagsfeier, Geburtstagsfest, Taufe, Konfirmation, Kommunion, Familienfeier, Familienfest, Jubiläum, Trauerfeier]
+        hochzeit: [Hochzeit, Hochzeitsfeier, Hochzeitsfest]
+        gewerbe_oder_politik: [gewerbliche oder politische Veranstaltung, gewerbliche Veranstaltung, politische Veranstaltung, Firmenfeier, Verkaufsveranstaltung, Parteiveranstaltung, Wahlveranstaltung, Betriebsversammlung]
+        andere_veranstaltung: [andere Veranstaltung, Konzert, Theater, Theateraufführung, Vereinsfest, Vereinsfeier, Jahreshauptversammlung, Mitgliederversammlung, Schulfest, Vortrag]
+        training: [Training oder Probe, Training, Probe, Proben, Übungsstunde, Übungsbetrieb, Chorprobe, Musikprobe, zum Trainieren]
+        sportveranstaltung: [Sportveranstaltung, Turnier, Fußballturnier, Handballturnier, Lehrgang, Wettkampf, Spieltag, Ligaspiel]
+
+  gruppe:
+    type: enum
+    values: [verein, schule, auswaertiger_verein]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        verein: [Verein aus Calw, Verein, Sportverein, Musikverein, Gesangsverein, Calwer Verein]
+        schule: [Calwer Schule oder städtische Einrichtung, Schule, Calwer Schule, städtische Einrichtung, städtischer Kindergarten]
+        auswaertiger_verein: [auswärtiger Verein, Verein von außerhalb, nicht aus Calw, von auswärts, auswärts]
+
+# ---------------------------------------------------------------------------
+inputs:
+  halle:
+    type: halle
+    origin: register
+    channel: [citizen, caseworker]
+    question: Um welche Halle oder welchen Raum geht es?
+    example: Dorfsaal Holzbronn
+    synonyms: [Saal, Raum, Turnhalle, Sporthalle]
+    from_text:
+      statement: "Halle oder Raum: {}."
+  zweck:
+    type: zweck
+    origin: register
+    channel: [citizen, caseworker]
+    question: Was haben Sie dort vor, zum Beispiel eine private Feier, eine Hochzeit, ein Training oder ein Turnier?
+    example: Hochzeit
+    synonyms: [Anlass, Veranstaltung, Feier, Nutzung]
+    from_text:
+      statement: "Anlass: {}."
+  tage:
+    type: number
+    integer: true
+    min: 1
+    max: 31
+    origin: register
+    channel: [citizen, caseworker]
+    question: An wie vielen Tagen findet die Veranstaltung statt?
+    example: 1
+    synonyms: [Dauer, Veranstaltungstage]
+  gruppe:
+    type: gruppe
+    origin: register
+    channel: [citizen, caseworker]
+    question: Sind Sie ein Verein aus Calw, eine Calwer Schule oder städtische Einrichtung oder ein auswärtiger Verein?
+    example: Verein aus Calw
+    synonyms: [Verein, Schule, Nutzer]
+    from_text:
+      statement: "Wer die Halle nutzt: {}."
+  stunden:
+    type: quantity
+    unit: h
+    min: "0.25"
+    max: 500
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Stunden brauchen Sie die Halle oder den Raum insgesamt?
+    example: 2
+    synonyms: [Zeit, Belegungszeit]
+  hallenteile:
+    type: number
+    integer: true
+    min: 1
+    max: 4
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Hallenteile nutzen Sie? Eine Halle ohne Trennung zählt als ein Teil.
+    example: 1
+    synonyms: [Hallendrittel, Hallenhälfte, Felder]
+  kueche:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Die Küche wird nicht genutzt.
+    relevant_when: >
+      zweck != "training" and zweck != "sportveranstaltung" and halle != "klosterkeller"
+    origin: register
+    channel: [citizen, caseworker]
+    question: Möchten Sie die Küche nutzen?
+    example: true
+    synonyms: [Küchennutzung, kochen]
+  haftpflicht_vorhanden:
+    type: bool
+    optional: true
+    default: true
+    empty_means: Sie haben eine Haftpflichtversicherung für die Veranstaltung.
+    relevant_when: zweck != "training" and zweck != "sportveranstaltung"
+    origin: register
+    channel: [citizen, caseworker]
+    question: Haben Sie eine Haftpflichtversicherung für die Veranstaltung?
+    example: true
+    synonyms: [Versicherung, Veranstaltungshaftpflicht]
+  klavier:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Flügel oder Klavier werden nicht gebraucht.
+    relevant_when: >
+      zweck != "training" and zweck != "sportveranstaltung"
+      and (halle = "aula" or halle = "kursaal")
+    origin: register
+    channel: [citizen, caseworker]
+    question: Brauchen Sie den Flügel oder das Klavier?
+    example: false
+    synonyms: [Flügel, Piano]
+
+# ---------------------------------------------------------------------------
+parameters:
+  vorbereitung_je_tag:   { type: amount, value: 5, legal_ref: Nr. 1 }
+  nebenkosten_sport:     { type: amount, value: 155, legal_ref: „Sportliche Veranstaltungen“ }
+
+tables:
+  # Räume, die nicht in der Tabelle stehen, fängt die offene Frage H1 ab.
+  grundmiete:
+    legal_ref: „Kosten pro Tag“
+    result: amount
+    axes:
+      - { name: halle, type: halle, match: exact, keys: [gemeindehalle_stammheim, aula, schwarzwaldhalle, kursaal, klosterkeller, dorfsaal_holzbronn, vereinsraum_altburg, walter_lindner_sporthalle, turnhalle_hirsau, weitere_turnhalle] }
+    cells: [200, 175, 175, 200, 100, 30, -1, -1, -1, -1]
+  nebenkosten:
+    legal_ref: „Kosten pro Tag“
+    result: amount
+    axes:
+      - { name: halle, type: halle, match: exact, keys: [gemeindehalle_stammheim, aula, schwarzwaldhalle, kursaal, klosterkeller, dorfsaal_holzbronn, vereinsraum_altburg, walter_lindner_sporthalle, turnhalle_hirsau, weitere_turnhalle] }
+    cells: [235, 235, 235, 105, 95, 165, -1, -1, -1, -1]
+  # -1 bei Hochzeiten: "nicht erlaubt", siehe offene Frage H2.
+  zuschlag:
+    legal_ref: „Kosten pro Tag“
+    result: amount
+    axes:
+      - { name: zweck, type: zweck, match: exact, keys: [private_feier, andere_veranstaltung, hochzeit, gewerbe_oder_politik, training, sportveranstaltung] }
+      - { name: halle, type: halle, match: exact, keys: [gemeindehalle_stammheim, aula, schwarzwaldhalle, kursaal, klosterkeller, dorfsaal_holzbronn, vereinsraum_altburg, walter_lindner_sporthalle, turnhalle_hirsau, weitere_turnhalle] }
+    cells:
+      - [0, 0, 0, 0, 0, 0, -1, -1, -1, -1]
+      - [0, 0, 0, 0, 0, 0, -1, -1, -1, -1]
+      - [-1, 525, -1, 500, 50, 70, -1, -1, -1, -1]
+      - [250, 525, 175, 500, 50, 70, -1, -1, -1, -1]
+      - [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+      - [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+  # 0 bei Gemeindehalle und Schwarzwaldhalle: "individuell", siehe H3.
+  haftpflicht:
+    legal_ref: „Kosten pro Tag“
+    result: amount
+    axes:
+      - { name: halle, type: halle, match: exact, keys: [gemeindehalle_stammheim, aula, schwarzwaldhalle, kursaal, klosterkeller, dorfsaal_holzbronn, vereinsraum_altburg, walter_lindner_sporthalle, turnhalle_hirsau, weitere_turnhalle] }
+    cells: [0, 100, 0, 60, 60, 60, -1, -1, -1, -1]
+
+# ---------------------------------------------------------------------------
+rules:
+  ist_veranstaltung:
+    legal_ref: „Kosten pro Tag“
+    type: bool
+    when: zweck != "training" and zweck != "sportveranstaltung"
+
+  ist_kleiner_raum:
+    legal_ref: Nr. 1
+    type: bool
+    when: halle = "vereinsraum_altburg" or halle = "dorfsaal_holzbronn"
+
+  hat_tagespreis:
+    legal_ref: „Kosten pro Tag“
+    type: bool
+    when: >
+      halle = "gemeindehalle_stammheim" or halle = "aula" or halle = "schwarzwaldhalle"
+      or halle = "kursaal" or halle = "klosterkeller" or halle = "dorfsaal_holzbronn"
+
+  hat_stundenpreis:
+    legal_ref: Nr. 1
+    type: bool
+    when: halle != "aula" and halle != "kursaal" and halle != "klosterkeller"
+
+  entgelt_je_tag:
+    legal_ref: „Kosten pro Tag“
+    type: amount
+    value: >
+      lookup(grundmiete, halle) + lookup(nebenkosten, halle) + lookup(zuschlag, zweck, halle)
+      + if(kueche and halle != "klosterkeller", 50 EUR, 0 EUR)
+      + if(haftpflicht_vorhanden, 0 EUR, lookup(haftpflicht, halle))
+
+  entgelt_fuer_klavier:
+    legal_ref: „Kosten pro Tag“
+    type: amount
+    value: >
+      if(klavier and halle = "aula", 100 EUR, if(klavier and halle = "kursaal", 50 EUR, 0 EUR))
+
+  stundensatz:
+    legal_ref: Nr. 1
+    type: { type: quantity, unit: EUR/h }
+    value: if(ist_kleiner_raum, 3 EUR/h, 5 EUR/h)
+
+  # Je Hallenteil wird nur bei Vereinen in Hallen gerechnet.
+  entgelt_nach_stunden:
+    legal_ref: Nr. 1
+    type: amount
+    value: >
+      round(stundensatz * stunden * if(ist_kleiner_raum or gruppe = "schule", 1, hallenteile), 2)
+
+  nebenkosten_der_sportveranstaltung:
+    legal_ref: „Sportliche Veranstaltungen“
+    type: amount
+    value: >
+      if(gruppe = "verein" and (halle = "walter_lindner_sporthalle" or halle = "schwarzwaldhalle"
+      or halle = "gemeindehalle_stammheim"), ceil(tage / 2) * nebenkosten_sport, 0 EUR)
+
+  entgelt:
+    legal_ref: Nr. 1, „Kosten pro Tag“
+    type: amount
+    value: >
+      if(ist_veranstaltung, tage * entgelt_je_tag + entgelt_fuer_klavier,
+      if(zweck = "training" or gruppe = "schule", entgelt_nach_stunden,
+      entgelt_nach_stunden + tage * vorbereitung_je_tag + nebenkosten_der_sportveranstaltung))
+
+  umsatzsteuer:
+    legal_ref: Nr. 1, „Kosten pro Tag“
+    type: text
+    value: >
+      if(halle = "gemeindehalle_stammheim" or halle = "aula" or halle = "schwarzwaldhalle"
+      or halle = "kursaal" or halle = "walter_lindner_sporthalle" or halle = "turnhalle_hirsau",
+      "zuzüglich Umsatzsteuer", "ohne Umsatzsteuer")
+
+  hinweis:
+    legal_ref: Nr. 2, „Kosten pro Tag“
+    type: text
+    value: >
+      if(ist_veranstaltung, "Die Nebenkosten sind enthalten. Eine Nachreinigung kostet 50 Euro je Stunde.",
+      "Sonderreinigung, Müll und andere Leistungen berechnet die Stadt nach Aufwand.")
+
+outputs:
+  result:
+    - entgelt
+  derived:
+    - umsatzsteuer
+  answer_template: >
+    Die Miete beträgt {entgelt} Euro, {umsatzsteuer}. {hinweis}
+    Das ist eine unverbindliche Auskunft. Verbindlich ist der Vertrag mit der Stadt.
+
+explanation:
+  - legal_ref: „Kosten pro Tag“
+    applies_when: ist_veranstaltung
+    text: >
+      Grundmiete {lookup(grundmiete, halle)} Euro und Nebenkosten {lookup(nebenkosten, halle)} Euro je Tag.
+  - legal_ref: „Kosten pro Tag“
+    applies_when: zweck = "hochzeit"
+    text: Für Hochzeiten kommen {lookup(zuschlag, zweck, halle)} Euro je Tag hinzu.
+  - legal_ref: „Kosten pro Tag“
+    applies_when: zweck = "gewerbe_oder_politik"
+    text: Für gewerbliche und politische Veranstaltungen kommen {lookup(zuschlag, zweck, halle)} Euro je Tag hinzu.
+  - legal_ref: „Kosten pro Tag“
+    applies_when: ist_veranstaltung and kueche and halle != "klosterkeller"
+    text: Die Küche kostet 50 Euro je Tag.
+  - legal_ref: „Kosten pro Tag“
+    applies_when: ist_veranstaltung and not haftpflicht_vorhanden and lookup(haftpflicht, halle) > 0 EUR
+    text: Die Haftpflichtversicherung über die Stadt kostet {lookup(haftpflicht, halle)} Euro je Tag.
+  - legal_ref: „Kosten pro Tag“
+    applies_when: ist_veranstaltung and entgelt_fuer_klavier > 0 EUR
+    text: Flügel oder Klavier kosten {entgelt_fuer_klavier} Euro.
+  - legal_ref: „Kosten pro Tag“
+    applies_when: ist_veranstaltung and tage > 1
+    text: Das macht {entgelt_je_tag} Euro je Tag, für {tage} Tage.
+  - legal_ref: „Gutschrift“
+    applies_when: zweck = "andere_veranstaltung"
+    text: Lokale Vereine bekommen im Jahr 400 Euro Gutschrift für eine Veranstaltung. Sie ist hier nicht abgezogen.
+  - legal_ref: Nr. 1
+    applies_when: not ist_veranstaltung and ist_kleiner_raum
+    text: In diesem Raum kostet die Stunde 3 Euro.
+  - legal_ref: Nr. 1
+    applies_when: not ist_veranstaltung and not ist_kleiner_raum and gruppe = "schule"
+    text: Calwer Schulen und städtische Einrichtungen zahlen 5 Euro je Stunde.
+  - legal_ref: Nr. 1
+    applies_when: not ist_veranstaltung and not ist_kleiner_raum and gruppe = "verein"
+    text: Vereine zahlen 5 Euro je Stunde und Hallenteil.
+  - legal_ref: Nr. 1
+    applies_when: zweck = "sportveranstaltung" and gruppe = "verein"
+    text: Für Vorbereitung und Aufräumen kommen {vorbereitung_je_tag} Euro je Veranstaltungstag hinzu.
+  - legal_ref: „Sportliche Veranstaltungen“
+    applies_when: zweck = "sportveranstaltung" and nebenkosten_der_sportveranstaltung > 0 EUR
+    text: Dazu kommen {nebenkosten_der_sportveranstaltung} Euro Nebenkosten.
+
+human_decision:
+  fields: []
+  steps:
+    - Ob die Halle frei ist und überlassen wird („Vergabe“)
+    - Auflagen im Mietvertrag, etwa ein Sicherheitsdienst („Mietvertrag“)
+
+open_questions:
+  # H1, H2, H4 und H5 ohne Annahme: Der Server gibt dann kein Ergebnis aus.
+  - id: H1
+    legal_ref: „Kosten pro Tag“
+    question: >
+      Was kostet eine Veranstaltung in diesem Raum? Preise für Veranstaltungen
+      gibt es nur für die Gemeindehalle Stammheim, die Aula, die
+      Schwarzwaldhalle, den Kursaal, den Klosterkeller und den Dorfsaal Holzbronn.
+    affects: [entgelt]
+    applies_when: ist_veranstaltung and not hat_tagespreis
+  - id: H2
+    legal_ref: „Kosten pro Tag“
+    question: >
+      Macht die Stadt für eine Hochzeit eine Ausnahme? In der Gemeindehalle
+      Stammheim und der Schwarzwaldhalle sind Hochzeiten nicht erlaubt, deshalb
+      gibt es keinen Preis. Erlaubt sind sie in der Aula, im Kursaal, im
+      Klosterkeller und im Dorfsaal Holzbronn.
+    affects: [entgelt]
+    applies_when: zweck = "hochzeit" and (halle = "gemeindehalle_stammheim" or halle = "schwarzwaldhalle")
+  - id: H4
+    legal_ref: Nr. 1
+    question: >
+      Was zahlen auswärtige Vereine für Training und Spiele? Das vereinbart die
+      Stadt im Einzelfall.
+    affects: [entgelt]
+    applies_when: not ist_veranstaltung and gruppe = "auswaertiger_verein"
+  - id: H5
+    legal_ref: Nr. 1
+    question: >
+      Was kostet Training oder Sport in diesem Raum? Die Entgeltordnung nennt
+      dafür keinen Preis je Stunde.
+    affects: [entgelt]
+    applies_when: >
+      (zweck = "training" and not hat_stundenpreis)
+      or (zweck = "sportveranstaltung" and (not hat_stundenpreis or ist_kleiner_raum))
+  - id: H3
+    legal_ref: „Kosten pro Tag“
+    question: >
+      Was kostet die Haftpflichtversicherung in der Gemeindehalle Stammheim und
+      der Schwarzwaldhalle? In der Tabelle steht nur „individuell“.
+    affects: [entgelt]
+    applies_when: >
+      ist_veranstaltung and not haftpflicht_vorhanden
+      and (halle = "gemeindehalle_stammheim" or halle = "schwarzwaldhalle")
+    assumption: Die Versicherung ist nicht eingerechnet, die Stadt nennt den Betrag.
+  - id: H6
+    legal_ref: „Kosten pro Tag“
+    question: Fallen Zuschläge, Küche und Versicherung bei mehreren Tagen jeden Tag an?
+    affects: [entgelt]
+    applies_when: >
+      ist_veranstaltung and tage > 1
+      and (zweck = "hochzeit" or zweck = "gewerbe_oder_politik" or kueche or not haftpflicht_vorhanden)
+    assumption: Sie fallen jeden Tag an, denn die Tabelle nennt Kosten pro Tag.
+  - id: H7
+    legal_ref: „Sportliche Veranstaltungen“
+    question: Wie hoch sind die Nebenkosten einer Sportveranstaltung, die länger als zwei Tage dauert?
+    affects: [entgelt]
+    applies_when: zweck = "sportveranstaltung" and nebenkosten_der_sportveranstaltung > 0 EUR and tage > 2
+    assumption: Die 155 Euro fallen für je zwei angefangene Tage an.
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: H01
+    title: Geburtstag im Dorfsaal mit Küche, im Wortlaut der Person
+    channel: citizen
+    inputs: { halle: Dorfsaal, zweck: Geburtstag, tage: 1, kueche: true }
+    expected: { status: computed, entgelt: 245, umsatzsteuer: ohne Umsatzsteuer }
+  - id: H02
+    title: Hochzeit in der Aula mit Flügel
+    inputs: { halle: aula, zweck: hochzeit, tage: 1, klavier: true }
+    expected: { status: computed, entgelt: 1035, umsatzsteuer: zuzüglich Umsatzsteuer }
+  - id: H03
+    title: Hochzeit im Kursaal über zwei Tage ohne Versicherung
+    inputs: { halle: kursaal, zweck: hochzeit, tage: 2, haftpflicht_vorhanden: false }
+    expected: { status: computed, entgelt: 1730 }
+  - id: H04
+    title: In der Gemeindehalle sind Hochzeiten nicht erlaubt
+    inputs: { halle: gemeindehalle_stammheim, zweck: hochzeit, tage: 1 }
+    expected: { status: interpretation_open }
+  - id: H05
+    title: Im Klosterkeller ist die Küche inklusive
+    inputs: { halle: klosterkeller, zweck: private_feier, tage: 1, kueche: true }
+    expected: { status: computed, entgelt: 195 }
+  - id: H06
+    title: Politische Veranstaltung in der Schwarzwaldhalle
+    inputs: { halle: schwarzwaldhalle, zweck: gewerbe_oder_politik, tage: 1 }
+    expected: { status: computed, entgelt: 585 }
+  - id: H07
+    title: Gewerbliche Veranstaltung in der Gemeindehalle
+    inputs: { halle: gemeindehalle_stammheim, zweck: gewerbe_oder_politik, tage: 1 }
+    expected: { status: computed, entgelt: 685 }
+  - id: H08
+    title: Training eines Vereins in zwei Hallenteilen
+    channel: citizen
+    inputs: { halle: Turnhalle Heumaden, zweck: Training, gruppe: Verein, stunden: "1.5", hallenteile: 2 }
+    expected: { status: computed, entgelt: 15, umsatzsteuer: ohne Umsatzsteuer }
+  - id: H09
+    title: Chorprobe im Vereinsraum, nach Hallenteilen wird nicht gefragt
+    inputs: { halle: vereinsraum_altburg, zweck: training, gruppe: verein, stunden: 2 }
+    expected: { status: computed, entgelt: 6 }
+  - id: H10
+    title: Auch eine Schule wird nicht nach Hallenteilen gefragt
+    inputs: { halle: walter_lindner_sporthalle, zweck: training, gruppe: schule, stunden: 2 }
+    expected: { status: computed, entgelt: 10 }
+  - id: H11
+    title: Turnier über zwei Tage in der Walter-Lindner-Sporthalle
+    inputs: { halle: walter_lindner_sporthalle, zweck: sportveranstaltung, gruppe: verein, stunden: 16, hallenteile: 3, tage: 2 }
+    expected: { status: computed, entgelt: 405, nebenkosten_der_sportveranstaltung: 155 }
+  - id: H12
+    title: Turnier in einer Turnhalle ohne Nebenkostenpauschale
+    inputs: { halle: weitere_turnhalle, zweck: sportveranstaltung, gruppe: verein, stunden: 6, hallenteile: 1, tage: 1 }
+    expected: { status: computed, entgelt: 35 }
+  - id: H13
+    title: Auswärtige Vereine vereinbaren das Entgelt
+    inputs: { halle: turnhalle_hirsau, zweck: training, gruppe: auswaertiger_verein }
+    expected: { status: interpretation_open }
+  - id: H14
+    title: Für Feiern in der Turnhalle gibt es keinen Preis
+    inputs: { halle: turnhalle_hirsau, zweck: private_feier }
+    expected: { status: interpretation_open }
+  - id: H15
+    title: Ohne Tage kein Ergebnis
+    inputs: { halle: dorfsaal_holzbronn, zweck: private_feier }
+    expected: { status: inputs_missing, field: tage }

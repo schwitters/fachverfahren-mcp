@@ -248,6 +248,7 @@ pub(crate) struct FieldSpec {
     pub(crate) optional: bool,
     pub(crate) default: Option<String>,
     pub(crate) empty_means: Option<String>,
+    pub(crate) relevant_when: Option<String>,
     pub(crate) item_label: Option<String>,
     pub(crate) from_text: Option<FromTextSpec>,
 }

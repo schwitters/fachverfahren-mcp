@@ -6,11 +6,12 @@
 
 use std::collections::BTreeSet;
 
-use fachverfahren_rules::{Channel, Field, FromText, Input, ListInput, Ruleset};
+use fachverfahren_rules::{Channel, Evaluation, Field, FromText, Input, ListInput, Ruleset};
 use serde_json::{Map, Value, json};
 
 use crate::case_inputs::{CaseInputs, FieldPath, item_path};
 use crate::drafting;
+use crate::evaluator::restore;
 use crate::field_value;
 use crate::german;
 
@@ -255,11 +256,14 @@ fn not_given<'a>(ruleset: &'a Ruleset, inputs: &CaseInputs) -> Vec<Assumption<'a
     };
     let is_open =
         |field: &Field| field.default.is_some() && field.channels.contains(&Channel::Citizen);
+    let restored = restore(ruleset, inputs);
+    let mut evaluation = Evaluation::new(ruleset, &restored);
     let mut found = Vec::new();
     for input in &ruleset.inputs {
         let list = match input {
             Input::Field(field) => {
-                if is_open(field) && !inputs.fields.contains_key(&field.name) {
+                let is_given = inputs.fields.contains_key(&field.name);
+                if is_open(field) && !is_given && evaluation.is_relevant(&field.name) {
                     found.push(assumption(field.name.clone(), field, String::new(), 1));
                 }
                 continue;

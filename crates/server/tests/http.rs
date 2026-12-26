@@ -782,6 +782,52 @@ async fn answers_belong_to_the_question_of_the_version_that_applies() {
 }
 
 #[tokio::test]
+async fn all_services_are_listed() {
+    let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
+    let files = std::fs::read_dir(doc).unwrap();
+    let paths = files.map(|file| file.unwrap().path());
+    let rulesets: Vec<Ruleset> = paths
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "yaml")
+        })
+        .map(|path| Ruleset::load(&path).unwrap())
+        .collect();
+    let client = Client::with(rulesets).await;
+    let arguments = json!({"entity": "service"});
+    let (_, found) = client.call("find_records", arguments).await;
+    let count = found["records"].as_array().unwrap().len();
+    assert!(count > 10, "{count}");
+    assert_eq!(found["total"], count);
+}
+
+#[tokio::test]
+async fn only_assumptions_that_matter_are_confirmed() {
+    let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
+    let halls = Ruleset::load(&doc.join("hallen-calw-regelsatz.yaml")).unwrap();
+    let client = Client::with(vec![halls]).await;
+    let hall = |hall: &'static str| {
+        let inputs = json!({"halle": hall, "zweck": "Hochzeit", "tage": 1});
+        json!({"service": "calw.hallen", "inputs": inputs})
+    };
+    let (_, aula) = client.call("evaluate", hall("Aula")).await;
+    let (_, cellar) = client.call("evaluate", hall("Klosterkeller")).await;
+    let asked = |answer: &Value| answer["next_question"]["question"].to_string();
+    assert!(asked(&aula).contains("Küche") && asked(&aula).contains("Klavier"));
+    assert!(!asked(&cellar).contains("Küche") && !asked(&cellar).contains("Klavier"));
+    assert!(asked(&cellar).contains("Haftpflicht"), "{cellar}");
+
+    let training = json!({
+        "halle": "Turnhalle Hirsau", "zweck": "Training", "gruppe": "Verein",
+        "stunden": 2, "hallenteile": 1,
+    });
+    let arguments = json!({"service": "calw.hallen", "inputs": training});
+    let (_, answer) = client.call("evaluate", arguments).await;
+    assert_eq!(answer["status"], "computed", "{answer}");
+    assert!(answer.get("not_given").is_none(), "{answer}");
+}
+
+#[tokio::test]
 async fn a_search_that_names_a_service_stays_within_it() {
     let doc = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
     let load = |name| Ruleset::load(&doc.join(name)).unwrap();

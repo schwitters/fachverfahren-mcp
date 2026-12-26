@@ -178,7 +178,12 @@ pub(crate) fn find(
         "entity (service, term oder provision), dazu search und limit (1 bis 25)",
     )?;
     let search = input.search.as_deref().map(str::trim);
-    let limit = input.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    // Whoever asks what there is must not miss a service.
+    let default = match input.entity {
+        Entity::Service => MAX_LIMIT,
+        Entity::Term | Entity::Provision => DEFAULT_LIMIT,
+    };
+    let limit = input.limit.unwrap_or(default).clamp(1, MAX_LIMIT);
     let records = Records::new(services, input.entity, today);
     let search = search.filter(|text| !text.is_empty());
     let mut found = records.search(search, limit);

@@ -70,6 +70,7 @@ pub(crate) fn compile(source: &Source, law: Option<&str>) -> Result<Ruleset, Vec
     let version_date = source.ruleset.version_date.as_ref().and_then(|text| {
         compiler.expression(text, None, Some(&Type::Date), "ruleset.version_date")
     });
+    let relevance = compiler.relevance(source);
     let rules = compiler.rules(source, rule_types);
     let outputs = compiler.outputs(source, &rules, &inputs);
     let explanation = compiler.explanation(source);
@@ -104,6 +105,7 @@ pub(crate) fn compile(source: &Source, law: Option<&str>) -> Result<Ruleset, Vec
         open_questions,
         passed_tests: 0,
         version_date,
+        relevance,
     })
 }
 
@@ -616,6 +618,23 @@ impl Compiler<'_> {
             applies_when,
             text,
         })
+    }
+
+    fn relevance(&mut self, source: &Source) -> BTreeMap<String, Expression> {
+        let mut conditions = BTreeMap::new();
+        for (name, spec) in source.inputs.iter() {
+            let Some(text) = &spec.relevant_when else {
+                continue;
+            };
+            let place = format!("inputs.{name}.relevant_when");
+            if !spec.optional {
+                self.problems.add(&place, "needs `optional: true`");
+            }
+            if let Some(condition) = self.expression(text, None, Some(&Type::Bool), &place) {
+                conditions.insert(name.to_owned(), condition);
+            }
+        }
+        conditions
     }
 
     fn deadline(&mut self, name: &str, spec: &DeadlineSpec) -> Option<Deadline> {

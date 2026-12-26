@@ -116,6 +116,18 @@ pub(crate) fn number_word(word: &str) -> Option<u32> {
     named.map_or_else(|| word.parse().ok(), |(_, number)| Some(*number))
 }
 
+/// `zwei` or `anderthalb` as a decimal number.
+pub(crate) fn amount_word(word: &str) -> Option<String> {
+    let halves = match word {
+        "anderthalb" | "eineinhalb" => Some("1.5"),
+        "zweieinhalb" => Some("2.5"),
+        "dreieinhalb" => Some("3.5"),
+        _ => None,
+    };
+    let whole = || number_word(word).map(|number| number.to_string());
+    halves.map(str::to_owned).or_else(whole)
+}
+
 pub(crate) fn is_number_doubt(word: &str) -> bool {
     DOUBTS.contains(&word) || NUMBER_DOUBTS.contains(&word)
 }

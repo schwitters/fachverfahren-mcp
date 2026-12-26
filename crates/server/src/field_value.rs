@@ -165,7 +165,9 @@ fn number(text: &str, original: &Value) -> Option<String> {
 fn measured(text: &str, unit: &Unit) -> Option<String> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let has_digit = |word: &&str| word.contains(|c: char| c.is_ascii_digit());
-    let index = words.iter().position(has_digit)?;
+    let Some(index) = words.iter().position(has_digit) else {
+        return spoken(&words, unit);
+    };
     let (before, rest) = words.split_at_checked(index)?;
     let (amount, behind) = rest.split_first()?;
     let is_doubt = |word: &&str| wording::is_number_doubt(&word.to_lowercase());
@@ -205,6 +207,30 @@ fn measured(text: &str, unit: &Unit) -> Option<String> {
         number.push_str(fraction);
     }
     Some(number)
+}
+
+/// `anderthalb Stunden`; the unit has to follow, as `ein` is mostly an article.
+fn spoken(words: &[&str], unit: &Unit) -> Option<String> {
+    let plain = |word: &&str| {
+        let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+        word.to_lowercase()
+    };
+    if words
+        .iter()
+        .any(|word| wording::is_number_doubt(&plain(word)))
+    {
+        return None;
+    }
+    let is_unit = |word: &&str| {
+        german::is_name_of(word.trim_end_matches(|c: char| !c.is_alphanumeric()), unit)
+    };
+    let mut found = words
+        .iter()
+        .zip(words.iter().skip(1))
+        .filter(|(_, name)| is_unit(name))
+        .filter_map(|(amount, _)| wording::amount_word(&plain(amount)));
+    let amount = found.next()?;
+    found.next().is_none().then_some(amount)
 }
 
 /// Reads the number of elements of a list.
@@ -426,6 +452,15 @@ mod tests {
     #[test]
     fn numbers_may_have_their_unit() {
         let read = |text: &str, unit: &str| measured(text, &Unit::parse(unit).unwrap());
+        for (text, amount) in [
+            ("Anderthalb Stunden.", Some("1.5")),
+            ("Etwa zwei Stunden", None),
+            ("Wir brauchen zwei Stunden, bitte", Some("2")),
+            ("zweieinhalb", None),
+            ("Zwei Stunden oder drei Stunden", None),
+        ] {
+            assert_eq!(read(text, "h").as_deref(), amount, "{text}");
+        }
         for (text, unit, number) in [
             ("100 m²", "m2", "100"),
             ("100m²", "m2", "100"),

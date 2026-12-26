@@ -132,6 +132,15 @@ impl<'a> Evaluation<'a> {
         }
     }
 
+    /// Whether an optional input can matter in this case. In doubt it can.
+    pub fn is_relevant(&mut self, input: &str) -> bool {
+        let ruleset = self.ruleset;
+        let condition = ruleset.relevance.get(input);
+        condition.is_none_or(|condition| {
+            !matches!(condition.evaluate_in(self, None), Ok(Value::Bool(false)))
+        })
+    }
+
     /// The value of a rule, for all elements if it has `for_each`.
     ///
     /// # Errors

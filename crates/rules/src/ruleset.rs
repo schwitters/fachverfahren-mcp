@@ -216,6 +216,8 @@ pub struct Ruleset {
     /// How many test cases the ruleset has passed.
     pub passed_tests: usize,
     pub(crate) version_date: Option<Expression>,
+    /// When an optional input matters, by its name.
+    pub(crate) relevance: BTreeMap<String, Expression>,
 }
 
 impl Ruleset {

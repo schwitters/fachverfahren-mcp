@@ -1859,5 +1859,135 @@
         "15."
       ]
     }
+  },
+  {
+    "id": "halle-geburtstag",
+    "start": "Ich möchte im Dorfsaal Holzbronn meinen Geburtstag feiern. Was kostet das?",
+    "told": [
+      "halle",
+      "zweck",
+      "kueche"
+    ],
+    "replies": {
+      "halle": [
+        "Dorfsaal Holzbronn."
+      ],
+      "zweck": [
+        "Mein Geburtstag."
+      ],
+      "tage": [
+        "Ein Tag."
+      ],
+      "annahmen": [
+        "Nein, die Küche brauchen wir auch.",
+        "Ja, genau."
+      ],
+      "falsche_annahme": [
+        "Das mit der Küche."
+      ],
+      "kueche": [
+        "Ja."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "245"
+      ]
+    }
+  },
+  {
+    "id": "halle-hochzeit",
+    "start": "Was kostet eine Hochzeit in der Aula?",
+    "told": [
+      "zweck",
+      "halle"
+    ],
+    "replies": {
+      "halle": [
+        "Die Aula in Calw."
+      ],
+      "zweck": [
+        "Hochzeit."
+      ],
+      "tage": [
+        "1 Tag."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "935"
+      ]
+    }
+  },
+  {
+    "id": "halle-training",
+    "start": "Was zahlt unser Verein für das Training in der Turnhalle?",
+    "told": [
+      "zweck",
+      "gruppe"
+    ],
+    "replies": {
+      "halle": [
+        "Turnhalle Heumaden."
+      ],
+      "zweck": [
+        "Training."
+      ],
+      "gruppe": [
+        "Ein Verein aus Calw."
+      ],
+      "stunden": [
+        "Anderthalb Stunden."
+      ],
+      "hallenteile": [
+        "Zwei."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "15"
+      ]
+    }
+  },
+  {
+    "id": "halle-hochzeit-nicht-erlaubt",
+    "start": "Können wir in der Gemeindehalle Stammheim Hochzeit feiern und was kostet das?",
+    "told": [
+      "zweck",
+      "halle"
+    ],
+    "replies": {
+      "halle": [
+        "Gemeindehalle Stammheim."
+      ],
+      "zweck": [
+        "Hochzeit."
+      ],
+      "tage": [
+        "1 Tag."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "interpretation_open",
+      "mentions": [
+        "nicht erlaubt"
+      ]
+    }
   }
 ]

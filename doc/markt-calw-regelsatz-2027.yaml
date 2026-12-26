@@ -211,6 +211,7 @@ inputs:
     optional: true
     default: false
     empty_means: Es wird kein Starkstrom mit 400 Volt gebraucht.
+    relevant_when: markt = "kraemermarkt_calw" or markt = "weihnachtsmarkt"
     origin: register
     channel: [citizen, caseworker]
     question: Brauchen Sie Starkstrom mit 400 Volt?
@@ -221,6 +222,7 @@ inputs:
     optional: true
     default: false
     empty_means: Es wird keine Handwascheinrichtung der Stadt gebraucht.
+    relevant_when: markt = "weihnachtsmarkt"
     origin: register
     channel: [citizen, caseworker]
     question: Brauchen Sie eine Handwascheinrichtung mit Durchlauferhitzer?
