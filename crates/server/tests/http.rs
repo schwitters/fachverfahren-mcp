@@ -1492,3 +1492,23 @@ async fn an_application_needs_the_exact_day() {
     assert!(failed);
     assert_eq!(error["field"], "hunde[0].haltung_ende");
 }
+
+#[tokio::test]
+async fn the_help_explains_every_tool_and_argument() {
+    let help = include_str!("../../chat/src/help.html");
+    let client = with_all_services().await.with_code(CITIZEN_CODE);
+    let response = client.request("tools/list", json!({})).await;
+    let tools = response["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 9);
+    for tool in tools {
+        let name = tool["name"].as_str().unwrap();
+        let start = format!("<h3 id=\"werkzeug-{name}\">");
+        let (_, rest) = help.split_once(&start).unwrap_or_else(|| panic!("{name}"));
+        let (section, _) = rest.split_once("data-tool").unwrap();
+        let arguments = tool["inputSchema"]["properties"].as_object().unwrap();
+        for argument in arguments.keys() {
+            let shown = format!("<code>{argument}</code>");
+            assert!(section.contains(&shown), "{name}: {argument}");
+        }
+    }
+}

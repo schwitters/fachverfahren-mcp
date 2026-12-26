@@ -107,6 +107,16 @@ impl Assistant {
         Ok(services)
     }
 
+    /// Lists the tools the MCP server offers somebody with this code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StepError`] if the MCP server fails.
+    pub async fn tools(&self, code: Option<&str>) -> Result<Vec<Value>, StepError> {
+        let listed = self.mcp("tools/list", json!({}), code).await?;
+        Ok(list_at(&listed, "/tools").to_vec())
+    }
+
     /// The wording of a provision, or `None` if the server does not have it.
     ///
     /// # Errors

@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hilfe zum Fachverfahren-Server</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ground: light-dark(#f4f5f2, #171a1c);
+    --surface: light-dark(#ffffff, #202427);
+    --ink: light-dark(#1d2326, #e8eae7);
+    --muted: light-dark(#5d676b, #9aa5a8);
+    --line: light-dark(#d9ddd8, #353b3f);
+    --accent: light-dark(#0b5f59, #6cc7bd);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, sans-serif;
+    display: grid; grid-template-columns: 16rem minmax(0, 1fr); }
+  nav { position: sticky; top: 0; height: 100dvh; overflow-y: auto; padding: 20px; border-right: 1px solid var(--line); }
+  nav ol { list-style: none; margin: 16px 0 0; padding: 0; }
+  nav a { display: block; padding: 6px 0; color: inherit; text-decoration: none; }
+  nav a:hover { color: var(--accent); text-decoration: underline; }
+  nav .back { color: var(--accent); font-weight: 600; }
+  main { padding: 28px 32px 80px; max-width: 62rem; min-width: 0; }
+  p, li { max-width: 46rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 12px; }
+  h2 { font-size: 1.35rem; line-height: 1.3; margin: 56px 0 10px; }
+  h3 { font-size: 1.05rem; margin: 30px 0 6px; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  code { font-size: .9em; overflow-wrap: anywhere; }
+  pre { margin: 12px 0; padding: 14px 16px; overflow-x: auto; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px; font-size: .85rem; line-height: 1.5; }
+  pre code { font-size: inherit; overflow-wrap: normal; }
+  .scroll { overflow-x: auto; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--surface); font-size: .95rem; }
+  th, td { padding: 8px 12px; text-align: left; vertical-align: top; border: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  figure { margin: 18px 0; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  figure .mermaid { margin: 0; padding: 0; border: 0; background: none; text-align: center;
+    font-size: 1rem; }
+  figure svg { height: auto; }
+  figcaption { margin-top: 10px; color: var(--muted); font-size: .9rem; }
+  .pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+  blockquote { margin: 12px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  details { margin: 8px 0; }
+  summary { cursor: pointer; color: var(--accent); }
+  .muted { color: var(--muted); }
+  @media (max-width: 860px) {
+    body { display: block; }
+    nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    nav ol { columns: 2; }
+    main { padding: 20px 16px 60px; }
+    .pair { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<nav aria-label="Inhalt">
+  <a class="back" href="/">Zum Chat</a>
+  <ol>
+    <li><a href="#ueberblick">Überblick</a></li>
+    <li><a href="#weg">Von der Satzung zur DSL</a></li>
+    <li><a href="#warum">Warum dieser Weg</a></li>
+    <li><a href="#dsl">Die DSL</a></li>
+    <li><a href="#auskunft">Ablauf einer Auskunft</a></li>
+    <li><a href="#register">Angaben aus Registern</a></li>
+    <li><a href="#antrag">Vom Ergebnis zum Antrag</a></li>
+    <li><a href="#werkzeuge">Die Werkzeuge</a></li>
+    <li><a href="#rollen">Rollen und Codes</a></li>
+    <li><a href="#grenzen">Grenzen</a></li>
+  </ol>
+</nav>
+<main>
+<h1>Hilfe zum Fachverfahren-Server</h1>
+
+<section id="ueberblick">
+<p>Der Server gibt Auskunft über Steuern, Gebühren und Entgelte der Stadt Calw und berechnet sie. Die Regeln dafür stehen nicht im Programm und nicht im Sprachmodell. Sie stehen in <strong>Regelsätzen</strong>: lesbaren Dateien, die aus der jeweiligen Satzung entstanden sind.</p>
+<p>Im Betrieb übersetzt ein kleines Sprachmodell nur zwischen der Person und dem Server. Der Server versteht die Angaben, stellt die Fragen, rechnet und begründet.</p>
+<figure>
+<pre class="mermaid">
+flowchart LR
+  P["Person"] &lt;--&gt; C["Chatseite"]
+  C &lt;--&gt; M["Kleines Sprachmodell&lt;br/&gt;vermittelt"]
+  C &lt;--&gt; S["MCP-Server&lt;br/&gt;fragt, rechnet, begründet"]
+  R["Regelsätze&lt;br/&gt;(DSL)"] --&gt; S
+  T["Wortlaut der&lt;br/&gt;Satzungen"] --&gt; S
+  K["Register,&lt;br/&gt;etwa Kataster"] --&gt; S
+  S --&gt; F["Freigabeseite"]
+  P --&gt; F
+</pre>
+<figcaption>Die Bestandteile im Betrieb. Die Chatseite reicht die Werkzeugaufrufe des Modells an den Server weiter.</figcaption>
+</figure>
+<div class="scroll"><table>
+<tr><th>Bestandteil</th><th>Aufgabe</th><th>Was er nicht tut</th></tr>
+<tr><td>Kleines Sprachmodell</td><td>wählt ein Werkzeug, gibt die Worte der Person weiter und die Antwort des Servers wieder</td><td>rechnen, deuten, entscheiden</td></tr>
+<tr><td>MCP-Server</td><td>versteht Angaben, stellt die nächste Frage, rechnet, nennt Fundstellen</td><td>einen Antrag absenden</td></tr>
+<tr><td>Regelsatz</td><td>enthält Begriffe, Fragen, Beträge, Regeln, Fristen und Testfälle eines Verfahrens</td><td>Programmcode enthalten</td></tr>
+<tr><td>Freigabeseite</td><td>zeigt der Person ihren Entwurf und nimmt die Freigabe entgegen</td><td>über das Sprachmodell bedient werden</td></tr>
+</table></div>
+</section>
+
+<section id="weg">
+<h2>Von der Satzung zur DSL</h2>
+<p>DSL steht für „domain-specific language“, eine kleine Sprache für genau einen Zweck. Hier ist der Zweck, Verwaltungsregeln so aufzuschreiben, dass Menschen sie prüfen und der Server sie ausführen kann.</p>
+<p>Die Übersetzung einer Satzung in diese Sprache übernimmt ein <strong>Frontier-Modell</strong>, also eines der leistungsfähigsten verfügbaren Sprachmodelle. Das geschieht einmal je Fassung und vor dem Betrieb. Danach wird das Frontier-Modell nicht mehr gebraucht.</p>
+<figure>
+<pre class="mermaid">
+flowchart TD
+  subgraph V["Vorbereitung: einmal je Fassung"]
+    A["Satzung&lt;br/&gt;(PDF oder Webseite)"] --&gt; B["Wortlaut als Textdatei"]
+    B --&gt; C["Frontier-Modell&lt;br/&gt;schreibt den Regelsatz"]
+    C --&gt; D["Regelsatz mit Fundstellen,&lt;br/&gt;Testfällen und offenen Fragen"]
+    D --&gt; E{"Lader prüft"}
+    E -- "Fehler mit Stelle" --&gt; C
+    E -- "fehlerfrei" --&gt; F{"Fachliche Prüfung&lt;br/&gt;durch Menschen"}
+    F -- "Korrektur" --&gt; C
+  end
+  subgraph L["Betrieb: jede Anfrage"]
+    H["Kleines Sprachmodell"] &lt;--&gt; G["MCP-Server"]
+  end
+  F -- "freigegeben" --&gt; G
+</pre>
+<figcaption>Das starke Modell arbeitet an der Regel, das kleine am Gespräch. Beide begegnen sich nur über den geprüften Regelsatz.</figcaption>
+</figure>
+
+<h3>Die Schritte im Einzelnen</h3>
+<ol>
+<li><strong>Wortlaut sichern.</strong> Die Satzung wird als Textdatei abgelegt, mit einer Überschrift je Paragraf. Der Server liefert später diesen Wortlaut, wenn jemand nach einer Vorschrift fragt.</li>
+<li><strong>Regeln übersetzen.</strong> Das Frontier-Modell liest die Satzung und die Beschreibung der DSL. Es legt Begriffe, Fragen, Beträge und Regeln an und nennt zu jeder Regel die Fundstelle.</li>
+<li><strong>Lücken benennen.</strong> Was die Satzung nicht regelt, wird eine offene Frage. Dazu gehört entweder eine ausgewiesene Annahme oder der Hinweis, dass es kein Ergebnis gibt.</li>
+<li><strong>Testfälle schreiben.</strong> Jeder Regelsatz enthält mindestens fünf Beispiele mit erwartetem Ergebnis. Wo die Stadt eine Übersicht mit Beträgen veröffentlicht, eignet sie sich als unabhängige Probe.</li>
+<li><strong>Automatisch prüfen.</strong> Der Lader prüft Typen, Einheiten, Tabellen und Fundstellen und rechnet alle Testfälle nach. Einen fehlerhaften Regelsatz lädt er nicht.</li>
+<li><strong>Fachlich prüfen.</strong> Ein Mensch vergleicht Regelsatz und Satzung und entscheidet über die offenen Fragen.</li>
+</ol>
+<p><strong>Stand heute:</strong> Die Schritte 1 bis 5 sind für alle vorhandenen Verfahren getan. Schritt 6, die Abnahme durch die zuständigen Fachleute, steht noch aus. Die Regelsätze sind deshalb nicht amtliche Lesarten.</p>
+
+<h3>Ein Beispiel</h3>
+<div class="pair">
+<div>
+<p>So steht es im Gesetz und in der Satzung:</p>
+<blockquote>„Die Steuermesszahl nach Absatz 2 wird um 30 Prozent ermäßigt, wenn das Grundstück überwiegend zu Wohnzwecken dient.“<br><span class="muted">LGrStG § 40 Abs. 3, Satz 1</span></blockquote>
+<blockquote>„… für die Grundstücke (Grundsteuer B) auf 480 v.H.“<br><span class="muted">Hebesatzsatzung § 2 Nr. 1</span></blockquote>
+</div>
+<div>
+<p>So steht es im Regelsatz (gekürzt):</p>
+<pre data-source="grundsteuer-calw-regelsatz.yaml"><code>parameters:
+  hebesatz_b:             { type: number, value: 480, legal_ref: § 2 Nr. 1 }              # v. H.
+  ermaessigung_wohnen:    { type: number, value: 30, legal_ref: „LGrStG § 40“ Abs. 3 }    # Prozent
+
+rules:
+  steuermesszahl:
+    legal_ref: „LGrStG § 40“ Abs. 2, 7
+    type: number
+    value: messzahl_grundstuecke * (100 - ermaessigung) / 100
+
+  jahressteuer:
+    legal_ref: § 2 Nr. 1
+    type: amount
+    value: round(hebesatz * steuermessbetrag / 100, 2)</code></pre>
+</div>
+</div>
+</section>
+
+<section id="warum">
+<h2>Warum dieser Weg</h2>
+<p>Man könnte ein Sprachmodell auch direkt mit der Satzung antworten lassen. Dagegen sprechen diese Gründe:</p>
+<div class="scroll"><table>
+<tr><th>Frage</th><th>Modell liest die Satzung bei jeder Anfrage</th><th>Regelsatz und kleines Modell</th></tr>
+<tr><td>Gleicher Fall, gleiches Ergebnis?</td><td>nicht sicher, die Antwort kann schwanken</td><td>ja, der Server rechnet nach festen Regeln</td></tr>
+<tr><td>Lässt sich die Regel prüfen?</td><td>nur die einzelne Antwort</td><td>die Regel selbst, einmal für alle Fälle</td></tr>
+<tr><td>Woher kommt die Begründung?</td><td>das Modell formuliert sie nachträglich</td><td>aus den Schritten, mit denen gerechnet wurde, mit Fundstelle</td></tr>
+<tr><td>Was geschieht bei Lücken?</td><td>das Modell füllt sie womöglich unbemerkt</td><td>sie stehen als offene Frage oder Annahme im Ergebnis</td></tr>
+<tr><td>Welche Fassung gilt?</td><td>schwer zu steuern</td><td>jeder Regelsatz nennt seinen Zeitraum</td></tr>
+<tr><td>Wohin gehen die Angaben der Person?</td><td>an den Anbieter des starken Modells, wenn es nicht selbst betrieben wird</td><td>an ein kleines Modell, das auf eigener Hardware laufen kann</td></tr>
+</table></div>
+
+<h3>Warum ein Frontier-Modell für die Übersetzung</h3>
+<p>Eine Satzung zu formalisieren ist schwer. Paragrafen verweisen aufeinander, Ausnahmen stehen an anderer Stelle, und manches ist gar nicht geregelt. Dafür lohnt sich das stärkste Modell. Es arbeitet nur mit öffentlichen Satzungen und sieht keine Angaben von Bürgerinnen und Bürgern.</p>
+<p>Fehler bleiben möglich. Deshalb gilt sein Ergebnis erst als Entwurf: Die automatische Prüfung findet Widersprüche und falsche Beträge in den Testfällen. Ob die Lesart stimmt, kann nur ein Mensch beurteilen.</p>
+
+<h3>Warum eine eigene DSL und kein Programmcode</h3>
+<ul>
+<li><strong>Lesbar:</strong> Fachliche Namen sind deutsch und folgen der Satzung. Man kann Regel und Paragraf nebeneinanderlegen.</li>
+<li><strong>Begrenzt:</strong> Die Sprache kann nur rechnen, vergleichen und in Tabellen nachsehen. Ein Regelsatz kann keine Dateien lesen und nichts versenden.</li>
+<li><strong>Prüfbar:</strong> Einheiten rechnen mit. Wer Euro und Quadratmeter addiert, bekommt den Fehler beim Laden und nicht erst im Bescheid.</li>
+<li><strong>Vielseitig:</strong> Aus einer Datei entstehen Fragen, Berechnung, Herleitung, Begriffserklärung, Fristen und Tests. Ein neues Verfahren braucht in der Regel keinen neuen Programmcode.</li>
+</ul>
+
+<h3>Was die Übersetzung nebenbei zeigt</h3>
+<p>Beim Formalisieren fallen Lücken auf. Die Verordnung zum Bewohnerparken verweist zum Beispiel in § 10 Abs. 3 auf einen § 5 Abs. 4, den es nicht gibt. Die Kita-Satzung nennt für 50 Stunden Betreuung nur einen Faktor, aber keinen Betrag. Der Server zeigt solche Stellen, statt sie zu überspielen.</p>
+</section>
+
+<section id="dsl">
+<h2>Die DSL</h2>
+<p>Ein Regelsatz ist eine YAML-Datei. Die Schlüsselwörter sind englisch und für alle Verfahren gleich. Namen und Texte sind deutsch, weil sie Rechtsbegriffe abbilden.</p>
+<figure>
+<pre class="mermaid">
+flowchart LR
+  I["inputs&lt;br/&gt;Angaben und Fragen"] --&gt; R["rules&lt;br/&gt;Regeln"]
+  P["parameters&lt;br/&gt;Sätze"] --&gt; R
+  T["tables&lt;br/&gt;Gebühren und Staffeln"] --&gt; R
+  R --&gt; O["outputs&lt;br/&gt;Ergebnis und Antworttext"]
+  R --&gt; E["explanation&lt;br/&gt;Herleitung"]
+  R --&gt; D["deadlines&lt;br/&gt;Fristen"]
+  Q["open_questions&lt;br/&gt;Lücken und Annahmen"] --&gt; O
+  X["tests&lt;br/&gt;Beispiele"] -. "prüfen beim Laden" .-&gt; O
+  W["terms&lt;br/&gt;Begriffe"] --&gt; A["Auskunft&lt;br/&gt;ohne Berechnung"]
+</pre>
+<figcaption>Die Teile eines Regelsatzes und wie sie zusammenwirken.</figcaption>
+</figure>
+
+<div class="scroll"><table>
+<tr><th>Schlüsselwort</th><th>Inhalt</th><th>Pflicht</th></tr>
+<tr><td><code>language</code>, <code>uses</code></td><td>Version der Sprache und genutzte Bausteine</td><td>nur <code>language</code></td></tr>
+<tr><td><code>ruleset</code></td><td>Kennung, Titel, Geltungszeitraum, Rechtsgrundlage, Datei mit dem Wortlaut</td><td>ja</td></tr>
+<tr><td><code>terms</code></td><td>Begriffe mit Beschreibung, Fundstelle und Synonymen</td><td>ja</td></tr>
+<tr><td><code>types</code></td><td>eigene Typen, etwa Hunderassen mit ihren Schreibweisen</td><td>nein</td></tr>
+<tr><td><code>inputs</code></td><td>Angaben, die der Fall braucht, jeweils mit der Frage an die Person</td><td>ja</td></tr>
+<tr><td><code>parameters</code></td><td>feste Werte wie Hebesätze</td><td>nein</td></tr>
+<tr><td><code>tables</code></td><td>Verzeichnisse und Staffeln mit einer bis drei Achsen</td><td>nein</td></tr>
+<tr><td><code>rules</code></td><td>Bedingungen (<code>when</code>) und Berechnungen (<code>value</code>)</td><td>ja</td></tr>
+<tr><td><code>outputs</code></td><td>welche Regeln das Ergebnis bilden, und der Antworttext</td><td>ja</td></tr>
+<tr><td><code>explanation</code></td><td>die Herleitung in Sätzen</td><td>nein</td></tr>
+<tr><td><code>deadlines</code></td><td>Fristen</td><td>nein</td></tr>
+<tr><td><code>human_decision</code></td><td>was allein die Sachbearbeitung entscheidet</td><td>ja</td></tr>
+<tr><td><code>open_questions</code></td><td>was die Satzung offenlässt</td><td>nein</td></tr>
+<tr><td><code>tests</code></td><td>Beispielfälle mit erwartetem Ergebnis</td><td>ja, mindestens 5</td></tr>
+</table></div>
+
+<h3>Eine Angabe</h3>
+<p>Die Frage, die der Server stellt, steht wörtlich im Regelsatz. <code>channel</code> legt fest, wer die Angabe machen darf.</p>
+<pre data-source="grundsteuer-calw-regelsatz.yaml"><code>  bodenrichtwert:
+    type: quantity
+    unit: EUR/m2
+    min: 0
+    max: 100000
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie hoch war der Bodenrichtwert am 1. Januar 2022 in Euro je Quadratmeter? Er steht im Grundsteuerwertbescheid des Finanzamts.
+    example: 200
+    synonyms: [Richtwert, Bodenwert]</code></pre>
+
+<h3>Eine Tabelle</h3>
+<p>Gebührenverzeichnisse bleiben Tabellen, damit man sie mit der Satzung vergleichen kann. Eine Regel liest mit <code>lookup</code> genau eine Zelle.</p>
+<pre data-source="kita-calw-regelsatz.yaml"><code>  betreuungsgebuehr_30_stunden:
+    legal_ref: § 4 Abs. 3, 4
+    result: amount
+    axes:
+      - { name: altersgruppe, type: altersgruppe, match: exact, keys: [unter_3, ab_3] }
+      - { name: kinder, type: number, match: exact, keys: [1, 2, 3, 4], otherwise: last }
+    cells:
+      - ["362.00", "342.80", "310.80", "278.80"]
+      - ["226.25", "214.25", "194.25", "174.25"]</code></pre>
+
+<h3>Eine offene Frage</h3>
+<p>Mit <code>assumption</code> rechnet der Server weiter und weist die Annahme aus. Ohne sie gibt es kein Ergebnis.</p>
+<pre data-source="grundsteuer-calw-regelsatz.yaml"><code>  - id: G3
+    legal_ref: „LGrStG § 39“
+    question: Wie wird der Steuermessbetrag gerundet? Das Gesetz sagt dazu nichts.
+    affects: [jahressteuer]
+    applies_when: grundbesitz = "grundstueck" and not messbetrag_bekannt
+    assumption: Er wird auf volle Cent gerundet.</code></pre>
+
+<h3>Ein Testfall</h3>
+<pre data-source="grundsteuer-calw-regelsatz.yaml"><code>  - id: G02
+    title: Messbetrag aus dem Bescheid
+    channel: citizen
+    inputs: { grundbesitz: Haus, messbetrag_bekannt: true, messbetrag: "84.17" }
+    expected: { status: computed, jahressteuer: "404.02" }</code></pre>
+
+<h3>Typen und Ausdrücke</h3>
+<div class="scroll"><table>
+<tr><th>Art</th><th>Beispiele</th></tr>
+<tr><td>Typen</td><td><code>bool</code>, <code>number</code>, <code>quantity</code> (Zahl mit Einheit), <code>amount</code> (Euro), <code>date</code>, <code>duration</code>, <code>text</code>, <code>enum</code> (feste Auswahl), <code>object</code>, <code>object_list</code></td></tr>
+<tr><td>Rechnen und Vergleichen</td><td><code>+ - * /</code>, <code>= != &lt; &lt;= &gt; &gt;=</code>, <code>and</code>, <code>or</code>, <code>not</code>, <code>if(b, x, y)</code></td></tr>
+<tr><td>Runden</td><td><code>round</code>, <code>ceil</code>, <code>floor</code>. Gerundet wird nur, wo es ausdrücklich steht</td></tr>
+<tr><td>Listen und Tabellen</td><td><code>count</code>, <code>sum</code>, <code>lookup</code>, <code>for_each</code></td></tr>
+<tr><td>Datum</td><td><code>date_add</code>, <code>month_end</code>, <code>months_between</code>, <code>year_start</code></td></tr>
+</table></div>
+<p>Geldbeträge sind Dezimalzahlen, damit keine Rundungsfehler entstehen.</p>
+</section>
+
+<section id="auskunft">
+<h2>Ablauf einer Auskunft</h2>
+<p>Das Modell schickt die Nachricht der Person unverändert an <code>evaluate</code>. Der Server liest daraus, was eindeutig ist, und stellt danach immer genau eine Frage.</p>
+<figure>
+<pre class="mermaid">
+sequenceDiagram
+  actor P as Person
+  participant M as Kleines Modell
+  participant S as MCP-Server
+  P-&gt;&gt;M: Wie viel Grundsteuer zahle ich für mein Haus?
+  M-&gt;&gt;S: evaluate(message)
+  S--&gt;&gt;M: inputs_missing, eine Frage
+  loop bis alle nötigen Angaben da sind
+    M-&gt;&gt;P: stellt die Frage
+    P-&gt;&gt;M: antwortet
+    M-&gt;&gt;S: evaluate(answer, case_id)
+    S--&gt;&gt;M: inputs_missing, nächste Frage
+  end
+  M-&gt;&gt;P: Ich habe verstanden … Stimmt das?
+  P-&gt;&gt;M: Ja
+  M-&gt;&gt;S: evaluate(answer, case_id)
+  S--&gt;&gt;M: computed, Antworttext und Herleitung
+  M-&gt;&gt;P: gibt den Antworttext wieder
+</pre>
+<figcaption>Welche Frage als Nächstes kommt, ergibt sich aus den Regeln. Was das Ergebnis nicht beeinflusst, fragt der Server nicht.</figcaption>
+</figure>
+
+<h3>Die fünf möglichen Antworten</h3>
+<figure>
+<pre class="mermaid">
+stateDiagram-v2
+  state "inputs_missing" as i
+  state "computed" as c
+  state "human_decides" as h
+  state "interpretation_open" as o
+  state "not_covered" as n
+  [*] --&gt; i
+  [*] --&gt; n: kein Verfahren passt
+  i --&gt; i: weitere Angabe fehlt
+  i --&gt; c: Ergebnis liegt vor
+  i --&gt; h: Mensch muss werten
+  i --&gt; o: Satzung lässt es offen
+  h --&gt; c: Sachbearbeitung hat entschieden
+</pre>
+<figcaption>Status eines Falls. Eine spätere Korrektur kann jeden Fall wieder zu einer Frage zurückführen.</figcaption>
+</figure>
+<div class="scroll"><table>
+<tr><th>Status</th><th>Bedeutung</th><th>Beispiel</th></tr>
+<tr><td><code>inputs_missing</code></td><td>Eine Angabe fehlt oder ist zu bestätigen</td><td>„Wie viele Hunde halten Sie?“</td></tr>
+<tr><td><code>computed</code></td><td>Das Ergebnis liegt vor</td><td>„Die Grundsteuer beträgt 436,80 Euro im Jahr.“</td></tr>
+<tr><td><code>human_decides</code></td><td>Die Sachbearbeitung muss etwas einordnen oder feststellen</td><td>Ein „Staffordshire-Mischling“ lässt sich keiner Rasse eindeutig zuordnen</td></tr>
+<tr><td><code>interpretation_open</code></td><td>Die Satzung regelt den Fall nicht, eine Annahme wäre willkürlich</td><td>50 Stunden Betreuung in der Kita</td></tr>
+<tr><td><code>not_covered</code></td><td>Für das Anliegen gibt es hier kein Verfahren</td><td>Reisepass</td></tr>
+</table></div>
+
+<h3>Womit der Server dem Modell Arbeit abnimmt</h3>
+<ul>
+<li>Er erkennt das passende Verfahren und fragt nach, wenn ein Wort zwei Verfahren meinen kann.</li>
+<li>Er liest Angaben aus ganzen Sätzen: „Mein Dackel ist am 10. August 2026 gestorben.“</li>
+<li>Er versteht Zeitangaben wie „letzte Woche“ oder „vor zwei Jahren im Januar“.</li>
+<li>Er lässt alles, was er nur verstanden oder angenommen hat, vor dem ersten Ergebnis bestätigen.</li>
+<li>Er liefert fertige Sätze. Das Modell muss sie nur wiedergeben.</li>
+</ul>
+</section>
+
+<section id="register">
+<h2>Angaben aus Registern</h2>
+<p>Manches weiß ein Register besser als die Person. Bei der Grundsteuer sucht der Server die Fläche des Grundstücks im Liegenschaftskataster. Regelsätze kennen dabei nur ein kleines Modell mit Begriffen wie <code>Grundstueck.flaeche</code>. Welche Datei und welches Feld dahinterstehen, regelt eine eigene Anbindung. So lässt sich die Quelle austauschen, ohne den Regelsatz zu ändern.</p>
+<figure>
+<pre class="mermaid">
+flowchart TD
+  A["Regelsatz&lt;br/&gt;braucht Grundstueck.flaeche"] --&gt; B["Semantisches Modell&lt;br/&gt;model/model.yaml"]
+  B --&gt; C["Anbindung&lt;br/&gt;model/kataster-calw.yaml"]
+  C --&gt; D["Lokale Kopie&lt;br/&gt;des Katasters"]
+  E["Offene Daten&lt;br/&gt;des Landes"] -- "Import" --&gt; D
+  D -- "gefundene Fläche" --&gt; F{"Person bestätigt"}
+  F -- "Ja" --&gt; G["Berechnung"]
+  F -- "Nein" --&gt; H["eigene Angabe zählt"] --&gt; G
+</pre>
+<figcaption>Die Suche läuft auf dem eigenen Rechner. Eigentümerdaten enthält die Kopie nicht.</figcaption>
+</figure>
+<p>Zum Ausprobieren: „Wie viel Grundsteuer zahle ich für mein Haus am Marktplatz 9?“ und die Frage nach dem Messbescheid mit Nein beantworten.</p>
+</section>
+
+<section id="antrag">
+<h2>Vom Ergebnis zum Antrag</h2>
+<p>Das Modell kann nur einen Entwurf anlegen. Ein Antrag entsteht erst, wenn die Person ihn auf einer eigenen Seite freigibt. So kann ein Missverständnis im Chat nie von selbst zu einem Antrag werden.</p>
+<figure>
+<pre class="mermaid">
+stateDiagram-v2
+  state "Ergebnis" as e
+  state "Entwurf" as d
+  state "Antrag" as a
+  state "verworfen" as v
+  state "abgelaufen" as x
+  [*] --&gt; e
+  e --&gt; d: propose_submission
+  d --&gt; a: Person gibt frei
+  d --&gt; v: Person verwirft oder neuer Entwurf
+  d --&gt; x: nach 7 Tagen
+</pre>
+<figcaption>Der Übergang zum Antrag ist nur auf der Freigabeseite möglich, nicht über ein Werkzeug.</figcaption>
+</figure>
+<ol>
+<li>Im Chat bei „Ich bin“ <strong>Bürger</strong> wählen und eine Berechnung abschließen.</li>
+<li>„Ich möchte den Antrag stellen“ schreiben und dem Link folgen.</li>
+<li>Auf der Freigabeseite den Code <code>freigabe-demo</code> eingeben, die Angaben prüfen und freigeben oder verwerfen.</li>
+</ol>
+</section>
+
+<section id="werkzeuge">
+<h2>Die Werkzeuge</h2>
+<p>Der Server spricht MCP (Model Context Protocol), einen offenen Standard, über den Sprachmodelle Werkzeuge aufrufen. Seine neun Werkzeuge gelten für alle Verfahren. Im Chat siehst du rechts jeden Aufruf mit Argumenten und Antwort.</p>
+<figure>
+<pre class="mermaid">
+flowchart TD
+  Q["Was will die Person?"] --&gt; A["eigenen Fall&lt;br/&gt;berechnen"] --&gt; A1["evaluate"]
+  Q --&gt; B["Begriff oder Vorschrift&lt;br/&gt;verstehen"] --&gt; B1["explain_entity&lt;br/&gt;find_records"]
+  Q --&gt; C["Nebenrechnung"] --&gt; C1["calculate&lt;br/&gt;calculate_date"]
+  Q --&gt; D["gespeicherten Fall&lt;br/&gt;ansehen"] --&gt; D1["find_records&lt;br/&gt;get_record"]
+  A1 --&gt; E["Antrag stellen"] --&gt; E1["propose_submission"]
+</pre>
+<figcaption>Welches Werkzeug wofür da ist.</figcaption>
+</figure>
+
+<h3 id="werkzeug-evaluate"><code>evaluate</code></h3>
+<p>Berechnet und prüft den Fall einer Person. Das wichtigste Werkzeug: Es legt den Fall an, nimmt Angaben auf, liefert die nächste Frage und am Ende das Ergebnis.</p>
+<div class="scroll"><table>
+<tr><th>Argument</th><th>Bedeutung</th></tr>
+<tr><td><code>service</code></td><td>Kennung des Verfahrens, etwa <code>calw.grundsteuer</code></td></tr>
+<tr><td><code>message</code></td><td>beim ersten Aufruf: was die Person geschrieben hat, im Wortlaut</td></tr>
+<tr><td><code>answer</code></td><td>Antwort der Person auf die letzte Frage, im Wortlaut</td></tr>
+<tr><td><code>case_id</code></td><td>Kennung des Falls aus der vorigen Antwort</td></tr>
+<tr><td><code>inputs</code></td><td>Korrektur früherer Angaben, nach Feldnamen</td></tr>
+<tr><td><code>as_of</code></td><td>Stichtag, wenn die Person nach einem bestimmten Tag fragt</td></tr>
+</table></div>
+<p><strong>Antwort:</strong> einer der fünf Status, dazu je nach Status <code>next_question</code> oder <code>answer_text</code>, <code>explanation</code>, <code>assumptions</code> und <code>deadlines</code>.</p>
+<pre><code>{ "service": "calw.grundsteuer",
+  "message": "Wie viel Grundsteuer zahle ich für mein Haus?" }</code></pre>
+<div data-tool="evaluate"></div>
+
+<h3 id="werkzeug-explain_entity"><code>explain_entity</code></h3>
+<p>Erklärt einen Begriff oder ein Verfahren mit Fundstelle oder liefert den Wortlaut einer Vorschrift. <code>entity</code> ist <code>service</code>, <code>term</code> oder <code>provision</code>. <code>id</code> darf auch das Wort der Person sein, etwa „Hebesatz“ oder „§ 9 Abs. 1 Hundesteuersatzung“.</p>
+<div data-tool="explain_entity"></div>
+
+<h3 id="werkzeug-find_records"><code>find_records</code></h3>
+<p>Sucht Verfahren, Begriffe und Vorschriften, mit Code auch gespeicherte Fälle. <code>entity</code> nennt die Art, <code>search</code> das Suchwort, <code>limit</code> die Zahl der Treffer (höchstens 25).</p>
+<div data-tool="find_records"></div>
+
+<h3 id="werkzeug-describe_entity"><code>describe_entity</code></h3>
+<p>Nennt, welche Angaben ein Verfahren braucht, etwa wenn die Person wissen will, was sie bereithalten soll. Argumente sind <code>entity</code> und <code>id</code>.</p>
+<div data-tool="describe_entity"></div>
+
+<h3 id="werkzeug-list_entities"><code>list_entities</code></h3>
+<p>Nennt die Arten von Einträgen, über die der Server Auskunft gibt. Ohne Argumente, selten nötig.</p>
+<div data-tool="list_entities"></div>
+
+<h3 id="werkzeug-calculate"><code>calculate</code></h3>
+<p>Rechnet einen Ausdruck exakt aus, zum Beispiel <code>120 EUR / 12</code>. Nur für Nebenrechnungen: Geschuldete Beträge kommen immer aus <code>evaluate</code>. Das Argument heißt <code>expression</code>.</p>
+<div data-tool="calculate"></div>
+
+<h3 id="werkzeug-calculate_date"><code>calculate_date</code></h3>
+<p>Rechnet mit Kalendertagen und nennt das heutige Datum. <code>operation</code> wählt die Rechnung: <code>date_add</code>, <code>days_between</code>, <code>months_between</code>, <code>month_end</code> oder <code>today</code>. Je nach Rechnung kommen <code>date</code>, <code>date2</code>, <code>amount</code> und <code>unit</code> dazu.</p>
+<div data-tool="calculate_date"></div>
+
+<h3 id="werkzeug-get_record"><code>get_record</code></h3>
+<p>Zeigt einen gespeicherten Fall mit Angaben, Stand und Entwurf. Nur mit Code. Argumente sind <code>entity</code> (immer <code>case</code>) und <code>id</code>.</p>
+<div data-tool="get_record"></div>
+
+<h3 id="werkzeug-propose_submission"><code>propose_submission</code></h3>
+<p>Legt aus einem berechneten Fall einen Entwurf an und liefert die Adresse der Freigabeseite. Nur für angemeldete Bürgerinnen und Bürger. Das Argument heißt <code>case_id</code>. Es sendet nichts ab.</p>
+<div data-tool="propose_submission"></div>
+
+<h3>Fehler</h3>
+<p>Kann der Server einen Aufruf nicht annehmen, nennt er einen Fehlercode wie <code>invalid_format</code> und in <code>hint</code>, wie das Modell weitermachen soll. Gültige Angaben aus demselben Aufruf bleiben gespeichert.</p>
+
+<h3>Einen eigenen MCP-Client verbinden</h3>
+<p>Der MCP-Zugang ist nur auf dem Rechner erreichbar, auf dem der Server läuft: <code>http://127.0.0.1:8750/mcp</code> (Streamable HTTP). Ein Code wird im HTTP-Kopf mitgeschickt: <code>Authorization: Bearer buerger-demo</code>.</p>
+</section>
+
+<section id="rollen">
+<h2>Rollen und Codes</h2>
+<p>Die Rechte prüft der Server bei jedem Aufruf. Das Modell erfährt den Code nicht. Im Chat genügt die Auswahl bei „Ich bin“.</p>
+<div class="scroll"><table>
+<tr><th>Rolle</th><th>Code für MCP</th><th>Darf</th></tr>
+<tr><td>anonym</td><td>keiner</td><td>Auskunft und Berechnung. Fälle verfallen nach 24 Stunden</td></tr>
+<tr><td>Bürger</td><td><code>buerger-demo</code></td><td>zusätzlich eigene Fälle ansehen und Entwürfe anlegen</td></tr>
+<tr><td>Sachbearbeiter</td><td><code>sachbearbeitung-demo</code></td><td>alle Fälle ansehen und fortsetzen, Feststellungen treffen</td></tr>
+</table></div>
+<p>Die Freigabeseite hat eine eigene Anmeldung mit dem Code <code>freigabe-demo</code>. Alle Codes sind fest eingebaut und keine Geheimnisse. Eine echte Anmeldung gehört nicht zu diesem Prototyp.</p>
+</section>
+
+<section id="grenzen">
+<h2>Grenzen</h2>
+<ul>
+<li>Jede Auskunft ist unverbindlich. Verbindlich ist nur der Bescheid.</li>
+<li>Die Regelsätze sind nicht amtlich und noch nicht fachlich abgenommen.</li>
+<li>Ein Regelsatz kennt nur, was in ihm steht. Ändert die Stadt eine Satzung, braucht es eine neue Fassung.</li>
+<li>Auch das kleine Modell macht Fehler, etwa eine Frage selbst zu beantworten. Der Server fängt vieles davon ab, aber nicht alles.</li>
+<li>Der Prototyp ist nicht für echte personenbezogene Daten gedacht.</li>
+</ul>
+</section>
+</main>
+<script src="/mermaid.js"></script>
+<script>
+"use strict";
+const isDark = matchMedia("(prefers-color-scheme: dark)").matches;
+// Without the script the diagrams stay readable as text.
+if (globalThis.mermaid) {
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: isDark ? "dark" : "neutral" });
+  mermaid.run({ querySelector: ".mermaid" }).then(keepReadable).catch((error) => console.error(error));
+}
+
+/** On narrow screens a diagram scrolls instead of shrinking beyond reading. */
+function keepReadable() {
+  for (const svg of document.querySelectorAll("figure svg")) {
+    svg.style.minWidth = `${Math.round(svg.viewBox.baseVal.width * 0.85)}px`;
+  }
+}
+
+function element(name, text) {
+  const made = document.createElement(name);
+  made.textContent = text;
+  return made;
+}
+
+/** What the server tells the model about a tool, word for word. */
+function original(tool) {
+  const box = document.createElement("details");
+  box.append(element("summary", "Beschreibung, die das Modell bekommt"), element("p", tool.description));
+  const parameters = Object.entries(tool.inputSchema?.properties ?? {});
+  if (parameters.length === 0) return box;
+  const table = document.createElement("table");
+  const head = document.createElement("tr");
+  head.append(...["Argument", "Typ", "Pflicht", "Beschreibung"].map((text) => element("th", text)));
+  table.append(head);
+  for (const [name, schema] of parameters) {
+    const row = document.createElement("tr");
+    const isRequired = (tool.inputSchema.required ?? []).includes(name);
+    const allowed = schema.enum ? `Erlaubt: ${schema.enum.join(", ")}.` : "";
+    const texts = [name, schema.type ?? "", isRequired ? "ja" : "nein", `${schema.description ?? ""} ${allowed}`.trim()];
+    row.append(...texts.map((text) => element("td", text)));
+    table.append(row);
+  }
+  const scroll = document.createElement("div");
+  scroll.className = "scroll";
+  scroll.append(table);
+  box.append(scroll);
+  return box;
+}
+
+async function showTools() {
+  // This role sees all tools.
+  const response = await fetch("/tools", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "buerger-demo" }),
+  });
+  if (!response.ok) throw new Error(`/tools: ${response.status}`);
+  for (const tool of await response.json()) {
+    document.querySelector(`[data-tool="${CSS.escape(tool.name)}"]`)?.append(original(tool));
+  }
+}
+showTools().catch((error) => console.error(error));
+</script>
+</body>
+</html>

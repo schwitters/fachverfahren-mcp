@@ -20,11 +20,14 @@ pub use assistant::{Assistant, Service, Step, StepError, ToolCall};
 pub use http_client::HttpError;
 
 const PAGE: &str = include_str!("page.html");
+const HELP: &str = include_str!("help.html");
+/// Draws the diagrams of the help; version 13.0.0 from npm, unchanged.
+const MERMAID: &str = include_str!("vendor/mermaid.min.js");
 const MAX_CONVERSATION_BYTES: usize = 2 * 1024 * 1024;
 
 /// The page loads nothing from elsewhere and sends nothing elsewhere.
 const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; \
-script-src 'unsafe-inline'; connect-src 'self'";
+script-src 'self' 'unsafe-inline'; connect-src 'self'";
 
 #[derive(Deserialize)]
 struct Conversation {
@@ -41,10 +44,18 @@ struct Provision {
     legal_ref: String,
 }
 
+#[derive(Deserialize)]
+struct Person {
+    code: Option<String>,
+}
+
 /// Builds the HTTP application.
 pub fn app(assistant: Assistant) -> Router {
     Router::new()
         .route("/", get(page))
+        .route("/hilfe", get(help))
+        .route("/mermaid.js", get(mermaid))
+        .route("/tools", post(tools))
         .route("/services", get(services))
         .route("/law", post(law))
         .route("/step", post(step))
@@ -55,6 +66,26 @@ pub fn app(assistant: Assistant) -> Router {
 async fn page() -> impl IntoResponse {
     let headers = [(header::CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY)];
     (headers, Html(PAGE))
+}
+
+async fn help() -> impl IntoResponse {
+    let headers = [(header::CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY)];
+    (headers, Html(HELP))
+}
+
+async fn mermaid() -> impl IntoResponse {
+    let headers = [
+        (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+        (header::CACHE_CONTROL, "max-age=86400"),
+    ];
+    (headers, MERMAID)
+}
+
+async fn tools(State(assistant): State<Arc<Assistant>>, Json(person): Json<Person>) -> Response {
+    match assistant.tools(person.code.as_deref()).await {
+        Ok(tools) => Json(tools).into_response(),
+        Err(error) => failure(&error),
+    }
 }
 
 async fn services(State(assistant): State<Arc<Assistant>>) -> Response {

@@ -2,6 +2,8 @@
 
 #![cfg(test)]
 
+use std::path::Path;
+
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
@@ -188,4 +190,33 @@ async fn the_wording_of_a_provision_comes_from_the_mcp_server() {
         assert!(status.contains("200"), "{status}");
         assert_eq!(answer, json!({"text": text}));
     }
+}
+
+#[tokio::test]
+async fn the_help_lists_the_tools_of_the_mcp_server() {
+    let port = start(None).await;
+    let (status, tools) = send(port, "/tools", &json!({"code": "gut"})).await;
+    assert!(status.contains("200"), "{status}");
+    assert_eq!(tools[0]["name"], "add");
+    let (status, _) = send(port, "/tools", &json!({"code": "falsch"})).await;
+    assert!(status.contains("401"), "{status}");
+}
+
+/// Examples in the help come from real rulesets, so they must not go stale.
+#[test]
+fn the_help_quotes_the_rulesets_word_for_word() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let help = std::fs::read_to_string(folder.join("src/help.html")).unwrap();
+    let mut quotes = 0;
+    for quote in help.split("<pre data-source=\"").skip(1) {
+        let (file, rest) = quote.split_once("\"><code>").unwrap();
+        let (lines, _) = rest.split_once("</code>").unwrap();
+        let ruleset = std::fs::read_to_string(folder.join("../../doc").join(file)).unwrap();
+        let known: Vec<&str> = ruleset.lines().collect();
+        for line in lines.lines().filter(|line| !line.is_empty()) {
+            assert!(known.contains(&line), "{file}: {line}");
+        }
+        quotes += 1;
+    }
+    assert_eq!(quotes, 5);
 }

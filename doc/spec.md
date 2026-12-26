@@ -767,7 +767,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 65 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 67 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,
@@ -926,3 +926,11 @@ Grenzen:
 - Hausnummern mit Buchstaben findet er nur, wenn sie im Kataster so stehen; geraten wird nicht.
 - Der Bodenrichtwert wird weiter erfragt. Die Werte aus BORIS-BW gibt es noch nicht als offenen Download.
 - Angebunden sind bisher nur Dateien aus dem Import, keine Dienste oder Datenbanken im laufenden Betrieb.
+
+## 15 Hilfe
+
+Die Chatseite verlinkt eine Hilfe unter `/hilfe` (`crates/chat/src/help.html`). Sie erklärt das System, den Weg von der Satzung über ein Frontier-Modell zum Regelsatz und seine Gründe, die DSL, den Ablauf und die Werkzeuge.
+
+- Die Diagramme zeichnet Mermaid 13.0.0 (MIT-Lizenz). Die Datei liegt unverändert unter `crates/chat/src/vendor/`, damit die Seite nichts von außen lädt.
+- Zu jedem Werkzeug zeigt die Hilfe zusätzlich die Beschreibung, die das Modell gerade bekommt. Sie kommt vom laufenden MCP-Server.
+- Tests prüfen, dass jedes Werkzeug und jedes Argument erklärt ist und dass die Beispiele zeilengleich in den Regelsätzen stehen.
