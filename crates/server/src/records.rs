@@ -109,6 +109,7 @@ impl Record<'_> {
             .map(comparable_text)
             .filter(|word| word.chars().count() >= MIN_WORD_LENGTH)
             .collect();
+        let words = self.without_topic(words);
         if words.is_empty() {
             return None;
         }
@@ -124,6 +125,22 @@ impl Record<'_> {
         } else {
             None
         }
+    }
+
+    /// In `Musikschule Kündigung` only the second word tells the provisions
+    /// of the music school apart.
+    fn without_topic(&self, words: Vec<String>) -> Vec<String> {
+        if matches!(self.subject, Subject::Service) {
+            return words;
+        }
+        let header = &self.ruleset.header;
+        let topic: Vec<String> = [&header.title, &header.name]
+            .map(|name| comparable_text(name))
+            .to_vec();
+        let (known, telling): (Vec<_>, Vec<_>) = words
+            .into_iter()
+            .partition(|word| topic.iter().any(|name| name.contains(word)));
+        if telling.is_empty() { known } else { telling }
     }
 
     fn legal_ref(&self) -> Option<&str> {

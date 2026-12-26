@@ -6,7 +6,13 @@
 use chrono::NaiveDate;
 use fachverfahren_expr::dates;
 
-const NUMBER_WORDS: [(&str, u32); 17] = [
+const NUMBER_WORDS: [(&str, u32); 22] = [
+    // As in `zu dritt`.
+    ("zweit", 2),
+    ("dritt", 3),
+    ("viert", 4),
+    ("fünft", 5),
+    ("sechst", 6),
     ("null", 0),
     ("ein", 1),
     ("eine", 1),
@@ -350,6 +356,7 @@ mod tests {
             assert_eq!(whole_number(text), Some(1), "{text}");
         }
         assert_eq!(whole_number("Für 2026."), Some(2026));
+        assert_eq!(whole_number("Wir sind zu dritt."), Some(3));
         assert_eq!(whole_number("Zwei, das Dach und der Hof."), Some(2));
         for text in [
             "Zwei, bald drei",

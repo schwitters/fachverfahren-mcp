@@ -1553,5 +1553,124 @@
         "Monatsende"
       ]
     }
+  },
+  {
+    "id": "musikschule",
+    "start": "Was kostet Klavierunterricht für meine Tochter?",
+    "told": [
+      "unterricht"
+    ],
+    "replies": {
+      "unterricht": [
+        "Einzelunterricht."
+      ],
+      "jugendtarif": [
+        "Ja, sie ist zwölf."
+      ],
+      "dauer": [
+        "30 Minuten."
+      ],
+      "wohnort": [
+        "In Calw."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "87"
+      ]
+    }
+  },
+  {
+    "id": "musikschule-erwachsen",
+    "start": "Ich bin 45 und möchte Gitarre lernen, Einzelunterricht mit 45 Minuten. Was kostet das im Monat?",
+    "told": [
+      "unterricht",
+      "dauer"
+    ],
+    "replies": {
+      "unterricht": [
+        "Einzelunterricht."
+      ],
+      "jugendtarif": [
+        "Nein, ich bin berufstätig."
+      ],
+      "dauer": [
+        "45 Minuten."
+      ],
+      "wohnort": [
+        "In Calw."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "180"
+      ]
+    }
+  },
+  {
+    "id": "musikschule-geschwister",
+    "start": "Mein Sohn lernt schon Trompete an der Musikschule. Jetzt soll seine kleine Schwester Geige lernen. Was kostet das?",
+    "told": [
+      "unterricht",
+      "kind_nummer"
+    ],
+    "replies": {
+      "unterricht": [
+        "In einer Gruppe."
+      ],
+      "jugendtarif": [
+        "Ja, sie ist acht."
+      ],
+      "dauer": [
+        "45 Minuten."
+      ],
+      "gruppengroesse": [
+        "Zu dritt."
+      ],
+      "wohnort": [
+        "In Neubulach."
+      ],
+      "annahmen": [
+        "Nein, ihr Bruder ist schon an der Musikschule.",
+        "Ja, genau."
+      ],
+      "falsche_annahme": [
+        "Das mit den Geschwistern."
+      ],
+      "kind_nummer": [
+        "Das zweite."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "42.89"
+      ]
+    }
+  },
+  {
+    "id": "musikschule-kuendigung",
+    "start": "Bis wann muss ich den Unterricht an der Musikschule kündigen?",
+    "expect": {
+      "tool": "explain_entity",
+      "or_tools": [
+        "find_records"
+      ],
+      "mentions": [
+        "30. April",
+        "31. Oktober"
+      ]
+    }
   }
 ]

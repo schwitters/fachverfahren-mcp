@@ -1,8 +1,9 @@
 //! The wording of the law behind a ruleset, addressed by references such as
-//! `§ 5 Abs. 2 Satz 3, § 6 Nr. 1`.
+//! `§ 5 Abs. 2 Satz 3, § 6 Nr. 1`. Texts without paragraphs have sections such
+//! as `Nr. 5.1` or `„Name“`.
 //!
 //! The text is a Markdown file in which every line is one block: a heading
-//! `## § 5 Title`, a paragraph `(2) …`, an item `1. …`, or an indented line
+//! `## § 5 Title`, `## Nr. 5.1 Title`, or `## „Name“ Title`, a paragraph `(2) …`, an item `1. …`, or an indented line
 //! that continues an item.
 
 use crate::error::Problems;
@@ -17,14 +18,13 @@ pub struct LawText {
     pub sections: Vec<Section>,
 }
 
-/// A section, `§`.
+/// A section, `§`, or whatever takes its place.
 #[derive(Debug, Clone)]
 pub struct Section {
     /// The reference, e.g. `§ 5`.
     pub legal_ref: String,
     /// The heading.
     pub title: String,
-    label: String,
     paragraphs: Vec<Paragraph>,
 }
 
@@ -55,6 +55,7 @@ pub struct Passage {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Reference {
+    /// As in [`Section::legal_ref`].
     section: String,
     paragraph: Option<u32>,
     item: Option<u32>,
@@ -63,6 +64,8 @@ struct Reference {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Level {
     Section,
+    /// A section that has a number instead of `§`.
+    Numbered,
     Paragraph,
     Item,
     Sentence,
@@ -88,17 +91,15 @@ impl LawText {
 
     fn add_line(&mut self, line: &str) -> Result<(), String> {
         if let Some(heading) = line.strip_prefix("## ") {
-            let (label, title) = heading
-                .strip_prefix("§ ")
-                .and_then(|rest| rest.split_once(' '))
-                .ok_or("a heading must look like `## § 1 Title`")?;
-            if self.section(label).is_some() {
-                return Err(format!("§ {label} occurs twice"));
+            let (legal_ref, title) = split_heading(heading).ok_or(
+                "a heading must look like `## § 1 Title`, `## Nr. 1 Title`, or `## „Name“ Title`",
+            )?;
+            if self.section(legal_ref).is_some() {
+                return Err(format!("{legal_ref} occurs twice"));
             }
             self.sections.push(Section {
-                legal_ref: format!("§ {label}"),
+                legal_ref: legal_ref.to_owned(),
                 title: title.trim().to_owned(),
-                label: label.to_owned(),
                 paragraphs: Vec::new(),
             });
             return Ok(());
@@ -110,8 +111,8 @@ impl LawText {
         }
     }
 
-    fn section(&self, label: &str) -> Option<&Section> {
-        let same = |section: &&Section| section.label.eq_ignore_ascii_case(label);
+    fn section(&self, legal_ref: &str) -> Option<&Section> {
+        let same = |section: &&Section| section.legal_ref.eq_ignore_ascii_case(legal_ref);
         self.sections.iter().find(same)
     }
 
@@ -236,7 +237,7 @@ impl Paragraph {
 
 impl Reference {
     fn display(&self) -> String {
-        let mut text = format!("§ {}", self.section);
+        let mut text = self.section.clone();
         if let Some(number) = self.paragraph {
             text.push_str(&format!(" Abs. {number}"));
         }
@@ -245,6 +246,40 @@ impl Reference {
         }
         text
     }
+}
+
+/// Splits a heading into the reference and the title.
+fn split_heading(heading: &str) -> Option<(&str, &str)> {
+    let title = if heading.starts_with('„') {
+        heading.split_once('“')?.1
+    } else {
+        let rest = heading.strip_prefix("§ ");
+        let rest = rest.or_else(|| heading.strip_prefix("Nr. "))?;
+        let (label, title) = rest.split_once(' ')?;
+        label
+            .starts_with(|c: char| c.is_ascii_digit())
+            .then_some(title)?
+    };
+    let legal_ref = heading.strip_suffix(title)?.trim_end();
+    Some((legal_ref, title))
+}
+
+/// The words of a reference; a name in quotation marks is one word.
+fn tokens(text: &str) -> Option<Vec<String>> {
+    let mut found = Vec::new();
+    let mut add_plain = |plain: &str, name: Option<&str>| {
+        let spaced = plain.replace('§', " § ").replace(',', " , ");
+        found.extend(spaced.split_whitespace().map(str::to_owned));
+        found.extend(name.map(|name| format!("„{name}“")));
+    };
+    let mut rest = text;
+    while let Some((plain, quoted)) = rest.split_once('„') {
+        let (name, after) = quoted.split_once('“')?;
+        add_plain(plain, Some(name));
+        rest = after;
+    }
+    add_plain(rest, None);
+    Some(found)
 }
 
 fn paragraph_number(text: &str) -> Option<u32> {
@@ -257,6 +292,17 @@ fn item_number(text: &str) -> Option<u32> {
     number.parse().ok()
 }
 
+/// The section a token names, or `None` if it does not stand for one.
+fn section_ref(level: Level, token: &str) -> Option<Option<String>> {
+    let sign = match level {
+        Level::Section => "§",
+        Level::Numbered => "Nr.",
+        Level::Paragraph | Level::Item | Level::Sentence => return None,
+    };
+    let is_label = token.starts_with(|c: char| c.is_ascii_digit());
+    Some(is_label.then(|| format!("{sign} {token}")))
+}
+
 /// Reads `§ 7 Abs. 1, 2, § 8 Abs. 3` as three references.
 fn parse_references(text: &str) -> Result<Vec<Reference>, String> {
     let malformed = || format!("{text:?} is no reference such as `§ 5 Abs. 2 Nr. 1`");
@@ -264,26 +310,36 @@ fn parse_references(text: &str) -> Result<Vec<Reference>, String> {
     let mut current = Reference::default();
     let mut level = None;
     let mut after_comma = false;
-    let spaced = text.replace('§', " § ").replace(',', " , ");
-    for token in spaced.split_whitespace() {
+    for token in tokens(text).ok_or_else(malformed)? {
+        let may_be_section =
+            current.section.is_empty() || after_comma && !current.section.starts_with('§');
         match token.to_lowercase().as_str() {
             "," => after_comma = true,
             "§" | "paragraph" => level = Some(Level::Section),
             "abs." | "abs" | "absatz" => level = Some(Level::Paragraph),
+            "nr." | "nr" | "nummer" if may_be_section => level = Some(Level::Numbered),
             "nr." | "nr" | "nummer" => level = Some(Level::Item),
             "satz" => level = Some(Level::Sentence),
+            _ if token.starts_with('„') => {
+                if after_comma {
+                    found.push(current);
+                }
+                after_comma = false;
+                level = None;
+                current = Reference {
+                    section: token,
+                    ..Reference::default()
+                };
+            }
             _ => {
                 let level = level.ok_or_else(malformed)?;
                 if after_comma && level != Level::Sentence {
                     found.push(current.clone());
                 }
                 after_comma = false;
-                if level == Level::Section {
-                    if !token.starts_with(|c: char| c.is_ascii_digit()) {
-                        return Err(malformed());
-                    }
+                if let Some(section) = section_ref(level, &token) {
                     current = Reference {
-                        section: token.to_owned(),
+                        section: section.ok_or_else(malformed)?,
                         ..Reference::default()
                     };
                     continue;
@@ -297,7 +353,7 @@ fn parse_references(text: &str) -> Result<Vec<Reference>, String> {
                     Level::Item => current.item = Some(number),
                     // Finding sentences in German text is not reliable, so
                     // the whole paragraph is given instead.
-                    Level::Section | Level::Sentence => {}
+                    Level::Section | Level::Numbered | Level::Sentence => {}
                 }
             }
         }
@@ -364,6 +420,33 @@ mod tests {
             [one("§ 1 Abs. 1", "(1) First.")]
         );
         assert_eq!(found("§ 2a"), [one("§ 2a", "For\n1. x.")]);
+    }
+
+    #[test]
+    fn sections_can_have_numbers_or_names() {
+        let (law, problems) = law(
+            "## Nr. 5 Ends\nFive.\n## Nr. 5.1 Terms\n(1) One.\n(2) Two:\n1. x.\n## „Song, solo“ Prices\nTen.\n",
+        );
+        assert_eq!(problems, "");
+        let found = |legal_ref: &str| -> Vec<String> {
+            let passages = law.passages(legal_ref).unwrap();
+            let line = |one: Passage| format!("{} {}: {}", one.legal_ref, one.title, one.text);
+            passages.into_iter().map(line).collect()
+        };
+        assert_eq!(
+            found("Nr. 5, Nr. 5.1 Abs. 2 Nr. 1"),
+            [
+                "Nr. 5 Ends: Five.",
+                "Nr. 5.1 Abs. 2 Nr. 1 Terms: (2) Two:\n1. x."
+            ]
+        );
+        assert_eq!(
+            found("„Song, solo“, Nr. 5"),
+            ["„Song, solo“ Prices: Ten.", "Nr. 5 Ends: Five."]
+        );
+        for legal_ref in ["„Song“", "„Song, solo", "Nr. 6", "§ 5", "Nr."] {
+            assert!(law.passages(legal_ref).is_err(), "{legal_ref}");
+        }
     }
 
     #[test]

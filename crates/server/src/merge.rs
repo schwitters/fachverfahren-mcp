@@ -76,6 +76,8 @@ fn flatten(
         // Some models send the quotes of the example as part of the key.
         let key = key.trim().trim_matches('"');
         let known = inputs.list_length(key);
+        let parsed = nested_text(value);
+        let value = parsed.as_ref().unwrap_or(value);
         let items: Vec<(usize, &Map<String, Value>)> = match value {
             Value::Array(items) if known.is_none_or(|known| known <= items.len()) => {
                 flat.push((key.to_owned(), json!(items.len())));
@@ -106,6 +108,13 @@ fn flatten(
         }
     }
     flat
+}
+
+/// Some models send a nested list as text: `"{\"0\": {…}}"`.
+fn nested_text(value: &Value) -> Option<Value> {
+    let text = value.as_str()?.trim();
+    let is_nested = text.starts_with(['{', '[']);
+    is_nested.then(|| serde_json::from_str(text).ok()).flatten()
 }
 
 /// Finds the path meant by a key such as `hunde__0__rasse`, `hunde.0.rasse`,

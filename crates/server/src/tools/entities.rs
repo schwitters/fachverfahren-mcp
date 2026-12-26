@@ -46,6 +46,10 @@ const FIND_DESCRIPTION: &str = "Sucht Leistungen, Begriffe oder Vorschriften. \
 Benutze es, wenn die Person wissen will, wobei du helfen kannst, oder wenn du die id für explain_entity nicht kennst. \
 Benutze es nicht vor evaluate. Danach rufe für den genauen Wortlaut explain_entity auf.";
 
+const TERMS_TOO: &str = "Will die Person den Gesetzestext, rufe explain_entity mit entity provision \
+und einer id aus records auf. Sonst nimm entity term und die id aus elsewhere: Das ist die geprüfte, \
+verständliche Erklärung.";
+
 const ELSEWHERE: &str = "Unter dieser entity steht dazu nichts, aber unter einer anderen. \
 Rufe explain_entity mit entity und id des passenden Eintrags auf.";
 
@@ -184,6 +188,14 @@ pub(crate) fn find(
         if !leads.is_empty() {
             found.insert("elsewhere".to_owned(), json!(leads));
             found.insert("hint".to_owned(), json!(ELSEWHERE));
+        }
+    } else if let (Entity::Provision, Some(search), Some(found)) =
+        (input.entity, search, found.as_object_mut())
+    {
+        let terms = Records::new(services, Entity::Term, today).leads(search);
+        if !terms.is_empty() {
+            found.insert("elsewhere".to_owned(), json!(terms));
+            found.insert("hint".to_owned(), json!(TERMS_TOO));
         }
     }
     Ok(found)

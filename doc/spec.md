@@ -4,7 +4,7 @@
 
 ## 1 Ziel und Abgrenzung
 
-Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es acht, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
+Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es neun, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
 
 Der Prototyp zeigt vier Dinge:
 
@@ -78,6 +78,7 @@ Gesetzestext:
 
 - `text_file` (optional) nennt eine Markdown-Datei im selben Verzeichnis mit dem Wortlaut der Satzung. Pfade sind nicht erlaubt.
 - Jede Zeile ist ein Baustein: `## § 5 Überschrift`, ein Absatz `(2) …`, eine Nummer `1. …` oder, eingerückt, die Fortsetzung einer Nummer. Was vor dem ersten Paragrafen steht, liest der Server nicht.
+- Ordnungen ohne Paragrafen haben Abschnitte mit Nummern, `## Nr. 5.1 Überschrift`, oder mit Namen, `## „Einzelunterricht“ Überschrift`. Die Fundstelle heißt dann ebenso: `Nr. 5.1 Abs. 2`, `„Einzelunterricht“ Nr. 1`.
 - Beim Laden muss jede `legal_ref` des Regelsatzes zu einer Stelle im Text führen. Sonst wird er abgewiesen. Ob eine genannte Satznummer stimmt, prüft der Server nicht; er liefert dann den ganzen Absatz.
 - Der Text dient der Auskunft. Gerechnet wird nur mit den Regeln.
 
@@ -287,6 +288,7 @@ rules:
 | `calw.abwasser` | ab 01.01.2023 | 7 | laufende Schmutz- und Niederschlagswassergebühr |
 | `calw.vergnuegungssteuer` | 2019 bis 2026, ab 2027 | 9 und 9 | Steuer im Monat für Spielgeräte |
 | `calw.friedhof` | ab 15.11.2025 | 10 | Grab und Leistungen der Stadt bei einer Bestattung |
+| `calw.musikschule` | ab 01.09.2025 | 12 | monatliches Entgelt nach Unterricht, Dauer, Gruppe und Wohnort |
 
 Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie stehen als `open_questions` im Regelsatz:
 
@@ -295,6 +297,7 @@ Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie 
 - **Bewohnerparken:** § 10 Abs. 3 verweist auf einen § 5 Abs. 4, den es nicht gibt. Angenommen wird, dass jeder Antrag auf Papier die Zusatzgebühr kostet.
 - **Abwasser:** Angenommen wird, dass die Sätze der veröffentlichten Fassung von 2022 weiter gelten. Zisterne, Versickerungsanlage und Zwischenzähler werden nicht berechnet. Abwasserbeiträge fehlen.
 - **Friedhof:** Für Kinder unter zehn Jahren nennt die Satzung Reihengräber nicht. Rasenwahlgräber mit mehr als zwei Stellen gibt es nicht. Angenommen wird, dass keine Umsatzsteuer anfällt.
+- **Musikschule:** Ob die Geschwisterermäßigung vor oder nach der Jugendförderung abgezogen wird, ist nicht geregelt; angenommen wird davor. Bei Gruppen ab fünf Personen passen Monats- und Jahresbetrag nicht zusammen; es gilt der Monatsbetrag. Wo die Tabelle für eine Gemeinde keinen Betrag nennt, gibt es kein Ergebnis. Für Gruppen ab acht Personen nennt sie in Bad Teinach-Zavelstein und Neubulach 19,37 Euro, gerechnet sind es 19,38 Euro.
 
 ### Beispiel Hundesteuer
 
@@ -453,8 +456,10 @@ Ein Vorversuch mit Gemma 4 12B stützt diese Fassung. Mit einem bloßen Verbot u
 
 ### Suche über mehrere Arten
 
-Mit acht Fachverfahren passt die Liste aller Vorschriften nicht mehr in die Werkzeugbeschreibung. Gemma fand danach die Gebühr für eine neue Hundesteuermarke nicht mehr (0 von 5 Läufen, vorher 5 von 5). Deshalb hilft der Server beim Suchen:
+Seit es acht Fachverfahren gibt, passt die Liste aller Vorschriften nicht mehr in die Werkzeugbeschreibung. Gemma fand danach die Gebühr für eine neue Hundesteuermarke nicht mehr (0 von 5 Läufen, vorher 5 von 5). Deshalb hilft der Server beim Suchen:
 
+- Bei einer Suche nach Vorschriften nennt `elsewhere` passende Begriffe, denn deren Erklärung ist geprüft und verständlicher als der Gesetzestext.
+- Wörter aus dem Namen der Leistung zählen bei Begriffen und Vorschriften nicht mit: „Musikschule Kündigung“ sucht nach „Kündigung“.
 - Findet `find_records` in der gewählten Art nichts, nennt es unter `elsewhere` die Treffer der anderen Arten. `explain_entity` tut dasselbe im Fehlerhinweis.
 - `explain_entity` für eine Leistung nennt alle ihre Begriffe (`terms`) und Vorschriften (`provisions`).
 - Eine Liste mit mehr als 60 Einträgen steht nicht in der Werkzeugbeschreibung, auch nicht gekürzt. Dort steht dann, dass danach zu suchen ist.
@@ -676,7 +681,7 @@ Der Prototyp gilt als fertig, wenn sechs Testgruppen grün sind.
 
 | Gruppe | Was geprüft wird | Umfang |
 | --- | --- | --- |
-| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 106 Fälle in neun Dateien, siehe „Vorhandene Regelsätze“; bei der Kita dazu alle 80 Beträge der amtlichen Übersicht |
+| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 118 Fälle in zehn Dateien, siehe „Vorhandene Regelsätze“; dazu alle 80 Beträge der amtlichen Kita-Übersicht und alle Beträge des Jugendtarifs der Musikschule |
 | Ausdrucksmaschine | Rechnen, Vergleiche, Datumsfunktionen, Fehlerfälle | je Funktion mindestens 3 Fälle, dazu Monatsenden und Schaltjahr |
 | Typen und Tabellen | Typfehler und fehlerhafte Tabellen werden beim Laden abgewiesen | je Regel der Typprüfung und je Ladeprüfung der Tabellen ein fehlerhafter Regelsatz; dazu `lookup` an jeder Stufengrenze |
 | Werkzeuge | jede Antwortform und jeder Fehlercode aus Abschnitt 6 und 9 | je Werkzeug Gutfall und Fehlerfälle |
@@ -716,7 +721,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 42 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 46 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,
@@ -773,7 +778,7 @@ Aus dem zweiten Regelsatz. Nichts davon ist umgesetzt; der Regelsatz kommt mit d
 
 | Was fehlt | Notlösung im Regelsatz |
 | --- | --- |
-| Der Gesetzestext kennt keine Anlagen mit Nummern wie `4.3.1` und keine Aufzählung mit Buchstaben. Fundstellen im Gebührenverzeichnis lassen sich weder prüfen noch im Wortlaut zeigen | `legal_ref` nennt § 4 Abs. 1. Die Nummer kommt aus einer Tabelle in den Antworttext |
+| Der Gesetzestext kennt keine Aufzählung mit Buchstaben. Nummern wie `4.3.1` gehen inzwischen, das Gebührenverzeichnis steht aber noch nicht im Text | `legal_ref` nennt § 4 Abs. 1. Die Nummer kommt aus einer Tabelle in den Antworttext |
 | Eine Angabe lässt sich nicht gegen Werte aus einer Tabelle prüfen, etwa eine festgesetzte Gebühr gegen ihren Rahmen | eine offene Frage ohne Annahme verhindert das Ergebnis |
 | `human_decides` nennt dem Bürger keine Zwischenwerte. Er erfährt nicht, dass die Gebühr zwischen 42 und 250 Euro liegt | keine |
 | Wortlaut, der mehrere Leistungen meinen kann, wird nur im Fehlerhinweis mit Möglichkeiten beantwortet. Besser wäre eine Rückfrage mit den passenden Möglichkeiten | Eingabe `erweitert` bei der Meldebescheinigung |

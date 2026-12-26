@@ -407,6 +407,10 @@ async fn assumptions_are_confirmed_before_the_first_result() {
     let nested = json!({"hunde": {"\"0\"": {"\"haltung_ende\"": "2026-06-10"}}});
     let (_, answer) = client.evaluate(Some(&answer["case_id"]), nested).await;
     assert_eq!(answer["result"]["jahressteuer"], 60, "{answer}");
+
+    let text = json!({"hunde": r#"{"0": {"haltung_ende": "2026-07-10"}}"#});
+    let (_, answer) = client.evaluate(Some(&answer["case_id"]), text).await;
+    assert_eq!(answer["result"]["jahressteuer"], 70, "{answer}");
 }
 
 #[tokio::test]

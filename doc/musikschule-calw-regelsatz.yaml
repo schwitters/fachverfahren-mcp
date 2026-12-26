@@ -1,0 +1,527 @@
+# Entgeltordnung der Musikschule Calw als ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Entgeltordnung ab September 2025 und der
+# Schulordnung vom 21.01.2000, kein Ersatz für ihren Text. Bei Abweichung
+# gelten die Ordnungen. Keine Rechtsberatung.
+#
+# Gerechnet wird das monatliche Entgelt für eine Person und ein Angebot. Nicht
+# abgebildet sind:
+#   - Musik für Eltern und Baby, FlexCards, Kooperationen, Streicherklasse,
+#     verkaufter Gruppenunterricht
+#   - die Aurelius Sängerknaben
+#   - der höhere Zuschuss in Bad Teinach-Zavelstein für Mitglieder im
+#     Musikverein oder Posaunenchor
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.musikschule
+  title: Entgeltordnung der Musikschule Calw
+  name: Musikschule Calw
+  examples:
+    - Was kostet Klavierunterricht an der Musikschule?
+    - Meine Tochter möchte zum Ballett. Was kostet das im Monat?
+    - Bis wann muss ich den Unterricht an der Musikschule kündigen?
+  summary: >
+    Was Unterricht an der Musikschule im Monat kostet, etwa Klavier, Gitarre,
+    Gesang, Ballett oder Kurse für kleine Kinder
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2025-07-24
+  valid_from: 2025-09-01
+  valid_to: null
+  legal_basis:
+    - Schulordnung für die Musikschule der Stadt Calw vom 20.01.2000
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: musikschule-calw-ordnung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  jugendfoerderung:
+    legal_ref: „Einzelunterricht“, „Gruppenunterricht“
+    description: >
+      Zuschuss der Wohngemeinde, der das Entgelt für Kinder, Jugendliche und
+      Menschen in Ausbildung senkt. Wie hoch er ist, hängt von Gemeinde und
+      Angebot ab.
+    synonyms: [JuFö, Zuschuss, Förderung]
+  jugendtarif:
+    legal_ref: „Unterrichtsentgelt für Erwachsene“
+    description: >
+      Das niedrigere Entgelt für Kinder und Jugendliche. Es gilt auch für
+      Erwachsene in Schule, Ausbildung, Studium oder Freiwilligendienst,
+      solange die Eltern Kindergeld beziehen.
+    synonyms: [Erwachsenentarif, Studierende, Studenten, Auszubildende]
+  geschwisterermaessigung:
+    legal_ref: „Geschwisterermäßigung“
+    description: >
+      Bei Einzel- und Gruppenunterricht in Instrument oder Gesang zahlt das
+      zweite Kind 10 Prozent weniger, das dritte und jedes weitere 20 Prozent
+      weniger. Für Ballett und die Kurse der Grundstufe gibt es sie nicht.
+    synonyms: [Geschwister, Familienermäßigung]
+  schuljahr:
+    legal_ref: Nr. 4
+    description: >
+      Das Schuljahr der Musikschule beginnt am 1. November und endet am
+      31. Oktober. Die Halbjahre enden am 30. April und am 31. Oktober.
+    synonyms: [Schulhalbjahr, Halbjahr]
+  probezeit:
+    legal_ref: Nr. 5.1, Nr. 5.2
+    description: >
+      In Instrumentalfächern, Gesang, Ballett und Tanz die ersten drei
+      Unterrichtsmonate, in der Grundstufe zwei Monate. Gekündigt wird
+      schriftlich, spätestens 14 Tage vor Ablauf der Probezeit.
+    synonyms: [Probemonate, Schnuppern]
+  kuendigung_des_unterrichts:
+    legal_ref: Nr. 5, Nr. 5.1
+    description: >
+      Nach der Probezeit schriftlich zum Ende eines Schulhalbjahres, also zum
+      30. April oder 31. Oktober, spätestens einen Monat vorher. Sie wird erst
+      wirksam, wenn die Musikschule sie bestätigt.
+    synonyms: [abmelden, Abmeldung, Unterricht kündigen, Musikschule kündigen]
+  unterrichtsausfall:
+    legal_ref: Nr. 6
+    description: >
+      Fällt Unterricht wegen der Lehrkraft aus, wird er möglichst nachgeholt.
+      Bis zu zwei Stunden im Schuljahr können ohne Erstattung ausfallen. Bei
+      attestierter Krankheit des Kindes von mehr als zwei Wochen wird auf Antrag
+      ein Teil des Entgelts erlassen.
+    synonyms: [Ausfall, Erstattung, Krankheit]
+  flexcard:
+    legal_ref: „Unterrichtsentgelt für Erwachsene“
+    description: >
+      Karte für Erwachsene mit einem Guthaben an Unterrichtszeit. 100 Minuten kosten
+      120 Euro, 300 Minuten 360 Euro und 450 Minuten 540 Euro.
+
+# ---------------------------------------------------------------------------
+types:
+  unterricht:
+    type: enum
+    values: [einzel, gruppe, ballett, pre_ballett, tanz_im_vorschulalter, eltern_kind, elementar, theorie_allein, theorie_zusaetzlich]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        einzel: [Einzelunterricht, allein, alleine, einzeln]
+        gruppe: [Gruppenunterricht, in der Gruppe, in einer Gruppe, Gruppe, Kleingruppe]
+        ballett: [Ballett, Ballettunterricht, Ballett Tanz und Bewegung, Tanz, Tanzen, Tanzunterricht]
+        pre_ballett: [Pré-Ballett, Vorballett]
+        tanz_im_vorschulalter: [Musik und Tanz im Vorschulalter, Musik und Tanz]
+        eltern_kind: [Musik für Eltern und Kind, Eltern-Kind-Kurs]
+        elementar: [Elementarer Musikunterricht, Musikalische Früherziehung, Früherziehung]
+        theorie_allein: [nur Musiktheorie, Musiktheorie ohne weiteres Fach, Musiktheorie allein]
+        theorie_zusaetzlich: [Musiktheorie als weiteres Fach, Musiktheorie zusätzlich]
+
+  wohnort:
+    type: enum
+    values: [calw, althengstett, bad_liebenzell_oberreichenbach, bad_teinach_zavelstein, neubulach, gechingen_ostelsheim_simmozheim, anderer_ort]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        calw: [Calw, Altburg, Alzenberg, Heumaden, Hirsau, Holzbronn, Stammheim, Wimberg]
+        althengstett: [Althengstett, Neuhengstett, Ottenbronn]
+        bad_liebenzell_oberreichenbach: [Bad Liebenzell, Liebenzell, Oberreichenbach]
+        bad_teinach_zavelstein: [Bad Teinach-Zavelstein, Bad Teinach, Teinach, Zavelstein]
+        neubulach: [Neubulach]
+        gechingen_ostelsheim_simmozheim: [Gechingen, Ostelsheim, Simmozheim]
+        anderer_ort: [an einem anderen Ort, anderer Ort, anderswo, woanders, keiner davon, keine davon, nirgends davon, Nagold, Wildberg, Schömberg, Bad Wildbad, Herrenberg, Pforzheim, Weil der Stadt]
+
+  angebot:
+    type: enum
+    values: [eltern_kind, elementar, tanz_im_vorschulalter, pre_ballett, ballett_60, ballett_75, einzel_15, einzel_30, einzel_45, einzel_60, gruppe_2_30, gruppe_2_45, gruppe_3_30, gruppe_3_45, gruppe_4_45, gruppe_5_45, gruppe_6_45, gruppe_7_45, gruppe_8_45, theorie_allein, theorie_zusaetzlich, ballett_erwachsene, nicht_vorgesehen]
+
+inputs:
+  unterricht:
+    type: unterricht
+    origin: register
+    channel: [citizen, caseworker]
+    question: >
+      Welcher Unterricht soll es sein: Einzelunterricht oder Gruppenunterricht
+      in einem Instrument oder Gesang, Ballett, Pré-Ballett, Musik und Tanz im
+      Vorschulalter, Musik für Eltern und Kind, Elementarer Musikunterricht,
+      Musiktheorie ohne weiteres Fach oder Musiktheorie als weiteres Fach?
+    example: Einzelunterricht
+    synonyms: [Fach, Instrument, Kurs]
+    from_text:
+      statement: "Unterricht: {}."
+      # Allein wohnen oder zur Gruppe gehören meint keinen Unterricht.
+      unless: [erziehend, alleinerziehend, wohne, Vorschule]
+  dauer:
+    type: number
+    integer: true
+    min: 15
+    max: 90
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Minuten soll eine Unterrichtsstunde dauern? Einzelunterricht gibt es mit 15, 30, 45 oder 60 Minuten, Gruppenunterricht mit 30 oder 45, Ballett mit 60 oder 75.
+    example: 30
+    synonyms: [Minuten, Unterrichtsdauer, Länge]
+    from_text:
+      statement: "Dauer in Minuten: {}."
+      cues: [Minuten, Min, minütig, minütigen]
+  gruppengroesse:
+    type: number
+    integer: true
+    min: 2
+    max: 30
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Personen sind in der Gruppe?
+    example: 3
+    synonyms: [Gruppengröße, Teilnehmende]
+  jugendtarif:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: >
+      Ist die Person, die den Unterricht nimmt, minderjährig oder noch in
+      Schule, Ausbildung, Studium oder Freiwilligendienst, und bekommen die Eltern Kindergeld?
+    example: true
+    synonyms: [Kind, erwachsen, Kindergeld]
+  wohnort:
+    type: wohnort
+    origin: register
+    channel: [citizen, caseworker]
+    question: >
+      Wo wohnen Sie: in Calw, Althengstett, Bad Liebenzell, Oberreichenbach,
+      Bad Teinach-Zavelstein, Neubulach, Gechingen, Ostelsheim, Simmozheim oder
+      an einem anderen Ort?
+    example: Calw
+    synonyms: [Gemeinde, Wohnort, Adresse]
+    from_text:
+      statement: "Wohnort: {}."
+      unless: [Musikschule]
+  kind_nummer:
+    type: number
+    integer: true
+    min: 1
+    max: 20
+    optional: true
+    default: 1
+    empty_means: Es gibt keine älteren Geschwister, die schon an der Musikschule sind.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Das wievielte Kind Ihrer Familie an der Musikschule ist es? Beim zweiten Kind ist es 2.
+    example: 2
+    synonyms: [Geschwister, Bruder, Schwester, Geschwisterkind]
+
+# ---------------------------------------------------------------------------
+tables:
+  entgelt_ohne_foerderung:
+    legal_ref: „Einzelunterricht“, „Gruppenunterricht“, „Gruppenunterricht (Großgruppen)“, „Ballett, Tanz und Bewegung“
+    result: amount
+    axes:
+      - name: angebot
+        type: angebot
+        match: exact
+        keys: [eltern_kind, elementar, tanz_im_vorschulalter, pre_ballett, ballett_60, ballett_75, einzel_15, einzel_30, einzel_45, einzel_60, gruppe_2_30, gruppe_2_45, gruppe_3_30, gruppe_3_45, gruppe_4_45, gruppe_5_45, gruppe_6_45, gruppe_7_45, gruppe_8_45, theorie_allein, theorie_zusaetzlich]
+    cells: ["30.87", "37.80", "40.74", "40.74", "42.79", "53.55", "49.35", "98.70", "148.05", "197.40", "54.60", "81.90", "37.38", "56.07", "42.84", "34.39", "28.98", "24.57", "21.53", "28.77", "14.39"]
+
+  # -1 heißt: Die Entgeltordnung nennt für diese Gemeinde keinen Betrag. Dann
+  # gibt es kein Ergebnis, siehe offene Frage M2.
+  foerderung_im_monat:
+    legal_ref: „Einzelunterricht“, „Gruppenunterricht“, „Gruppenunterricht (Großgruppen)“, „Ballett, Tanz und Bewegung“
+    result: amount
+    axes:
+      - name: wohnort
+        type: wohnort
+        match: exact
+        keys: [calw, althengstett, bad_liebenzell_oberreichenbach, gechingen_ostelsheim_simmozheim]
+      - name: angebot
+        type: angebot
+        match: exact
+        keys: [eltern_kind, elementar, tanz_im_vorschulalter, pre_ballett, ballett_60, ballett_75, einzel_15, einzel_30, einzel_45, einzel_60, gruppe_2_30, gruppe_2_45, gruppe_3_30, gruppe_3_45, gruppe_4_45, gruppe_5_45, gruppe_6_45, gruppe_7_45, gruppe_8_45, theorie_allein, theorie_zusaetzlich]
+    cells:
+      - ["3.60", "4.50", "4.80", "4.80", "5.05", "6.30", "5.85", "11.70", "17.55", "23.40", "6.40", "9.60", "4.40", "6.60", "5.05", "4.00", "3.40", "2.90", "2.50", "3.40", "1.70"]
+      - ["3.30", "4.10", "4.70", "4.70", "4.95", "6.20", "5.70", "11.40", "17.10", "22.80", "6.35", "9.50", "4.30", "6.50", "5.00", "-1", "-1", "-1", "-1", "-1", "-1"]
+      - ["3.30", "4.10", "4.80", "4.80", "5.05", "6.30", "2.90", "5.85", "8.55", "11.40", "6.40", "9.60", "4.40", "6.60", "5.05", "4.00", "3.40", "2.90", "2.50", "3.40", "1.70"]
+      - ["1.00", "1.00", "1.50", "1.50", "1.50", "-1", "-1", "6.00", "9.00", "-1", "3.00", "4.50", "2.00", "3.00", "2.50", "-1", "-1", "-1", "-1", "-1", "-1"]
+
+  entgelt_fuer_erwachsene:
+    legal_ref: „Unterrichtsentgelt für Erwachsene“
+    result: amount
+    axes:
+      - name: angebot
+        type: angebot
+        match: exact
+        keys: [ballett_erwachsene, einzel_15, einzel_30, einzel_45, einzel_60, gruppe_2_30, gruppe_2_45, gruppe_3_30, gruppe_3_45, gruppe_4_45, gruppe_5_45, gruppe_6_45, gruppe_7_45, gruppe_8_45]
+    cells: ["66.12", "60.00", "120.00", "180.00", "240.00", "66.12", "104.40", "45.00", "67.44", "51.60", "48.49", "37.44", "31.80", "27.84"]
+
+  zuschuss_in_prozent:
+    legal_ref: „Bad Teinach-Zavelstein“, „Neubulach“
+    result: number
+    axes:
+      - { name: wohnort, type: wohnort, match: exact, keys: [bad_teinach_zavelstein, neubulach] }
+      - { name: kind, type: number, match: exact, keys: [1, 2], otherwise: last }
+    cells:
+      - [10, "12.5"]
+      - [10, 15]
+
+  geschwister_in_prozent:
+    legal_ref: „Geschwisterermäßigung“
+    result: number
+    axes:
+      - { name: kind, type: number, match: exact, keys: [1, 2, 3], otherwise: last }
+    cells: [0, 10, 20]
+
+# ---------------------------------------------------------------------------
+rules:
+  # Kurse für kleine Kinder haben keinen Tarif für Erwachsene.
+  gilt_jugendtarif:
+    legal_ref: „Unterrichtsentgelt für Erwachsene“
+    type: bool
+    when:
+      any:
+        - (unterricht = "pre_ballett" or unterricht = "tanz_im_vorschulalter" or unterricht = "eltern_kind" or unterricht = "elementar")
+        - jugendtarif
+
+  angebot:
+    legal_ref: „Einzelunterricht“, „Gruppenunterricht“, „Gruppenunterricht (Großgruppen)“, „Ballett, Tanz und Bewegung“, „Sonderunterricht“
+    type: angebot
+    value: >
+      if(unterricht = "einzel", einzelangebot,
+      if(unterricht = "gruppe", gruppenangebot,
+      if(unterricht = "ballett", ballettangebot,
+      if(unterricht = "pre_ballett", "pre_ballett",
+      if(unterricht = "tanz_im_vorschulalter", "tanz_im_vorschulalter",
+      if(unterricht = "eltern_kind", "eltern_kind",
+      if(unterricht = "elementar", "elementar",
+      if(not jugendtarif, "nicht_vorgesehen",
+      if(unterricht = "theorie_allein", "theorie_allein", "theorie_zusaetzlich")))))))))
+
+  einzelangebot:
+    legal_ref: „Einzelunterricht“
+    type: angebot
+    value: >
+      if(dauer = 15, "einzel_15", if(dauer = 30, "einzel_30",
+      if(dauer = 45, "einzel_45", if(dauer = 60, "einzel_60", "nicht_vorgesehen"))))
+
+  gruppenangebot:
+    legal_ref: „Gruppenunterricht“, „Gruppenunterricht (Großgruppen)“
+    type: angebot
+    value: >
+      if(dauer = 30,
+      if(gruppengroesse = 2, "gruppe_2_30", if(gruppengroesse = 3, "gruppe_3_30", "nicht_vorgesehen")),
+      if(dauer != 45, "nicht_vorgesehen",
+      if(gruppengroesse = 2, "gruppe_2_45", if(gruppengroesse = 3, "gruppe_3_45",
+      if(gruppengroesse = 4, "gruppe_4_45", if(gruppengroesse = 5, "gruppe_5_45",
+      if(gruppengroesse = 6, "gruppe_6_45", if(gruppengroesse = 7, "gruppe_7_45", "gruppe_8_45"))))))))
+
+  ballettangebot:
+    legal_ref: „Ballett, Tanz und Bewegung“
+    type: angebot
+    value: >
+      if(not jugendtarif, "ballett_erwachsene",
+      if(dauer = 60, "ballett_60", if(dauer = 75, "ballett_75", "nicht_vorgesehen")))
+
+  grundentgelt:
+    legal_ref: „Einzelunterricht“, „Gruppenunterricht“, „Unterrichtsentgelt für Erwachsene“
+    type: amount
+    value: >
+      if(gilt_jugendtarif, lookup(entgelt_ohne_foerderung, angebot),
+      lookup(entgelt_fuer_erwachsene, angebot))
+
+  geschwisterermaessigung:
+    legal_ref: „Geschwisterermäßigung“
+    type: amount
+    value: >
+      if(gilt_jugendtarif and (unterricht = "einzel" or unterricht = "gruppe"),
+      round(grundentgelt * lookup(geschwister_in_prozent, kind_nummer) / 100, 2), 0 EUR)
+
+  hat_festen_zuschuss:
+    legal_ref: „Einzelunterricht“, „Gruppenunterricht“
+    type: bool
+    when: >
+      (wohnort = "calw" or wohnort = "althengstett" or wohnort = "bad_liebenzell_oberreichenbach" or wohnort = "gechingen_ostelsheim_simmozheim")
+
+  jugendfoerderung:
+    legal_ref: „Einzelunterricht“, „Gruppenunterricht“, „Bad Teinach-Zavelstein“, „Neubulach“
+    type: amount
+    value: >
+      if(not gilt_jugendtarif, 0 EUR,
+      if(wohnort = "anderer_ort", 0 EUR,
+      if(hat_festen_zuschuss, lookup(foerderung_im_monat, wohnort, angebot),
+      (grundentgelt - geschwisterermaessigung) * lookup(zuschuss_in_prozent, wohnort, kind_nummer) / 100)))
+
+  monatsentgelt:
+    legal_ref: „Einzelunterricht“, „Gruppenunterricht“, „Unterrichtsentgelt für Erwachsene“
+    type: amount
+    value: round(grundentgelt - geschwisterermaessigung - jugendfoerderung, 2)
+
+  zahlungen_im_jahr:
+    legal_ref: Nr. 12, „Elementare Eltern-Kind-Kurse“
+    type: number
+    value: if((unterricht = "eltern_kind" or unterricht = "elementar"), 11, 12)
+
+outputs:
+  result:
+    - monatsentgelt
+  derived:
+    - zahlungen_im_jahr
+  answer_template: >
+    Der Unterricht kostet {monatsentgelt} Euro im Monat. Gezahlt wird {zahlungen_im_jahr}-mal im
+    Jahr, auch in den Ferien. Das ist eine unverbindliche Auskunft. Verbindlich
+    ist der Unterrichtsvertrag mit der Musikschule.
+
+explanation:
+  - legal_ref: „Einzelunterricht“
+    applies_when: >
+      gilt_jugendtarif and unterricht = "einzel"
+    text: Das Entgelt beträgt {grundentgelt} Euro im Monat, noch ohne Zuschüsse.
+  - legal_ref: „Gruppenunterricht“
+    applies_when: >
+      gilt_jugendtarif and unterricht = "gruppe" and not ((angebot = "gruppe_5_45" or angebot = "gruppe_6_45" or angebot = "gruppe_7_45" or angebot = "gruppe_8_45"))
+    text: Das Entgelt beträgt {grundentgelt} Euro im Monat, noch ohne Zuschüsse.
+  - legal_ref: „Gruppenunterricht (Großgruppen)“
+    applies_when: >
+      gilt_jugendtarif and unterricht = "gruppe" and (angebot = "gruppe_5_45" or angebot = "gruppe_6_45" or angebot = "gruppe_7_45" or angebot = "gruppe_8_45")
+    text: Das Entgelt beträgt {grundentgelt} Euro im Monat, noch ohne Zuschüsse.
+  - legal_ref: „Ballett, Tanz und Bewegung“
+    applies_when: >
+      gilt_jugendtarif and (unterricht = "ballett" or unterricht = "pre_ballett" or unterricht = "tanz_im_vorschulalter")
+    text: Das Entgelt beträgt {grundentgelt} Euro im Monat, noch ohne Zuschüsse.
+  - legal_ref: „Elementare Eltern-Kind-Kurse“
+    applies_when: >
+      gilt_jugendtarif and unterricht = "eltern_kind"
+    text: Das Entgelt beträgt {grundentgelt} Euro im Monat, noch ohne Zuschüsse.
+  - legal_ref: „Elementarer Musikunterricht“
+    applies_when: >
+      gilt_jugendtarif and unterricht = "elementar"
+    text: Das Entgelt beträgt {grundentgelt} Euro im Monat, noch ohne Zuschüsse.
+  - legal_ref: „Sonderunterricht“
+    applies_when: >
+      gilt_jugendtarif and (unterricht = "theorie_allein" or unterricht = "theorie_zusaetzlich")
+    text: Das Entgelt beträgt {grundentgelt} Euro im Monat, noch ohne Zuschüsse.
+  - legal_ref: „Unterrichtsentgelt für Erwachsene“
+    applies_when: not gilt_jugendtarif
+    text: Für Erwachsene beträgt das Entgelt {grundentgelt} Euro im Monat. Zuschüsse gibt es dafür nicht.
+  - legal_ref: „Geschwisterermäßigung“
+    applies_when: geschwisterermaessigung > 0 EUR
+    text: Als Geschwisterermäßigung gehen {geschwisterermaessigung} Euro ab.
+  - legal_ref: „Einzelunterricht“, „Gruppenunterricht“, „Gruppenunterricht (Großgruppen)“, „Ballett, Tanz und Bewegung“
+    applies_when: gilt_jugendtarif and hat_festen_zuschuss
+    text: Die Jugendförderung der Wohngemeinde senkt das Entgelt um {jugendfoerderung} Euro.
+  - legal_ref: „Bad Teinach-Zavelstein“
+    applies_when: gilt_jugendtarif and wohnort = "bad_teinach_zavelstein"
+    text: >
+      Bad Teinach-Zavelstein gibt {lookup(zuschuss_in_prozent, wohnort, kind_nummer)} Prozent Zuschuss. Wer im
+      Musikverein oder Posaunenchor mitwirkt, bekommt mehr. Das ist hier nicht berücksichtigt.
+  - legal_ref: „Neubulach“
+    applies_when: gilt_jugendtarif and wohnort = "neubulach"
+    text: Neubulach gibt {lookup(zuschuss_in_prozent, wohnort, kind_nummer)} Prozent Zuschuss.
+  - legal_ref: „Einzelunterricht“, „Gruppenunterricht“
+    applies_when: gilt_jugendtarif and wohnort = "anderer_ort"
+    text: Für diesen Wohnort nennt die Entgeltordnung keinen Zuschuss.
+  - legal_ref: Nr. 12
+    text: Fällig ist das Entgelt am 15. eines jeden Monats.
+
+# ---------------------------------------------------------------------------
+deadlines:
+  kuendigung_zum_30_april:
+    legal_ref: Nr. 4, Nr. 5.1
+    applies_when: >
+      (unterricht = "einzel" or unterricht = "gruppe" or unterricht = "ballett")
+    annual: 03-31
+    form: schriftlich
+    note: Einen Monat vor dem Ende des Schulhalbjahres. In der Probezeit gilt eine kürzere Frist.
+  kuendigung_zum_31_oktober:
+    legal_ref: Nr. 4, Nr. 5.1
+    applies_when: >
+      (unterricht = "einzel" or unterricht = "gruppe" or unterricht = "ballett")
+    annual: 09-30
+    form: schriftlich
+    note: Einen Monat vor dem Ende des Schulhalbjahres. In der Probezeit gilt eine kürzere Frist.
+
+human_decision:
+  fields: []
+  steps:
+    - Aufnahme und Einteilung in Gruppen; einen Anspruch auf Aufnahme gibt es nicht (Nr. 5)
+    - Erlass bei Krankheit oder Wegzug (Nr. 6, Nr. 12)
+
+open_questions:
+  - id: M1
+    legal_ref: „Geschwisterermäßigung“
+    question: >
+      Wird die Geschwisterermäßigung vor oder nach dem Abzug der
+      Jugendförderung berechnet? Die Entgeltordnung sagt dazu nichts.
+    affects: [monatsentgelt]
+    applies_when: gilt_jugendtarif and geschwisterermaessigung > 0 EUR and wohnort != "anderer_ort"
+    assumption: Die Geschwisterermäßigung gilt für das Entgelt vor Abzug der Jugendförderung.
+  # Ohne Annahme: Der Server gibt dann kein Ergebnis aus.
+  - id: M2
+    legal_ref: „Einzelunterricht“, „Gruppenunterricht (Großgruppen)“, „Sonderunterricht“, „Ballett, Tanz und Bewegung“
+    question: >
+      Was kostet dieses Angebot für Ihren Wohnort? Die Entgeltordnung nennt
+      dafür keinen Betrag. Das weiß die Musikschule.
+    affects: [monatsentgelt]
+    applies_when: gilt_jugendtarif and angebot != "nicht_vorgesehen" and hat_festen_zuschuss and jugendfoerderung < 0 EUR
+  - id: M3
+    legal_ref: „Einzelunterricht“, „Gruppenunterricht“, „Ballett, Tanz und Bewegung“, „Unterrichtsentgelt für Erwachsene“
+    question: >
+      Diese Verbindung aus Unterricht, Dauer, Gruppengröße und Tarif steht nicht
+      in der Entgeltordnung. Gibt es sie, und was kostet sie? Das weiß die Musikschule.
+    affects: [monatsentgelt]
+    applies_when: angebot = "nicht_vorgesehen"
+  - id: M4
+    legal_ref: „Gruppenunterricht (Großgruppen)“
+    question: >
+      Gilt bei Gruppen ab fünf Personen der Monats- oder der Jahresbetrag? Beide
+      passen in der Entgeltordnung nicht zusammen.
+    affects: [monatsentgelt]
+    applies_when: >
+      gilt_jugendtarif and (angebot = "gruppe_5_45" or angebot = "gruppe_6_45" or angebot = "gruppe_7_45" or angebot = "gruppe_8_45")
+    assumption: Es gilt der Monatsbetrag.
+
+# ---------------------------------------------------------------------------
+# Alle Beträge des Jugendtarifs prüft crates/rules/tests/calw.rs. Eine
+# Abweichung ist bekannt: Bei Gruppen ab acht Personen nennt die Tabelle für
+# Bad Teinach-Zavelstein und Neubulach 19,37 Euro, aus ihrem Monatsbetrag von
+# 21,53 Euro ergeben sich 19,38 Euro.
+tests:
+  - id: M01
+    title: Einzelunterricht 30 Minuten, Kind aus Calw
+    inputs: { unterricht: einzel, dauer: 30, jugendtarif: true, wohnort: calw }
+    expected: { status: computed, monatsentgelt: 87, zahlungen_im_jahr: 12 }
+  - id: M02
+    title: Zweites Kind aus Calw
+    inputs: { unterricht: einzel, dauer: 30, jugendtarif: true, wohnort: calw, kind_nummer: 2 }
+    expected: { status: computed, monatsentgelt: "77.13" }
+  - id: M03
+    title: Zweites Kind aus Neubulach
+    inputs: { unterricht: einzel, dauer: 30, jugendtarif: true, wohnort: neubulach, kind_nummer: 2 }
+    expected: { status: computed, monatsentgelt: "75.51" }
+  - id: M04
+    title: Erwachsene im Einzelunterricht, der Wohnort spielt keine Rolle
+    inputs: { unterricht: einzel, dauer: 45, jugendtarif: false }
+    expected: { status: computed, monatsentgelt: 180 }
+  - id: M05
+    title: Dreiergruppe, Kind aus einem anderen Ort, im Wortlaut der Person
+    channel: citizen
+    inputs: { unterricht: Gruppenunterricht, dauer: 45, gruppengroesse: 3, jugendtarif: true, wohnort: Nagold }
+    expected: { status: computed, monatsentgelt: "56.07" }
+  - id: M06
+    title: Früherziehung wird elfmal gezahlt, der Tarif wird nicht gefragt
+    channel: citizen
+    inputs: { unterricht: Musikalische Früherziehung, wohnort: Hirsau }
+    expected: { status: computed, monatsentgelt: "33.30", zahlungen_im_jahr: 11 }
+  - id: M07
+    title: Zweites Kind beim Ballett bekommt keine Geschwisterermäßigung
+    inputs: { unterricht: ballett, dauer: 60, jugendtarif: true, wohnort: calw, kind_nummer: 2 }
+    expected: { status: computed, monatsentgelt: "37.74" }
+  - id: M08
+    title: Ballett für Erwachsene
+    inputs: { unterricht: ballett, jugendtarif: false }
+    expected: { status: computed, monatsentgelt: "66.12" }
+  - id: M09
+    title: Kein Betrag für Gechingen
+    inputs: { unterricht: einzel, dauer: 60, jugendtarif: true, wohnort: gechingen_ostelsheim_simmozheim }
+    expected: { status: interpretation_open }
+  - id: M10
+    title: Diese Dauer gibt es nicht
+    inputs: { unterricht: einzel, dauer: 20, jugendtarif: true, wohnort: calw }
+    expected: { status: interpretation_open }
+  - id: M11
+    title: Musiktheorie für Erwachsene steht nicht in der Entgeltordnung
+    inputs: { unterricht: theorie_allein, jugendtarif: false }
+    expected: { status: interpretation_open }
+  - id: M12
+    title: Zuerst wird nach dem Tarif gefragt
+    inputs: { unterricht: einzel }
+    expected: { status: inputs_missing, field: jugendtarif }
