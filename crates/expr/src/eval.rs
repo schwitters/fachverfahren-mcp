@@ -363,6 +363,7 @@ fn compare(left: &Value, right: &Value, position: usize) -> Result<Ordering, Exp
     match (left, right) {
         (Value::Quantity(left, _), Value::Quantity(right, _)) => Ok(left.cmp(right)),
         (Value::Date(left), Value::Date(right)) => Ok(left.cmp(right)),
+        (Value::Time(left), Value::Time(right)) => Ok(left.cmp(right)),
         _ => Err(ExprError::Incompatible {
             left: left.value_type(),
             right: right.value_type(),

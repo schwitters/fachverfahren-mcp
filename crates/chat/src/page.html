@@ -288,6 +288,10 @@ function questionControls(question) {
     const long = { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" };
     return field(input, question.question, (value) => new Date(value).toLocaleDateString("de-DE", long));
   }
+  if (question.type === "time") {
+    input.type = "time";
+    return field(input, question.question, (value) => `${value} Uhr`);
+  }
   if (["number", "amount", "quantity"].includes(question.type)) {
     input.type = "number";
     input.step = "any";

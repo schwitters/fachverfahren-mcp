@@ -1,10 +1,11 @@
 //! Splits expression text into tokens.
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, NaiveTime};
 use rust_decimal::Decimal;
 
 use crate::dates;
 use crate::error::ExprError;
+use crate::times;
 
 /// Length of a date literal, `YYYY-MM-DD`.
 const DATE_LENGTH: usize = 10;
@@ -18,6 +19,7 @@ const SYMBOLS: [&str; 13] = [
 pub(crate) enum TokenKind {
     Number(Decimal),
     Date(NaiveDate),
+    Time(NaiveTime),
     Text(String),
     /// Names, function names, units, and the words `and`, `or`, `not`, ...
     Word(String),
@@ -37,6 +39,7 @@ impl TokenKind {
         match self {
             Self::Number(number) => number.to_string(),
             Self::Date(date) => date.to_string(),
+            Self::Time(time) => times::written(*time),
             Self::Text(text) => format!("\"{text}\""),
             Self::Word(word) => word.clone(),
             Self::Symbol(symbol) => (*symbol).to_owned(),
@@ -59,7 +62,7 @@ pub(crate) fn tokenize(text: &str) -> Result<Vec<Token>, ExprError> {
 
 fn next_token(first: char, rest: &str, position: usize) -> Result<(TokenKind, &str), ExprError> {
     if first.is_ascii_digit() {
-        return date_or_number(rest, position);
+        return literal(rest, position);
     }
     if first == '"' {
         return text_literal(rest, position);
@@ -79,7 +82,7 @@ fn next_token(first: char, rest: &str, position: usize) -> Result<(TokenKind, &s
     })
 }
 
-fn date_or_number(rest: &str, position: usize) -> Result<(TokenKind, &str), ExprError> {
+fn literal(rest: &str, position: usize) -> Result<(TokenKind, &str), ExprError> {
     if let Some((candidate, remaining)) = rest.split_at_checked(DATE_LENGTH)
         && dates::has_iso_shape(candidate)
         && !remaining.starts_with(|c: char| c.is_ascii_digit())
@@ -89,6 +92,17 @@ fn date_or_number(rest: &str, position: usize) -> Result<(TokenKind, &str), Expr
             position,
         })?;
         return Ok((TokenKind::Date(date), remaining));
+    }
+
+    if let Some((candidate, remaining)) = rest.split_at_checked(times::TIME_LENGTH)
+        && times::has_shape(candidate)
+        && !remaining.starts_with(|c: char| c.is_ascii_digit())
+    {
+        let time = times::parse(candidate).ok_or_else(|| ExprError::InvalidTime {
+            text: candidate.to_owned(),
+            position,
+        })?;
+        return Ok((TokenKind::Time(time), remaining));
     }
 
     let (written, remaining) = split_while(rest, |c| c.is_ascii_digit() || c == '.');

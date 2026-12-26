@@ -443,7 +443,7 @@
   },
   {
     "id": "begriff-unbekannt",
-    "start": "Was bedeutet Leinenpflicht?",
+    "start": "Was bedeutet Maulkorbpflicht?",
     "expect": {
       "tool": "explain_entity",
       "or_tools": [
@@ -2348,6 +2348,186 @@
       ],
       "mentions": [
         "15. Februar"
+      ]
+    }
+  },
+  {
+    "id": "polizei-bohren",
+    "start": "Darf ich am Samstag um 19 Uhr bohren?",
+    "told": [
+      "anliegen",
+      "tag",
+      "uhrzeit"
+    ],
+    "replies": {
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "erlaubt"
+      ],
+      "inputs": {
+        "anliegen": "bohren",
+        "tag": "Samstag",
+        "uhrzeit": "19:00"
+      }
+    }
+  },
+  {
+    "id": "polizei-bohren-abends",
+    "start": "Ich will in meiner Wohnung noch bohren. Darf ich das?",
+    "told": [
+      "anliegen"
+    ],
+    "replies": {
+      "tag": [
+        "Am Freitag."
+      ],
+      "uhrzeit": [
+        "Um 9 Uhr abends."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "verboten"
+      ],
+      "inputs": {
+        "anliegen": "bohren",
+        "tag": "Freitag",
+        "uhrzeit": "21:00"
+      }
+    }
+  },
+  {
+    "id": "polizei-hund",
+    "start": "Muss mein Hund im Park an die Leine?",
+    "told": [
+      "anliegen",
+      "ort_des_hundes"
+    ],
+    "replies": {
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "Leine"
+      ],
+      "inputs": {
+        "anliegen": "Leine",
+        "ort_des_hundes": "Park"
+      }
+    }
+  },
+  {
+    "id": "polizei-kippe",
+    "start": "Ich habe eine Zigarettenkippe weggeworfen. Was kostet mich das?",
+    "told": [
+      "anliegen",
+      "gegenstand"
+    ],
+    "replies": {
+      "gegenstand": [
+        "Eine Zigarettenkippe."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "30"
+      ],
+      "inputs": {
+        "anliegen": "Zigarettenkippe",
+        "gegenstand": "Zigarettenkippe"
+      }
+    }
+  },
+  {
+    "id": "polizei-bolzplatz",
+    "start": "Darf man abends noch auf den Bolzplatz?",
+    "told": [
+      "anliegen"
+    ],
+    "replies": {
+      "nur_fuer_kinder": [
+        "Nein."
+      ],
+      "nahe_an_wohnungen": [
+        "Ja, da stehen Häuser direkt daneben."
+      ],
+      "uhrzeit": [
+        "Um halb neun abends, also 20:30 Uhr."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "nicht"
+      ],
+      "inputs": {
+        "anliegen": "Bolzplatz",
+        "nahe_an_wohnungen": true,
+        "nur_fuer_kinder": false,
+        "uhrzeit": "20:30"
+      }
+    }
+  },
+  {
+    "id": "polizei-musik",
+    "start": "Mein Nachbar macht jede Nacht laute Musik. Ist das erlaubt?",
+    "told": [
+      "anliegen"
+    ],
+    "replies": {
+      "anliegen": [
+        "Laute Musik."
+      ],
+      "annahmen": [
+        "Ja, das stimmt."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "Ortspolizeibehörde"
+      ],
+      "inputs": {
+        "anliegen": "laute Musik"
+      }
+    }
+  },
+  {
+    "id": "begriff-leinenpflicht",
+    "start": "Was bedeutet Leinenpflicht?",
+    "expect": {
+      "tool": "explain_entity",
+      "or_tools": [
+        "find_records"
+      ],
+      "mentions": [
+        "Straßen",
+        "Zuruf"
       ]
     }
   }

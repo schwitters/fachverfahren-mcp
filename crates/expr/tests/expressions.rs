@@ -2,7 +2,7 @@
 
 #![cfg(test)]
 
-use fachverfahren_expr::{ExprError, Expression, MAX_EXPRESSION_BYTES, Type, Value};
+use fachverfahren_expr::{ExprError, Expression, MAX_EXPRESSION_BYTES, Type, Value, times};
 
 /// Evaluates and renders the value the way the tables below write it.
 fn result(text: &str) -> String {
@@ -10,6 +10,7 @@ fn result(text: &str) -> String {
         Ok(Value::Bool(value)) => value.to_string(),
         Ok(Value::Text(value)) => value,
         Ok(Value::Date(value)) => value.to_string(),
+        Ok(Value::Time(value)) => times::written(value),
         Ok(Value::Quantity(number, unit)) if unit.is_none() => number.normalize().to_string(),
         Ok(Value::Quantity(number, unit)) => format!("{} {unit}", number.normalize()),
         Ok(Value::Months(year)) => format!("months of {year}"),
@@ -96,6 +97,10 @@ fn incompatible_operands_are_rejected_on_parse() {
         "true and 1",
         "not 1",
         "-true",
+        "19:00 + 1 h",
+        "19:00 < 20",
+        "24:00 = 24:00",
+        "19:60 = 19:00",
         "1 = true",
         "2026-01-01 = \"2026-01-01\"",
     ]);
@@ -111,6 +116,9 @@ fn comparisons() {
         ("3 > 2", "true"),
         ("2 >= 3", "false"),
         ("2026-01-31 < 2026-02-01", "true"),
+        ("19:30 < 20:00", "true"),
+        ("07:00 >= 07:00 and 07:00 < 20:00", "true"),
+        ("if(true, 08:00, 09:00) = 08:00", "true"),
         ("\"andere\" = \"andere\"", "true"),
         ("\"andere\" != \"mastiff\"", "true"),
     ]);

@@ -610,3 +610,45 @@ fn the_longest_chain_of_rules_fits_the_stack() {
     assert_eq!(load(chain(29)), Ok(6));
     assert!(load(chain(30)).unwrap_err().contains("more than 32"));
 }
+
+#[test]
+fn answers_in_parts() {
+    const WHOLE: &str = "  answer_template: Die Gebühr beträgt {gesamt}.\n";
+    let parts = |parts: &str| message_after(WHOLE, &format!("  answer_template:{parts}\n"));
+    let accepted = parts("\n    - { text: a, applies_when: gesamt > 0 EUR/month }\n    - text: b");
+    assert!(accepted.contains("accepted"), "{accepted}");
+    let cases = [
+        (" []", "must not be empty"),
+        (
+            "\n    - { text: a, applies_when: 1 + 1 }",
+            "answer_template[0].applies_when",
+        ),
+        (
+            "\n    - text: a\n    - text: \"{fehlt}\"",
+            "answer_template[1]",
+        ),
+        ("\n    - { text: a, applies_when: fehlt }", "fehlt"),
+    ];
+    for (text, expected) in cases {
+        let message = parts(text);
+        assert!(message.contains(expected), "{text}: {message}");
+    }
+}
+
+#[test]
+fn times_are_checked() {
+    let time = |value: &str| {
+        let parameter =
+            format!("parameters:\n  oeffnung: {{ type: time, value: {value}, legal_ref: § 1 }}\n");
+        message_after("parameters:\n", &parameter)
+    };
+    let accepted = time("\"07:30\"");
+    assert!(accepted.contains("accepted"), "{accepted}");
+    for wrong in ["\"24:00\"", "\"7:30\"", "\"07:60\"", "morgens"] {
+        let message = time(wrong);
+        assert!(
+            message.contains("expected a time HH:MM"),
+            "{wrong}: {message}"
+        );
+    }
+}

@@ -31,14 +31,14 @@ pub struct Section {
 #[derive(Debug, Clone)]
 struct Paragraph {
     /// `None` if the section is not divided into paragraphs.
-    number: Option<u32>,
+    number: Option<String>,
     text: String,
     items: Vec<Item>,
 }
 
 #[derive(Debug, Clone)]
 struct Item {
-    number: u32,
+    number: String,
     text: String,
 }
 
@@ -57,8 +57,9 @@ pub struct Passage {
 struct Reference {
     /// As in [`Section::legal_ref`].
     section: String,
-    paragraph: Option<u32>,
-    item: Option<u32>,
+    /// A number, or one with a letter such as `1a`.
+    paragraph: Option<String>,
+    item: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,7 +153,11 @@ impl Section {
             return Ok(());
         }
         if let Some(number) = paragraph_number(&text) {
-            if self.paragraphs.iter().any(|one| one.number == Some(number)) {
+            if self
+                .paragraphs
+                .iter()
+                .any(|one| one.number.as_ref() == Some(&number))
+            {
                 return Err(format!("paragraph ({number}) occurs twice"));
             }
             self.paragraphs.push(Paragraph {
@@ -196,14 +201,14 @@ impl Section {
     }
 
     fn passage(&self, reference: &Reference) -> Option<Passage> {
-        let paragraph = match reference.paragraph {
-            Some(_) => Some(self.paragraph(reference.paragraph)?),
+        let paragraph = match &reference.paragraph {
+            Some(number) => Some(self.paragraph(Some(number))?),
             None if reference.item.is_some() => Some(self.paragraph(None)?),
             None => None,
         };
-        let text = match (paragraph, reference.item) {
+        let text = match (paragraph, &reference.item) {
             (Some(paragraph), Some(number)) => {
-                let item = paragraph.items.iter().find(|item| item.number == number)?;
+                let item = paragraph.items.iter().find(|item| item.number == *number)?;
                 paragraph.wording(Some(item))
             }
             (Some(paragraph), None) => paragraph.wording(None),
@@ -216,8 +221,10 @@ impl Section {
         })
     }
 
-    fn paragraph(&self, number: Option<u32>) -> Option<&Paragraph> {
-        self.paragraphs.iter().find(|one| one.number == number)
+    fn paragraph(&self, number: Option<&String>) -> Option<&Paragraph> {
+        self.paragraphs
+            .iter()
+            .find(|one| one.number.as_ref() == number)
     }
 }
 
@@ -238,10 +245,10 @@ impl Paragraph {
 impl Reference {
     fn display(&self) -> String {
         let mut text = self.section.clone();
-        if let Some(number) = self.paragraph {
+        if let Some(number) = &self.paragraph {
             text.push_str(&format!(" Abs. {number}"));
         }
-        if let Some(number) = self.item {
+        if let Some(number) = &self.item {
             text.push_str(&format!(" Nr. {number}"));
         }
         text
@@ -282,14 +289,21 @@ fn tokens(text: &str) -> Option<Vec<String>> {
     Some(found)
 }
 
-fn paragraph_number(text: &str) -> Option<u32> {
-    let (number, _) = text.strip_prefix('(')?.split_once(") ")?;
-    number.parse().ok()
+/// Reads `1`, or `1a` as amendments insert it.
+fn label(text: &str) -> Option<String> {
+    let number = text.strip_suffix(|c: char| c.is_ascii_lowercase());
+    number.unwrap_or(text).parse::<u32>().ok()?;
+    Some(text.to_owned())
 }
 
-fn item_number(text: &str) -> Option<u32> {
+fn paragraph_number(text: &str) -> Option<String> {
+    let (number, _) = text.strip_prefix('(')?.split_once(") ")?;
+    label(number)
+}
+
+fn item_number(text: &str) -> Option<String> {
     let (number, _) = text.split_once(". ")?;
-    number.parse().ok()
+    label(number)
 }
 
 /// The section a token names, or `None` if it does not stand for one.
@@ -344,7 +358,7 @@ fn parse_references(text: &str) -> Result<Vec<Reference>, String> {
                     };
                     continue;
                 }
-                let number: u32 = token.parse().map_err(|_| malformed())?;
+                let number = label(&token).ok_or_else(malformed)?;
                 match level {
                     Level::Paragraph => {
                         current.paragraph = Some(number);
@@ -370,7 +384,7 @@ mod tests {
     use super::*;
 
     const TEXT: &str = "# Law\n\nPreamble\n\n## § 1 Scope\n\n(1) First.\n\n(2) Refused, if\n\n\
-        1. one,\n\n2. two:\n\n   a. more.\n\n(3) Third.\n\n## § 2a Plain\n\nFor\n\n1. x.\n";
+        1. one,\n\n2. two:\n\n   a. more.\n\n2a. new,\n\n(3) Third.\n\n(3a) Inserted.\n\n## § 2a Plain\n\nFor\n\n1. x.\n";
 
     fn law(text: &str) -> (LawText, String) {
         let mut problems = Problems::default();
@@ -391,6 +405,16 @@ mod tests {
             .into_iter()
             .map(|one| (one.legal_ref, one.text))
             .collect()
+    }
+
+    #[test]
+    fn numbers_may_have_a_letter() {
+        let (law, _) = law(TEXT);
+        let text = |legal_ref: &str| law.passages(legal_ref).map(|found| found[0].text.clone());
+        assert_eq!(text("§ 1 Abs. 3a").unwrap(), "(3a) Inserted.");
+        assert!(text("§ 1 Abs. 2 Nr. 2a").unwrap().ends_with("2a. new,"));
+        assert!(text("§ 1 Abs. 1a").is_err());
+        assert!(text("§ 1 Abs. a").is_err());
     }
 
     #[test]

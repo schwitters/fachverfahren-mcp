@@ -4,7 +4,7 @@
 
 ## 1 Ziel und Abgrenzung
 
-Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es dreizehn, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
+Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es vierzehn, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
 
 Der Prototyp zeigt vier Dinge:
 
@@ -78,7 +78,7 @@ Schlüsselwörter, Funktionen, Status und Fehlercodes sind englisch. Fachliche N
 Gesetzestext:
 
 - `text_file` (optional) nennt eine Markdown-Datei im selben Verzeichnis mit dem Wortlaut der Satzung. Pfade sind nicht erlaubt.
-- Jede Zeile ist ein Baustein: `## § 5 Überschrift`, ein Absatz `(2) …`, eine Nummer `1. …` oder, eingerückt, die Fortsetzung einer Nummer. Was vor dem ersten Paragrafen steht, liest der Server nicht.
+- Jede Zeile ist ein Baustein: `## § 5 Überschrift`, ein Absatz `(2) …`, eine Nummer `1. …` oder, eingerückt, die Fortsetzung einer Nummer. Was vor dem ersten Paragrafen steht, liest der Server nicht. Nachträglich eingefügte Absätze und Nummern dürfen einen Buchstaben tragen: `(1a)`, `30a.`.
 - Ordnungen ohne Paragrafen haben Abschnitte mit Nummern, `## Nr. 5.1 Überschrift`, oder mit Namen, `## „Einzelunterricht“ Überschrift`. Die Fundstelle heißt dann ebenso: `Nr. 5.1 Abs. 2`, `„Einzelunterricht“ Nr. 1`.
 - Beim Laden muss jede `legal_ref` des Regelsatzes zu einer Stelle im Text führen. Sonst wird er abgewiesen. Ob eine genannte Satznummer stimmt, prüft der Server nicht; er liefert dann den ganzen Absatz.
 - Der Text dient der Auskunft. Gerechnet wird nur mit den Regeln.
@@ -132,7 +132,8 @@ Festlegungen zu Fassung, Fristen und offenen Fragen:
 - `version_date` ist ein Ausdruck für den Tag, der die Fassung bestimmt, bei der Hundesteuer `year_start(steuerjahr)`. Solange die Angaben dafür fehlen, gilt die neueste Fassung; danach wird die passende gewählt. Der Server fragt nach diesen Angaben zuerst und gibt ohne sie kein Ergebnis aus, auch wenn keine Regel sie braucht. Ist die Angabe ein Datum mit `from_text`, liest er auch eine bloße Jahreszahl, z. B. „Wir wollen 2027 auf dem Weihnachtsmarkt verkaufen“.
 - `applies_when` ist eine Bedingung. Eine Frist oder eine offene Frage erscheint nur, wenn sie erfüllt ist. Ohne `applies_when` gilt sie immer. Eine Angabe, die nur für `applies_when` gebraucht wird, löst keine Rückfrage aus; die Frist oder Frage entfällt dann.
 - Fristen haben drei Formen: `from` mit `duration` (Ereignis im Fall), `from_event` mit `duration` (Ereignis außerhalb des Falls, nur als Text ausgegeben) und `annual` (fester Tag im Jahr, `MM-DD`).
-- `answer_template` ist Text mit Platzhaltern wie `{jahressteuer}`. Erlaubt sind Eingaben und Regeln mit genau einem Wert. Beträge erscheinen in deutscher Schreibweise, mit Nachkommastellen nur bei Centbeträgen, Daten als `1. April 2026`. Schleifen und Bedingungen gibt es nicht.
+- `answer_template` ist Text mit Platzhaltern wie `{jahressteuer}`. Erlaubt sind Eingaben und Regeln mit genau einem Wert. Beträge erscheinen in deutscher Schreibweise, mit Nachkommastellen nur bei Centbeträgen, Daten als `1. April 2026`. Uhrzeiten als `19:00 Uhr`. Schleifen gibt es nicht.
+- Hängt der Wortlaut vom Fall ab, ist `answer_template` eine Liste von Teilen mit `text` und optional `applies_when`. Die Antwort besteht aus allen zutreffenden Teilen in der Reihenfolge der Datei. Ein Teil ohne Bedingung gilt immer. Fehlt für eine Bedingung eine Angabe, fragt der Server danach.
 
 ### Typen
 
@@ -145,6 +146,7 @@ Jeder Wert im Regelsatz hat einen Typ. Der Lader prüft alle Ausdrücke beim Lad
 | `quantity` | Dezimalzahl mit Einheit | `unit` (Pflicht), `min`, `max` |
 | `amount` | Geldbetrag, Kurzform für `quantity` mit `unit: EUR` | `min`, `max` |
 | `date` | Kalendertag | `min`, `max` |
+| `time` | Uhrzeit auf die Minute, `HH:MM` von `00:00` bis `23:59`, in YAML in Anführungszeichen |  |
 | `duration` | Zeitspanne | `unit`: `day`, `month`, `year` oder `h` |
 | `text` | Freitext | `max_length` |
 | `enum` | einer von mehreren festen Werten | `values` (Pflicht), `match_text` |
@@ -158,6 +160,7 @@ Regeln der Typprüfung:
 - `+`, `-` und Vergleiche verlangen auf beiden Seiten denselben Typ und dieselbe Einheit.
 - `*` und `/` verrechnen Einheiten: `EUR/year` mal `year` ergibt `EUR`. Eine `number` ändert die Einheit nicht.
 - Datum minus Datum gibt es nur über `days_between` und `months_between`. Datum plus Zeitspanne nur über `date_add`.
+- Uhrzeiten lassen sich nur vergleichen. Ein Zeitraum über Mitternacht besteht deshalb aus zwei Vergleichen.
 - Es gibt keine stillschweigende Umwandlung, auch nicht zwischen `month` und `day`.
 - Jeder Parameter, jede Tabelle und jede Regel nennt ihren Typ. Der berechnete Typ des Ausdrucks muss dazu passen.
 - Ein Feld ist Pflicht, außer es trägt `optional: true`. Dann nennt `default` den Wert, der bei leerem Feld gilt, und `empty_means` seine Bedeutung. Ob die Angabe wirklich vorliegt, prüft `is_set(feld)`.
@@ -192,7 +195,8 @@ haltung_ende:
 - `cues` sind Wörter, die eine Angabe dem Feld zuordnen: bei einem Datum im selben Satz, bei einer Zahl oder Anzahl direkt daneben. Ein `enum` mit `match_text` braucht keine, dort zählen die Schreibweisen selbst.
 - `unless` nennt Wörter, neben denen die Angabe nicht klar ist, bei der Rasse etwa „Mischling“ oder „Mutter“.
 - `several_wordings: true` erlaubt mehrere Schreibweisen desselben Wertes, etwa „mein Haus“ und „das Grundstück“. Ohne diese Angabe gelten zwei verschiedene Wörter als zwei Dinge, bei Hunderassen als zwei Hunde.
-- Zulässig ist `from_text` für `date`, ganze Zahlen, Listen und `enum` mit `match_text`, jeweils nur im Kanal `citizen`.
+- Zulässig ist `from_text` für `date`, `time`, ganze Zahlen, Listen und `enum` mit `match_text`, jeweils nur im Kanal `citizen`. Bei `time` gibt es keine `cues`, die Uhrzeit erkennt der Server an ihrer Form.
+- Uhrzeiten versteht er etwa als „19 Uhr“, „19:30“, „8 Uhr abends“, in einer Antwort auch „um 8“. „Bis 20 Uhr“, „gegen acht“ oder „halb neun“ übernimmt er nicht, sondern fragt nach.
 
 Der Server übernimmt nur Eindeutiges. Zwei Rassen, zwei verschiedene Zahlen, Verneinungen und Wörter wie „vielleicht“ führen dazu, dass er wie sonst fragt. Felder einer Liste findet er nur, wenn sie genau ein Element hat. Auch in Antworten sucht er nach weiteren Angaben, überschreibt dabei aber nichts, was schon eingetragen ist. Alles so Verstandene lässt er vor dem ersten Ergebnis bestätigen (Abschnitt 6). Steht ein Signalwort ohne Datum da („mein Hund ist gestorben“), fragt er vor dem Ergebnis nach dem Tag.
 
@@ -329,6 +333,7 @@ rules:
 | `calw.hallen` | ab 28.07.2021 | 15 | Miete einer Halle oder eines Saals für Feiern, Veranstaltungen, Training und Sport |
 | `calw.grundsteuer` | ab 2025 | 10 | Grundsteuer im Jahr, aus dem Messbetrag oder aus Fläche und Bodenrichtwert |
 | `calw.gewerbesteuer` | ab 2025 | 9 | Gewerbesteuer im Jahr, aus dem Messbetrag oder dem Gewerbeertrag |
+| `calw.polizeiverordnung` | ab 04.07.2015 | 21 | nichts außer dem Verwarnungsgeld; sagt, was erlaubt und was verboten ist |
 
 Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie stehen als `open_questions` im Regelsatz:
 
@@ -342,6 +347,7 @@ Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie 
 - **Hallen:** Kein Ergebnis gibt es für Hochzeiten in der Gemeindehalle Stammheim und der Schwarzwaldhalle (nicht erlaubt), für auswärtige Vereine (nach Vereinbarung) und für Räume ohne Preis. Angenommen wird, dass Zuschläge, Küche und Versicherung jeden Tag anfallen und die Nebenkostenpauschale für Sportveranstaltungen je zwei angefangene Tage. Die Umsatzsteuer wird nur genannt, nicht berechnet.
 - **Grundsteuer:** Den Messbetrag setzt das Finanzamt fest. Ohne Messbescheid wird er für Grundstücke berechnet, für Land- und Forstwirtschaft gibt es dann kein Ergebnis. Angenommen wird, dass die Hebesätze von 2024 weiter gelten und dass der Messbetrag auf volle Cent gerundet wird. Befreiungen, Erlass und ein niedrigerer Wert nach Gutachten fehlen.
 - **Gewerbesteuer:** Gefragt wird nach dem Gewerbeertrag, der nach Hinzurechnungen und Kürzungen übrig bleibt. Bei Betriebsstätten in mehreren Gemeinden gibt es ohne den Anteil für Calw kein Ergebnis. Angenommen wird, dass die Hebesätze von 2024 weiter gelten, dass der Messbetrag auf volle Euro abgerundet wird und dass Vereine den Freibetrag von 5.000 Euro haben.
+- **Polizeiverordnung:** Angenommen wird, dass ein Feiertag kein Werktag ist, dass Grillen als Feuermachen zählt und dass Hundehaufen auf allen Gehwegen verboten sind. Ob eine Belästigung „erheblich“ ist, entscheidet der Server nicht; er nennt dann die Vorschrift und die Ortspolizeibehörde. Für Geldbußen nennt er nur den Rahmen. Brunnen, Betteln und einige Verbote in Grünanlagen gibt es nur als Wortlaut.
 
 ### Beispiel Hundesteuer
 
@@ -379,7 +385,7 @@ Eine einzige Ausdrucksmaschine rechnet für die Regeln und für die beiden Reche
 
 Sprachumfang:
 
-- Werte: Dezimalzahlen, Text in Anführungszeichen, Daten als `YYYY-MM-DD`, `true`, `false`, Feldnamen, Parameternamen, Regelnamen.
+- Werte: Dezimalzahlen, Text in Anführungszeichen, Daten als `YYYY-MM-DD`, Uhrzeiten als `HH:MM`, `true`, `false`, Feldnamen, Parameternamen, Regelnamen.
 - Größen: eine Zahl mit Einheit, etwa `120 EUR`, `3 month` oder `12.5 m2`. Die Einheit eines Feldes oder Parameters folgt aus seinem Typ.
 - Rechnen: `+ - * /` und Klammern. Division durch null ist ein Fehler. Einheiten werden mitgerechnet (Abschnitt 3, Typen).
 - Vergleichen: `= != < <= > >=`, `in` für Listen. Beide Seiten haben denselben Typ.
@@ -728,7 +734,7 @@ Der Prototyp gilt als fertig, wenn sechs Testgruppen grün sind.
 
 | Gruppe | Was geprüft wird | Umfang |
 | --- | --- | --- |
-| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 177 Fälle in 15 Dateien, siehe „Vorhandene Regelsätze“; dazu alle 80 Beträge der amtlichen Kita-Übersicht und alle Beträge des Jugendtarifs der Musikschule |
+| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 198 Fälle in 16 Dateien, siehe „Vorhandene Regelsätze“; dazu alle 80 Beträge der amtlichen Kita-Übersicht und alle Beträge des Jugendtarifs der Musikschule |
 | Ausdrucksmaschine | Rechnen, Vergleiche, Datumsfunktionen, Fehlerfälle | je Funktion mindestens 3 Fälle, dazu Monatsenden und Schaltjahr |
 | Typen und Tabellen | Typfehler und fehlerhafte Tabellen werden beim Laden abgewiesen | je Regel der Typprüfung und je Ladeprüfung der Tabellen ein fehlerhafter Regelsatz; dazu `lookup` an jeder Stufengrenze |
 | Werkzeuge | jede Antwortform und jeder Fehlercode aus Abschnitt 6 und 9 | je Werkzeug Gutfall und Fehlerfälle |
@@ -768,7 +774,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 68 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 75 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,

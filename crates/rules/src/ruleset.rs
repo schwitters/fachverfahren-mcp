@@ -109,7 +109,16 @@ pub struct Outputs {
     /// Rules that are shown in addition.
     pub derived: Vec<String>,
     /// The wording of the answer.
-    pub answer_template: Vec<Segment>,
+    pub answer_template: Vec<AnswerText>,
+}
+
+/// A part of the answer.
+#[derive(Debug, Clone)]
+pub struct AnswerText {
+    /// It is left out unless this is true.
+    pub applies_when: Option<Expression>,
+    /// The wording.
+    pub segments: Vec<Segment>,
 }
 
 /// A sentence that explains the result.

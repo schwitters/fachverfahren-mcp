@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use fachverfahren_expr::{ExprError, Expression, Value as ExprValue};
+use fachverfahren_expr::{ExprError, Expression, Value as ExprValue, times};
 use rmcp::model::{JsonObject, Tool};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -86,6 +86,7 @@ fn plain_result(value: &ExprValue) -> Value {
         ExprValue::Bool(value) => json!(value),
         ExprValue::Text(text) => json!(text),
         ExprValue::Date(date) => json!(date.to_string()),
+        ExprValue::Time(time) => json!(times::written(*time)),
         ExprValue::Quantity(number, _) => json!(number.normalize().to_string()),
         ExprValue::Months(year) => json!(year),
     }
@@ -134,6 +135,7 @@ fn rejected(expression: &str, error: &ExprError) -> ToolError {
         | ExprError::UnexpectedCharacter { .. }
         | ExprError::InvalidNumber { .. }
         | ExprError::InvalidDate { .. }
+        | ExprError::InvalidTime { .. }
         | ExprError::UnterminatedText { .. }
         | ExprError::UnexpectedToken { .. }
         | ExprError::UnexpectedEnd
@@ -160,6 +162,9 @@ fn explanation(error: &ExprError) -> String {
         }
         ExprError::InvalidNumber { text, .. } => format!("eine gültige Zahl statt {text}"),
         ExprError::InvalidDate { text, .. } => format!("ein Tag, den es gibt, statt {text}"),
+        ExprError::InvalidTime { text, .. } => {
+            format!("eine Uhrzeit von 00:00 bis 23:59 statt {text}")
+        }
         ExprError::UnterminatedText { .. } => "ein schließendes Anführungszeichen".to_owned(),
         ExprError::UnexpectedToken { found, .. } => {
             format!("ein Ausdruck, in dem {found} nicht an dieser Stelle steht")

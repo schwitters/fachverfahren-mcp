@@ -39,14 +39,15 @@ impl FromText {
         if !spec.channel.contains(&Channel::Citizen) {
             problems.add(&place, "is only for the channel `citizen`");
         }
-        // The wordings of `match_text` speak for themselves.
+        // Times and the wordings of `match_text` speak for themselves.
         let needs_cues = match kind {
             None | Some(FieldType::Date { .. } | FieldType::Quantity { integer: true, .. }) => true,
+            Some(FieldType::Time) => false,
             Some(FieldType::Enum(one)) if one.match_text.is_some() => false,
             Some(_) => {
                 problems.add(
                     &place,
-                    "is only for dates, whole numbers, lists, and `match_text`",
+                    "is only for dates, times, whole numbers, lists, and `match_text`",
                 );
                 return None;
             }
@@ -54,7 +55,7 @@ impl FromText {
         if needs_cues == cues.is_empty() {
             problems.add(
                 &place,
-                "dates, numbers, and lists need `cues`; `match_text` takes none",
+                "dates, numbers, and lists need `cues`; times and `match_text` take none",
             );
         }
         let comparable =

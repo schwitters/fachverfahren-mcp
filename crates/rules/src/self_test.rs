@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use fachverfahren_expr::Value;
+use fachverfahren_expr::{Value, times};
 
 use crate::error::Problem;
 use crate::evaluate::{Evaluation, Outcome, RuleValue};
@@ -125,6 +125,7 @@ fn describe_one(value: &Value) -> String {
         Value::Bool(value) => value.to_string(),
         Value::Text(text) => text.clone(),
         Value::Date(day) => day.to_string(),
+        Value::Time(time) => times::written(*time),
         Value::Quantity(number, unit) if unit.is_none() => number.normalize().to_string(),
         Value::Quantity(number, unit) => format!("{} {unit}", number.normalize()),
         Value::Months(year) => format!("months of {year}"),

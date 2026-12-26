@@ -335,9 +335,9 @@ fn binary(left: Type, right: Type, step: &ChainStep<'_>) -> Result<Type, ExprErr
         | BinaryOperator::Greater
         | BinaryOperator::GreaterOrEqual => {
             let found = same_type(left, right, position)?;
-            if !matches!(found, Type::Quantity(_) | Type::Date) {
+            if !matches!(found, Type::Quantity(_) | Type::Date | Type::Time) {
                 return Err(ExprError::WrongType {
-                    expected: "number, quantity, or date",
+                    expected: "number, quantity, date, or time",
                     found,
                     position,
                 });

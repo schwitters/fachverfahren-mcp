@@ -33,8 +33,8 @@ pub use input::{Field, Given, Input, InputError, Inputs, ListInput, Question};
 pub use law_text::{LawText, Passage, Section};
 pub use match_text::{MatchText, comparable_text};
 pub use ruleset::{
-    Deadline, DeadlineTime, Header, OpenQuestion, Outputs, Parameter, Rule, RuleType, Ruleset,
-    Step, Term,
+    AnswerText, Deadline, DeadlineTime, Header, OpenQuestion, Outputs, Parameter, Rule, RuleType,
+    Ruleset, Step, Term,
 };
 pub use source::{Channel, Origin, RuleKind};
 pub use table::Table;

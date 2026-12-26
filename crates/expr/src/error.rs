@@ -49,6 +49,14 @@ pub enum ExprError {
         /// Where it was found.
         position: usize,
     },
+    /// A time literal outside of `00:00` to `23:59`.
+    #[error("invalid time {text:?} at {position}")]
+    InvalidTime {
+        /// The time as written.
+        text: String,
+        /// Where it was found.
+        position: usize,
+    },
     /// A text literal without closing quote.
     #[error("unterminated text starting at {position}")]
     UnterminatedText {

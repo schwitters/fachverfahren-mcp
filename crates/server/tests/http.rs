@@ -1544,3 +1544,85 @@ async fn a_breed_is_chosen_or_told_in_own_words() {
         assert_eq!(answer["status"], status, "{answer}");
     }
 }
+
+/// What the police ordinance says to a first message and the answers to it.
+async fn ordinance(client: &Client, message: &str, answers: &[(&str, &str)]) -> Value {
+    let start = json!({"service": "calw.polizeiverordnung", "message": message});
+    let (failed, mut answer) = client.call("evaluate", start).await;
+    assert!(!failed, "{answer}");
+    let case_id = answer["case_id"].clone();
+    for (field, said) in answers {
+        assert_eq!(answer["next_question"]["field"], *field, "{answer}");
+        let arguments = json!({
+            "service": "calw.polizeiverordnung", "case_id": case_id, "answer": said,
+        });
+        (_, answer) = client.call("evaluate", arguments).await;
+    }
+    answer
+}
+
+#[tokio::test]
+async fn a_time_of_day_is_understood() {
+    let client = with_all_services().await;
+    let saturday = "Darf ich am Samstag um 19 Uhr bohren?";
+    let asked = ordinance(&client, saturday, &[]).await;
+    let question = asked["next_question"]["question"].as_str().unwrap();
+    assert!(question.contains("19:00 Uhr"), "{asked}");
+    let answer = ordinance(&client, saturday, &[("annahmen", "Ja")]).await;
+    assert_eq!(answer["status"], "computed", "{answer}");
+    let text = answer["answer_text"].as_str().unwrap();
+    assert!(
+        text.contains("Um 19:00 Uhr") && text.contains("erlaubt"),
+        "{text}"
+    );
+
+    let evening = [
+        ("tag", "Am Freitag"),
+        ("uhrzeit", "bis abends"),
+        ("uhrzeit", "Um 9 Uhr abends."),
+        ("annahmen", "Ja"),
+    ];
+    let answer = ordinance(&client, "Darf ich noch bohren?", &evening).await;
+    let text = answer["answer_text"].as_str().unwrap();
+    assert!(
+        text.contains("verboten") && !text.contains("erlaubt nach"),
+        "{text}"
+    );
+    assert_eq!(answer["inputs_so_far"]["uhrzeit"], "21:00", "{answer}");
+
+    // On a Sunday the time makes no difference.
+    let sunday = [("annahmen", "Ja")];
+    let answer = ordinance(&client, "Darf ich sonntags den Rasen mähen?", &sunday).await;
+    assert_eq!(answer["result"]["bewertung"], "verboten", "{answer}");
+}
+
+#[tokio::test]
+async fn the_answer_has_only_the_sentences_that_apply() {
+    let client = with_all_services().await;
+    let yes = [("annahmen", "Ja")];
+    let answer = ordinance(&client, "Was kostet eine weggeworfene Kippe?", &yes).await;
+    let text = answer["answer_text"].as_str().unwrap();
+    assert!(text.contains("Verwarnungsgeld beträgt 30 Euro"), "{text}");
+    assert!(!text.contains("Leine") && !text.contains("  "), "{text}");
+
+    let answer = ordinance(&client, "Muss mein Hund im Park an die Leine?", &yes).await;
+    let text = answer["answer_text"].as_str().unwrap();
+    assert!(
+        text.contains("an die Leine") && !text.contains("Verwarnungsgeld"),
+        "{text}"
+    );
+
+    let answer = ordinance(&client, "Die Kneipe nebenan ist zu laut.", &yes).await;
+    let text = answer["answer_text"].as_str().unwrap();
+    assert!(text.contains("beurteilt die Ortspolizeibehörde"), "{text}");
+    assert_eq!(answer["result"]["bewertung"], "einzelfall", "{answer}");
+}
+
+#[tokio::test]
+async fn a_provision_with_a_letter_is_found() {
+    let client = with_all_services().await;
+    let arguments = json!({"entity": "provision", "id": "§ 16 Abs. 1a Polizeiverordnung"});
+    let (failed, answer) = client.call("explain_entity", arguments).await;
+    assert!(!failed, "{answer}");
+    assert!(answer.to_string().contains("Tabakwaren"), "{answer}");
+}

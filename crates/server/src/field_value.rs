@@ -1,7 +1,7 @@
 //! Converts input values between JSON and the types of a ruleset.
 
 use chrono::NaiveDate;
-use fachverfahren_expr::{Unit, Value as ExprValue};
+use fachverfahren_expr::{Unit, Value as ExprValue, times};
 use fachverfahren_rules::{
     Channel, Field, FieldType, Given, Input, InputError, ListInput, MatchText, Question,
     comparable_text,
@@ -10,6 +10,7 @@ use rust_decimal::Decimal;
 use serde_json::{Number, Value, json};
 
 use crate::case_inputs::MAX_LIST_LENGTH;
+use crate::clock;
 use crate::german;
 use crate::period::{self, Period, Time};
 use crate::tool_error::ErrorCode;
@@ -74,6 +75,10 @@ pub(crate) fn accept(
                 .or_else(by_wording)
                 .or_else(by_mention)
                 .unwrap_or(text)
+        }
+        FieldType::Time => {
+            let time = clock::in_answer(&text).ok_or(ErrorCode::InvalidFormat)?;
+            times::written(time)
         }
         FieldType::Date { .. } => return time(field, channel, &text, today),
         FieldType::Text { .. } => text,
@@ -286,6 +291,7 @@ fn match_text(field: &Field) -> Option<&MatchText> {
         FieldType::Enum(enumeration) => enumeration.match_text.as_ref(),
         FieldType::Bool
         | FieldType::Date { .. }
+        | FieldType::Time
         | FieldType::Quantity { .. }
         | FieldType::Text { .. } => None,
     }
@@ -332,6 +338,7 @@ pub(crate) fn plain(value: &ExprValue) -> Value {
         ExprValue::Bool(value) => json!(value),
         ExprValue::Text(text) => json!(text),
         ExprValue::Date(day) => json!(day.to_string()),
+        ExprValue::Time(time) => json!(times::written(*time)),
         ExprValue::Quantity(number, _) => json_number(*number),
         ExprValue::Months(year) => json!(year),
     }
@@ -350,6 +357,7 @@ fn type_name(field: &Field, channel: Channel) -> &'static str {
     match &field.kind {
         FieldType::Bool => "bool",
         FieldType::Date { .. } => "date",
+        FieldType::Time => "time",
         FieldType::Quantity { .. } => "number",
         FieldType::Text { .. } => "text",
         FieldType::Enum(_) if is_worded(field, channel) => "text",
@@ -368,6 +376,7 @@ pub(crate) fn expected(input: &Input, channel: Channel) -> String {
             let range = range(min.map(german::date), max.map(german::date));
             format!("Datum mit Tag, Monat und Jahr{range}")
         }
+        FieldType::Time => "Uhrzeit".to_owned(),
         FieldType::Quantity {
             unit,
             min,
@@ -409,7 +418,10 @@ pub(crate) fn field_question(field: &Field, channel: Channel, path: &str, prefix
         if let (FieldType::Date { .. }, Some(day)) = (&field.kind, wording::date(text)) {
             return json!(german::date(day));
         }
-        // Only times depend on the present day.
+        if let (FieldType::Time, Some(time)) = (&field.kind, times::parse(text)) {
+            return json!(german::value(&ExprValue::Time(time)));
+        }
+        // Only dates depend on the present day.
         let today = NaiveDate::default();
         accept(field, channel, &json!(text), today).unwrap_or_else(|_| json!(text))
     });

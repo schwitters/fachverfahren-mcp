@@ -11,6 +11,7 @@ mod caller;
 mod case_inputs;
 mod case_store;
 mod choice;
+mod clock;
 mod consensus;
 mod coverage;
 mod draft_store;

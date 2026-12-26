@@ -345,12 +345,16 @@ fn refused(
         ),
         Input::List(list) => (&list.question.text, false, true),
     };
+    let is_time = matches!(input, Input::Field(field) if field.kind == FieldType::Time);
     let ask = match question {
         Some(question) if is_date => format!(
             "Frage die Person nach dem genauen Tag: „{question} Bitte nennen Sie den genauen Tag.“"
         ),
         Some(question) if is_number => format!(
             "Frage die Person nach der Zahl: „{question} Bitte antworten Sie mit einer Zahl.“"
+        ),
+        Some(question) if is_time => format!(
+            "Frage die Person nach der Uhrzeit: „{question} Bitte nennen Sie eine genaue Uhrzeit.“"
         ),
         Some(question) => format!("Frage die Person: „{question}“"),
         None => "Frage die Person danach.".to_owned(),

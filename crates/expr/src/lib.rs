@@ -14,6 +14,7 @@ mod function;
 mod lexer;
 mod names;
 mod parser;
+pub mod times;
 mod unit;
 mod value;
 

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use chrono::NaiveDate;
-use fachverfahren_expr::{Type, Unit, Value, dates};
+use fachverfahren_expr::{Type, Unit, Value, dates, times};
 use rust_decimal::Decimal;
 
 use crate::error::Problems;
@@ -13,12 +13,13 @@ use crate::source::{Entries, FieldSpec, TypeSpec};
 /// Longest chain of named types.
 const MAX_ALIAS_DEPTH: usize = 8;
 
-const BASE_TYPES: [&str; 10] = [
+const BASE_TYPES: [&str; 11] = [
     "bool",
     "number",
     "quantity",
     "amount",
     "date",
+    "time",
     "duration",
     "text",
     "enum",
@@ -49,6 +50,8 @@ pub enum FieldType {
         /// Latest accepted day.
         max: Option<NaiveDate>,
     },
+    /// A time of day.
+    Time,
     /// A decimal number; plain numbers have the empty unit.
     Quantity {
         /// The unit.
@@ -76,6 +79,7 @@ impl FieldType {
         match self {
             Self::Bool => Type::Bool,
             Self::Date { .. } => Type::Date,
+            Self::Time => Type::Time,
             Self::Quantity { unit, .. } => Type::Quantity(unit.clone()),
             Self::Text { .. } => Type::Text,
             Self::Enum(enumeration) => Type::Enum(Arc::clone(&enumeration.values)),
@@ -85,7 +89,7 @@ impl FieldType {
     /// Whether only part of the values of the base type are accepted.
     pub(crate) fn has_limits(&self) -> bool {
         match self {
-            Self::Bool | Self::Enum(_) => false,
+            Self::Bool | Self::Time | Self::Enum(_) => false,
             Self::Date { min, max } => min.is_some() || max.is_some(),
             Self::Quantity {
                 min, max, integer, ..
@@ -110,6 +114,11 @@ impl FieldType {
                 let date = parse_date(text)?;
                 within(&date, min.as_ref(), max.as_ref())?;
                 Ok(Value::Date(date))
+            }
+            Self::Time => {
+                let time = times::parse(text);
+                time.map(Value::Time)
+                    .ok_or_else(|| format!("expected a time HH:MM, found {text:?}"))
             }
             Self::Quantity {
                 unit,
@@ -301,6 +310,7 @@ fn base_type(spec: &TypeSpec, location: &str, problems: &mut Problems) -> Option
     }
     let value = match spec.kind.as_str() {
         "bool" => FieldType::Bool,
+        "time" => FieldType::Time,
         "number" => quantity(spec, Unit::none(), location, problems)?,
         "amount" => quantity(spec, Unit::parse("EUR")?, location, problems)?,
         "quantity" | "duration" => {

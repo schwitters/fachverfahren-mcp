@@ -163,6 +163,7 @@ impl Parser {
         let kind = match token.kind {
             TokenKind::Number(number) => ExprKind::Literal(self.quantity(number)?),
             TokenKind::Date(date) => ExprKind::Literal(Value::Date(date)),
+            TokenKind::Time(time) => ExprKind::Literal(Value::Time(time)),
             TokenKind::Text(text) => ExprKind::Literal(Value::Text(text)),
             TokenKind::Word(word) => self.word(word, position)?,
             TokenKind::Symbol("(") => {
@@ -253,6 +254,7 @@ impl Parser {
             TokenKind::Word(_)
             | TokenKind::Number(_)
             | TokenKind::Date(_)
+            | TokenKind::Time(_)
             | TokenKind::Text(_)
             | TokenKind::Symbol(_) => Err(unexpected(&token)),
         }
@@ -322,6 +324,7 @@ impl Parser {
             TokenKind::Word(word) => DateUnit::from_symbol(word),
             TokenKind::Number(_)
             | TokenKind::Date(_)
+            | TokenKind::Time(_)
             | TokenKind::Text(_)
             | TokenKind::Symbol(_) => None,
         };

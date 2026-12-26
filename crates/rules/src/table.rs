@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use fachverfahren_expr::{EvalError, TableSignature, Value};
+use fachverfahren_expr::{EvalError, TableSignature, Value, times};
 
 use crate::error::Problems;
 use crate::field_type::{FieldType, TypeResolver};
@@ -134,6 +134,7 @@ fn written(value: &Value) -> String {
         Value::Bool(value) => value.to_string(),
         Value::Text(text) => text.clone(),
         Value::Date(date) => date.to_string(),
+        Value::Time(time) => times::written(*time),
         Value::Quantity(number, _) => number.normalize().to_string(),
         Value::Months(year) => year.to_string(),
     }
@@ -143,6 +144,7 @@ fn ascending(left: &Value, right: &Value) -> Option<Ordering> {
     match (left, right) {
         (Value::Quantity(left, _), Value::Quantity(right, _)) => Some(left.cmp(right)),
         (Value::Date(left), Value::Date(right)) => Some(left.cmp(right)),
+        (Value::Time(left), Value::Time(right)) => Some(left.cmp(right)),
         _ => None,
     }
 }
@@ -182,9 +184,12 @@ fn compile_axis(
                 .iter()
                 .zip(bounds.iter().skip(1))
                 .all(|(lower, upper)| ascending(lower, upper) == Some(Ordering::Less));
-            let comparable = matches!(kind, FieldType::Quantity { .. } | FieldType::Date { .. });
+            let comparable = matches!(
+                kind,
+                FieldType::Quantity { .. } | FieldType::Date { .. } | FieldType::Time
+            );
             if !comparable {
-                problems.add(location, "`match: range` needs numbers or dates");
+                problems.add(location, "`match: range` needs numbers, dates, or times");
             } else if !ordered {
                 problems.add(location, "`bounds` must be strictly ascending");
             }

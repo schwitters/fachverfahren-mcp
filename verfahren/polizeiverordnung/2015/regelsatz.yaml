@@ -1,0 +1,649 @@
+# Polizeiliche Umweltschutzverordnung der Stadt Calw als ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Verordnung vom 01.03.2013 mit den Änderungen
+# von 2015, kein Ersatz für ihren Text. Bei Abweichung gilt die Verordnung.
+# Keine Rechtsberatung.
+#
+# Form: Spezifikation "Fachverfahren-MCP (Prototyp)", Abschnitte 3 und 4.
+#
+# Das Verfahren beantwortet "Darf ich das?" und nennt die Verwarnungsgelder.
+# Was von einer Wertung abhängt ("erheblich belästigt"), entscheidet es nicht:
+# Dann nennt es die Vorschrift und die zuständige Behörde.
+# Nicht abgebildet sind insbesondere:
+#   - Brunnen (§ 8), Speisereste beim Verkauf (§ 9), Betteln, Notdurft und
+#     Betäubungsmittel (§ 15 Abs. 1 Nr. 2 bis 4)
+#   - die übrigen Verbote in Grünanlagen (§ 16 Abs. 1 Nr. 1 bis 3, 5, 7 bis 10)
+#     und das Alter für Spielgeräte (§ 16 Abs. 2)
+#   - die Höhe einer Geldbuße im Einzelfall (§ 19 Abs. 3)
+# Zu all dem liefert der Server den Wortlaut.
+#
+# Beim Formalisieren aufgefallen, ohne Einfluss auf die Regeln:
+#   - § 19 Abs. 1 Nr. 20 verweist auf § 15 Abs. 1 Nr. 5, den es nicht gibt.
+#     Gemeint ist wohl Nr. 4.
+#   - Die Verordnung nennt das Polizeigesetz in einer Fassung von 2009. Ob die
+#     Verweise noch stimmen, ist zu prüfen.
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.polizeiverordnung
+  title: Polizeiverordnung gegen umweltschädliches Verhalten und Belästigung der Allgemeinheit
+  name: Polizeiverordnung Calw
+  examples:
+    - Darf ich am Samstag um 19 Uhr bohren?
+    - Muss mein Hund im Park an die Leine?
+    - Was kostet eine weggeworfene Zigarettenkippe?
+    - Wo muss die Hausnummer hin?
+  summary: >
+    Was in Calw erlaubt oder verboten ist: Bohren, Hämmern und Gartenarbeit
+    (Ruhezeiten), Bolzplatz, Leinenpflicht für Hunde, Müll wegwerfen und das
+    Verwarnungsgeld dafür, Tauben und Enten füttern, Auto auf der Straße
+    abspritzen, Rauchen und Alkohol auf dem Spielplatz, Feuer und Grillen in
+    Grünanlagen, Plakate, im Freien übernachten, Lärm und Gestank von
+    Nachbarn, gefährliche Tiere anzeigen, Hausnummer anbringen
+  # Entwurf, fachlich zu prüfen.
+  not_covered: [Strafzettel, Falschparken, Parkverbot, Halteverbot, Feuerwerk, Silvester,
+    Streupflicht, Schneeräumen, Winterdienst]
+  issuer: Stadt Calw, Ortspolizeibehörde
+  enacted: 2013-03-01
+  valid_from: 2015-07-04
+  valid_to: null
+  legal_basis:
+    - PolG BW §§ 1, 10, 18 (Fassung von 2009)
+    - Kurortegesetz BW § 19
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: satzung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  oeffentliche_strasse:
+    legal_ref: § 1 Abs. 1
+    description: >
+      Straßen, Wege und Plätze, die dem öffentlichen Verkehr gewidmet sind oder
+      auf denen tatsächlich öffentlicher Verkehr stattfindet.
+    synonyms: [öffentliche Straßen, Straße]
+  gehweg:
+    legal_ref: § 1 Abs. 2
+    description: >
+      Fläche für den öffentlichen Fußgängerverkehr, auch Fußwege,
+      Fußgängerzonen, verkehrsberuhigte Bereiche und Treppen. Fehlt ein
+      Gehweg, gilt der Rand der Fahrbahn auf 1,5 m Breite als Gehweg.
+    synonyms: [Gehwege, Bürgersteig, Fußweg]
+  gruen_und_erholungsanlage:
+    legal_ref: § 1 Abs. 3
+    description: >
+      Allgemein zugängliche, gärtnerisch gestaltete Anlage. Dazu zählen auch
+      Parks, Kinderspielplätze, Sportplätze und Friedhöfe.
+    synonyms: [Grünanlage, Grünanlagen, Park, Stadtgarten, Erholungsanlage]
+  leinenpflicht:
+    legal_ref: § 10 Abs. 3, § 16 Abs. 1 Nr. 6
+    description: >
+      Innerorts müssen Hunde auf öffentlichen Straßen und Gehwegen an die
+      Leine, ebenso in Grün- und Erholungsanlagen. Ausgenommen sind dort Hunde,
+      die blinde oder sehbehinderte Menschen führen. Sonst dürfen Hunde nur
+      frei laufen, wenn jemand dabei ist, auf dessen Zuruf sie hören.
+    synonyms: [Leinenzwang, Anleinpflicht, Leine]
+  ruhezeiten:
+    legal_ref: § 5 Abs. 1, § 4 Abs. 1
+    description: >
+      Störende Haus- und Gartenarbeiten sind nur montags bis samstags von 7 bis
+      20 Uhr erlaubt. Spiel- und Bolzplätze, die weniger als 50 m von Wohnungen
+      entfernt sind, dürfen von 20 bis 8 Uhr nicht benutzt werden. Eine
+      Mittagsruhe nennt die Verordnung nicht.
+    synonyms: [Ruhezeit, Mittagsruhe, Nachtruhe, Sonntagsruhe, Lärmschutz]
+  geldbusse:
+    legal_ref: § 19 Abs. 3
+    description: >
+      Folge einer Ordnungswidrigkeit, mindestens 5 und höchstens 1.000 Euro, bei
+      Fahrlässigkeit höchstens 500 Euro. Die Höhe legt die Behörde fest.
+    synonyms: [Bußgeld, Geldbuße, Strafe, Ordnungswidrigkeit]
+  verwarnungsgeld:
+    legal_ref: „Verwarngeldkatalog“ Abs. 1, 2
+    description: >
+      Fester Betrag, mit dem weggeworfener Abfall und Hundehaufen sofort
+      geahndet werden können, ohne Bußgeldverfahren.
+    synonyms: [Verwarngeld, Verwarngeldkatalog, Bußgeldkatalog]
+  ausnahme:
+    legal_ref: § 18
+    description: >
+      Bei einer unzumutbaren Härte kann die Ortspolizeibehörde Ausnahmen
+      zulassen, wenn keine öffentlichen Interessen entgegenstehen.
+    synonyms: [Ausnahmegenehmigung, Sondergenehmigung, Härtefall]
+
+# ---------------------------------------------------------------------------
+types:
+  # Die Schreibweisen sind ein Entwurf und fachlich zu prüfen.
+  anliegen:
+    type: enum
+    values:
+      - haus_und_gartenarbeit
+      - bolzplatz
+      - hund_anleinen
+      - abfall
+      - fuettern
+      - fahrzeug_abspritzen
+      - spielplatz_konsum
+      - feuer
+      - plakatieren
+      - naechtigen
+      - hausnummer
+      - gefaehrliches_tier
+      - musik
+      - tierlaute
+      - gaststaettenlaerm
+      - geruch
+    match_text:
+      unmatched: ask_again
+      other: Etwas anderes
+      synonyms:
+        haus_und_gartenarbeit: [Bohren und andere Haus- und Gartenarbeiten, bohren, Bohrmaschine,
+          hämmern, sägen, schleifen, Holz spalten, Holz hacken, Teppich klopfen, Teppiche klopfen,
+          Rasen mähen, Rasenmäher, Laubbläser, Hecke schneiden, Hausarbeit, Gartenarbeit,
+          Gartenarbeiten, heimwerken, renovieren, handwerken]
+        bolzplatz: [Spielplatz oder Bolzplatz benutzen, Bolzplatz, Bolzplätze, bolzen, kicken,
+          Spielplatz benutzen]
+        hund_anleinen: [Hund anleinen, anleinen, Leine, Leinenpflicht, Leinenzwang, angeleint,
+          unangeleint, freilaufen, frei laufen lassen, Hund auf den Spielplatz,
+          Hund auf dem Spielplatz, Hund mit auf den Spielplatz, Hund mitnehmen]
+        abfall: [Abfall wegwerfen, Müll wegwerfen, wegwerfen, wegwerfe, weggeworfen, weggeworfene,
+          weggeworfener, weggeworfenes, weggeschmissen, Müll, Abfall, Kippe, Kippen, Zigarettenkippe,
+          Zigarettenkippen, Hundehaufen, Hundekot, Hundekacke]
+        fuettern: [Tauben oder Enten füttern, Enten füttern, Tauben füttern, Enten, Tauben]
+        fahrzeug_abspritzen: [Auto abspritzen, Fahrzeug abspritzen, Auto waschen, Autowäsche,
+          Motorrad waschen, Fahrzeug waschen, waschen, abspritzen]
+        spielplatz_konsum: [Rauchen oder Alkohol auf dem Spielplatz, rauchen, Alkohol, Alkohol trinken,
+          Bier trinken]
+        feuer: [Feuer machen oder grillen, grillen, Grill, Grillfeuer, Lagerfeuer, Feuer machen]
+        plakatieren: [Plakate aufhängen, plakatieren, Plakat, Plakate, Plakat aufhängen, Graffiti]
+        naechtigen: [Im Freien übernachten, übernachten, nächtigen, im Freien schlafen, schlafen, zelten]
+        hausnummer: [Hausnummer anbringen, Hausnummer, Hausnummern, Hausnummernschild]
+        gefaehrliches_tier: [Gefährliches Tier halten, Giftschlange, Giftschlangen, Riesenschlange,
+          Raubtier, Raubtiere, Schlange halten, gefährliche Tiere halten]
+        musik: [Laute Musik, Musik, Musikinstrument, Lautsprecher, Klavier üben, Schlagzeug]
+        tierlaute: [Hundegebell, bellt, bellen, bellender Hund, krähender Hahn, Gebell]
+        gaststaettenlaerm: [Lärm aus einer Gaststätte, Gaststätte, Kneipe, Kneipenlärm, Gaststättenlärm]
+        geruch: [Gestank, stinkt, Geruchsbelästigung, übler Geruch]
+
+  tag:
+    type: enum
+    values: [werktag, sonntag, feiertag]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        werktag: [Montag bis Samstag, Werktag, werktags, Montag, Dienstag, Mittwoch, Donnerstag,
+          Freitag, Samstag, Sonnabend]
+        sonntag: [Sonntag]
+        feiertag: [Feiertag, an einem Feiertag, Feiertage, Neujahr, Karfreitag, Ostermontag, Tag der Arbeit,
+          Christi Himmelfahrt, Himmelfahrt, Pfingstmontag, Fronleichnam, Tag der Deutschen Einheit,
+          Allerheiligen, Weihnachten, Weihnachtstag, Weihnachtsfeiertag]
+
+  ort_des_hundes:
+    type: enum
+    values: [strasse_im_ort, gruenanlage, spielplatz, ausserhalb]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        strasse_im_ort: [Straße oder Gehweg im Ort, Straße, Gehweg, auf der Straße, auf dem Gehweg,
+          Innenstadt, in der Stadt, im Ort, Fußgängerzone, Marktplatz, Wohngebiet]
+        gruenanlage: [Park oder Grünanlage, Park, Grünanlage, Stadtgarten, Friedhof, Kurpark]
+        spielplatz: [Spielplatz oder Liegewiese, Spielplatz, Kinderspielplatz, Liegewiese]
+        ausserhalb: [Außerhalb des Ortes, Wald, Feld, Feldweg, im Wald, auf dem Feld, Waldweg]
+
+  gegenstand:
+    type: enum
+    values:
+      - aschenbecherinhalt
+      - dose
+      - flasche
+      - hundehaufen
+      - kaugummi
+      - lebensmittelreste
+      - papier
+      - pappteller_oder_becher
+      - verpackung_oder_tuete
+      - kippe
+      - zigarettenschachtel
+      - sonstiges
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        aschenbecherinhalt: [Inhalt eines Aschenbechers, Aschenbecher, Aschenbecherinhalt]
+        dose: [Dose, Dosen, Getränkedose, Bierdose]
+        flasche: [Flasche, Flaschen, Glasflasche, Bierflasche]
+        hundehaufen: [Hundehaufen, Hundekot, Hundekacke]
+        kaugummi: [Kaugummi, Kaugummis]
+        lebensmittelreste: [Obst- und Lebensmittelreste, Obst, Essensreste, Lebensmittelreste, Bananenschale, Apfelbutzen]
+        papier: [Papier oder Papiertaschentuch, Papier, Papiertaschentuch, Taschentuch, Zeitung]
+        pappteller_oder_becher: [Pappteller oder Pappbecher, Pappteller, Pappbecher, Kaffeebecher, Becher]
+        verpackung_oder_tuete: [Verpackung oder Tüte, Verpackung, Verpackungen, Tüte, Tüten, Plastiktüte]
+        kippe: [Zigarettenkippe, Zigarettenkippen, Kippe, Kippen, Zigarette, Zigarrenkippe]
+        zigarettenschachtel: [Zigarettenschachtel, Zigarettenpackung]
+        sonstiges: [Anderer Gegenstand, Sperrmüll, Möbel, Matratze, Reifen, Bauschutt, Hausmüll]
+
+  bewertung:
+    type: enum
+    values: [erlaubt, verboten, erlaubnis_noetig, pflicht, einzelfall]
+
+# ---------------------------------------------------------------------------
+inputs:
+  anliegen:
+    type: anliegen
+    origin: register
+    channel: [citizen, caseworker]
+    question: Worum geht es?
+    example: Bohren
+    synonyms: [Thema, Verbot, Erlaubnis]
+    from_text:
+      statement: "Es geht um: {}."
+      several_wordings: true
+  tag:
+    type: tag
+    origin: register
+    channel: [citizen, caseworker]
+    question: An welchem Wochentag? Sagen Sie bitte dazu, wenn es ein Feiertag ist.
+    example: Samstag
+    synonyms: [Wochentag, Sonntag, Feiertag]
+    from_text:
+      statement: "Tag: {}."
+      several_wordings: true
+  uhrzeit:
+    type: time
+    origin: register
+    channel: [citizen, caseworker]
+    question: Um wie viel Uhr?
+    example: "19:00"
+    synonyms: [Uhr, Zeit]
+    from_text:
+      statement: "Uhrzeit: {}."
+  nur_fuer_kinder:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Ist es ein Kinderspielplatz, der nur für Kinder unter 14 Jahren freigegeben ist?
+    example: false
+    synonyms: [Kinderspielplatz]
+  nahe_an_wohnungen:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Ist der Platz weniger als 50 Meter von Wohnhäusern entfernt?
+    example: true
+    synonyms: [Abstand, Entfernung]
+  ort_des_hundes:
+    type: ort_des_hundes
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wo sind Sie mit dem Hund unterwegs?
+    example: Park
+    synonyms: [Ort, Platz]
+    from_text:
+      statement: "Ort: {}."
+      several_wordings: true
+  gegenstand:
+    type: gegenstand
+    origin: register
+    channel: [citizen, caseworker]
+    question: Was wurde weggeworfen oder liegen gelassen?
+    example: Zigarettenkippe
+    synonyms: [Müll, Abfall]
+    from_text:
+      statement: "Weggeworfen oder liegen gelassen: {}."
+      several_wordings: true
+
+parameters:
+  arbeiten_ab:         { type: time, value: "07:00", legal_ref: § 5 Abs. 1 }
+  arbeiten_bis:        { type: time, value: "20:00", legal_ref: § 5 Abs. 1 }
+  platz_offen_ab:      { type: time, value: "08:00", legal_ref: § 4 Abs. 1 }
+  platz_offen_bis:     { type: time, value: "20:00", legal_ref: § 4 Abs. 1 }
+  geldbusse_mindestens: { type: amount, value: 5, legal_ref: § 19 Abs. 3 }
+  geldbusse_hoechstens: { type: amount, value: 1000, legal_ref: § 19 Abs. 3 }
+  geldbusse_fahrlaessig: { type: amount, value: 500, legal_ref: § 19 Abs. 3 }
+
+tables:
+  verwarnungsgeld_je_gegenstand:
+    legal_ref: „Verwarngeldkatalog“ Abs. 1
+    result: amount
+    axes:
+      - name: gegenstand
+        type: gegenstand
+        match: exact
+        keys: [aschenbecherinhalt, dose, flasche, hundehaufen, kaugummi, lebensmittelreste, papier,
+          pappteller_oder_becher, verpackung_oder_tuete, kippe, zigarettenschachtel]
+    cells: [30, 20, 30, 35, 30, 20, 10, 10, 25, 30, 30]
+
+# ---------------------------------------------------------------------------
+rules:
+  arbeiten_erlaubt:
+    legal_ref: § 5 Abs. 1
+    type: bool
+    when:
+      all:
+        - tag = "werktag"
+        - uhrzeit >= arbeiten_ab
+        - uhrzeit < arbeiten_bis
+
+  platz_offen:
+    legal_ref: § 4 Abs. 1
+    type: bool
+    when:
+      any:
+        - nur_fuer_kinder
+        - not nahe_an_wohnungen
+        - all:
+            - uhrzeit >= platz_offen_ab
+            - uhrzeit < platz_offen_bis
+
+  bewertung:
+    legal_ref: § 4 Abs. 1, § 5 Abs. 1, § 7, § 7a, § 10 Abs. 2, 3, § 12, § 14 Abs. 1, § 15 Abs. 1 Nr. 1, § 16 Abs. 1 Nr. 4, 6, § 16 Abs. 1a, § 17
+    type: bewertung
+    value: >
+      if(anliegen = "haus_und_gartenarbeit", if(arbeiten_erlaubt, "erlaubt", "verboten"),
+      if(anliegen = "bolzplatz", if(platz_offen, "erlaubt", "verboten"),
+      if(anliegen = "hund_anleinen", if(ort_des_hundes = "spielplatz", "verboten",
+      if(ort_des_hundes = "ausserhalb", "erlaubt", "pflicht")),
+      if(anliegen = "plakatieren", "erlaubnis_noetig",
+      if(anliegen = "hausnummer" or anliegen = "gefaehrliches_tier", "pflicht",
+      if(anliegen = "musik" or anliegen = "tierlaute" or anliegen = "gaststaettenlaerm" or anliegen = "geruch",
+      "einzelfall", "verboten"))))))
+
+  # Im Katalog steht der Betrag nur für die genannten Gegenstände.
+  im_katalog:
+    legal_ref: „Verwarngeldkatalog“ Abs. 1
+    type: bool
+    value: anliegen = "abfall" and gegenstand != "sonstiges"
+
+  verwarnungsgeld:
+    legal_ref: „Verwarngeldkatalog“ Abs. 1
+    type: amount
+    value: lookup(verwarnungsgeld_je_gegenstand, gegenstand)
+
+outputs:
+  result:
+    - bewertung
+  answer_template:
+    - applies_when: anliegen = "haus_und_gartenarbeit" and arbeiten_erlaubt
+      text: >
+        Um {uhrzeit} an einem Werktag sind störende Haus- und Gartenarbeiten
+        wie Bohren nach dieser Verordnung erlaubt. Das gilt montags bis
+        samstags von 7 bis 20 Uhr. Für laute
+        Geräte und Maschinen gelten zusätzlich die Vorschriften des
+        Immissionsschutzes.
+    - applies_when: anliegen = "haus_und_gartenarbeit" and not arbeiten_erlaubt
+      text: >
+        Dann sind störende Haus- und Gartenarbeiten wie Bohren verboten.
+        Erlaubt sind sie nur montags bis samstags von 7 bis 20 Uhr, nicht an Sonn- und Feiertagen.
+    - applies_when: anliegen = "bolzplatz" and nur_fuer_kinder
+      text: >
+        Für Kinderspielplätze gilt nach dieser Verordnung keine Ruhezeit. Freigegebene Zeiten auf einem Schild gehen vor.
+    - applies_when: anliegen = "bolzplatz" and not nur_fuer_kinder and not nahe_an_wohnungen
+      text: >
+        Für diesen Platz gilt nach dieser Verordnung keine Ruhezeit, weil er mindestens 50 Meter von Wohnhäusern entfernt ist. Freigegebene Zeiten auf einem Schild gehen vor.
+    - applies_when: anliegen = "bolzplatz" and not nur_fuer_kinder and nahe_an_wohnungen and platz_offen
+      text: >
+        Um {uhrzeit} darf der Platz benutzt werden. Verboten ist es von 20 bis 8 Uhr, weil er weniger als 50 Meter von Wohnhäusern entfernt ist.
+    - applies_when: anliegen = "bolzplatz" and not platz_offen
+      text: >
+        Um {uhrzeit} darf der Platz nicht benutzt werden. Verboten ist es von 20 bis 8 Uhr, weil er weniger als 50 Meter von Wohnhäusern entfernt ist.
+    - applies_when: anliegen = "hund_anleinen" and ort_des_hundes = "strasse_im_ort"
+      text: >
+        Ja, der Hund muss an die Leine. Das gilt innerorts auf öffentlichen Straßen und Gehwegen.
+    - applies_when: anliegen = "hund_anleinen" and ort_des_hundes = "gruenanlage"
+      text: >
+        Ja, der Hund muss in Parks und Grünanlagen an die Leine. Ausgenommen sind Hunde, die blinde oder sehbehinderte Menschen führen. Auf Spielplätze und Liegewiesen dürfen Hunde nicht mitgenommen werden.
+    - applies_when: anliegen = "hund_anleinen" and ort_des_hundes = "spielplatz"
+      text: >
+        Auf Kinderspielplätze und Liegewiesen dürfen Hunde nicht mitgenommen werden, auch nicht an der Leine.
+    - applies_when: anliegen = "hund_anleinen" and ort_des_hundes = "ausserhalb"
+      text: >
+        Außerhalb des Ortes verlangt diese Verordnung keine Leine. Der Hund darf aber nur frei laufen, wenn jemand dabei ist, auf dessen Zuruf er hört. Für Wald und Naturschutzgebiete können eigene Regeln gelten.
+    - applies_when: anliegen = "abfall" and im_katalog
+      text: >
+        Das ist verboten. Das Verwarnungsgeld beträgt {verwarnungsgeld} Euro. In Einzelfällen kann die Behörde stattdessen eine höhere Geldbuße festsetzen.
+    - applies_when: anliegen = "abfall" and not im_katalog
+      text: >
+        Das ist verboten. Einen festen Betrag gibt es dafür nicht. Möglich ist eine Geldbuße bis 1.000 Euro, über die Höhe entscheidet die Behörde. Für größere Mengen Abfall gelten weitere Gesetze.
+    - applies_when: anliegen = "fuettern"
+      text: >
+        Tauben und Enten dürfen auf öffentlichen Straßen und Gehwegen und in Grün- und Erholungsanlagen nicht gefüttert werden.
+    - applies_when: anliegen = "fahrzeug_abspritzen"
+      text: >
+        Auf öffentlichen Straßen ist es verboten, Fahrzeuge abzuspritzen. Für das eigene Grundstück sagt diese Verordnung nichts, dort können Vorschriften zum Gewässerschutz gelten.
+    - applies_when: anliegen = "spielplatz_konsum"
+      text: >
+        Auf öffentlichen Spielplätzen sind Rauchen und Alkohol verboten. Die Stadt kann auf Antrag Ausnahmen zulassen.
+    - applies_when: anliegen = "feuer"
+      text: >
+        In Grün- und Erholungsanlagen darf man nur an zugelassenen Feuerstellen Feuer machen, sonst ist es verboten.
+    - applies_when: anliegen = "plakatieren"
+      text: >
+        Außerhalb der zugelassenen Plakatträger braucht man für Plakate an Straßen, Gehwegen und Grünanlagen eine Erlaubnis der Ortspolizeibehörde. Dasselbe gilt für das Beschriften und Bemalen von Flächen.
+    - applies_when: anliegen = "naechtigen"
+      text: >
+        Auf öffentlichen Straßen und Gehwegen und in Grün- und Erholungsanlagen ist das Übernachten verboten.
+    - applies_when: anliegen = "hausnummer"
+      text: >
+        Die Hausnummer muss spätestens am Tag des Einzugs angebracht sein, in arabischen Ziffern und von der Straße aus gut lesbar. Sie gehört höchstens 3 Meter hoch an die Straßenseite, direkt über oder neben den Eingang. Liegt der Eingang nicht an der Straße, gehört sie an die Gebäudeecke, die dem Zugang am nächsten ist.
+    - applies_when: anliegen = "gefaehrliches_tier"
+      text: >
+        Wer ein Raubtier, eine Gift- oder Riesenschlange oder ein ähnlich gefährliches Tier hält, muss das sofort der Ortspolizeibehörde anzeigen.
+    - applies_when: anliegen = "musik"
+      text: >
+        Musik und Lautsprecher sind verboten, wenn sie andere erheblich belästigen, besonders bei offenem Fenster oder im Freien. Feste Uhrzeiten nennt die Verordnung dafür nicht. Ob die Belästigung erheblich ist, beurteilt die Ortspolizeibehörde im Einzelfall.
+    - applies_when: anliegen = "tierlaute"
+      text: >
+        Tiere müssen so gehalten werden, dass anhaltende Laute niemanden mehr stören als unvermeidbar. Ob das der Fall ist, beurteilt die Ortspolizeibehörde im Einzelfall.
+    - applies_when: anliegen = "gaststaettenlaerm"
+      text: >
+        Aus Gaststätten darf kein Lärm nach außen dringen, der andere erheblich belästigt. Ob das der Fall ist, beurteilt die Ortspolizeibehörde im Einzelfall.
+    - applies_when: anliegen = "geruch"
+      text: >
+        Übel riechende Stoffe dürfen in der Nähe von Wohnhäusern nicht gelagert, verarbeitet oder befördert werden, wenn sie andere erheblich belästigen oder ihrer Gesundheit schaden. Ob das der Fall ist, beurteilt die Ortspolizeibehörde im Einzelfall.
+    - text: >
+        Das ist eine unverbindliche Auskunft zur Polizeiverordnung. Andere
+        Vorschriften können mehr verlangen.
+
+explanation:
+  - legal_ref: § 5 Abs. 1
+    applies_when: anliegen = "haus_und_gartenarbeit" and tag != "werktag"
+    text: Störende Haus- und Gartenarbeiten sind nur an Werktagen erlaubt.
+  - legal_ref: § 5 Abs. 1
+    applies_when: anliegen = "haus_und_gartenarbeit" and tag = "werktag"
+    text: Störende Haus- und Gartenarbeiten sind an Werktagen von {arbeiten_ab} bis {arbeiten_bis} erlaubt. Gefragt ist {uhrzeit}.
+  - legal_ref: § 5 Abs. 2
+    applies_when: anliegen = "haus_und_gartenarbeit"
+    text: Für laute Geräte gilt zusätzlich die Geräte- und Maschinenlärmschutzverordnung (32. BImSchV).
+  - legal_ref: § 4 Abs. 1
+    applies_when: anliegen = "bolzplatz"
+    text: Spiel- und Bolzplätze unter 50 Metern Abstand zu Wohnungen dürfen von {platz_offen_bis} bis {platz_offen_ab} nicht benutzt werden. Kinderspielplätze sind ausgenommen.
+  - legal_ref: § 10 Abs. 3
+    applies_when: anliegen = "hund_anleinen" and ort_des_hundes = "strasse_im_ort"
+    text: Innerorts gilt auf öffentlichen Straßen und Gehwegen Leinenpflicht.
+  - legal_ref: § 10 Abs. 3
+    applies_when: anliegen = "hund_anleinen" and ort_des_hundes = "ausserhalb"
+    text: Sonst dürfen Hunde nur in Begleitung einer Person frei laufen, auf deren Zuruf sie hören.
+  - legal_ref: § 16 Abs. 1 Nr. 6
+    applies_when: anliegen = "hund_anleinen" and (ort_des_hundes = "gruenanlage" or ort_des_hundes = "spielplatz")
+    text: In Grünanlagen gilt Leinenpflicht, auf Kinderspielplätzen und Liegewiesen sind Hunde verboten.
+  - legal_ref: § 7a
+    applies_when: anliegen = "abfall"
+    text: Abfall darf nur in die dafür vorgesehenen Behälter.
+  - legal_ref: § 11
+    applies_when: anliegen = "abfall" and gegenstand = "hundehaufen"
+    text: Wer den Hund hält oder führt, muss den Haufen sofort beseitigen.
+  - legal_ref: „Verwarngeldkatalog“ Abs. 1
+    applies_when: im_katalog
+    text: Der Katalog der Stadt nennt dafür {verwarnungsgeld} Euro.
+  - legal_ref: § 12
+    applies_when: anliegen = "fuettern"
+    text: Das Füttern von Tauben und Enten ist auf Straßen, Gehwegen und in Grünanlagen untersagt.
+  - legal_ref: § 7
+    applies_when: anliegen = "fahrzeug_abspritzen"
+    text: Das Abspritzen von Fahrzeugen auf öffentlichen Straßen ist untersagt.
+  - legal_ref: § 16 Abs. 1a
+    applies_when: anliegen = "spielplatz_konsum"
+    text: Auf öffentlichen Spielplätzen sind Alkohol und Tabak untersagt.
+  - legal_ref: § 16 Abs. 1 Nr. 4
+    applies_when: anliegen = "feuer"
+    text: In Grünanlagen ist Feuer außerhalb zugelassener Feuerstellen untersagt.
+  - legal_ref: § 14 Abs. 1, 2
+    applies_when: anliegen = "plakatieren"
+    text: Die Erlaubnis ist zu erteilen, wenn keine öffentlichen Belange entgegenstehen, etwa das Orts- und Straßenbild.
+  - legal_ref: § 15 Abs. 1 Nr. 1
+    applies_when: anliegen = "naechtigen"
+    text: Das Nächtigen auf Straßen, Gehwegen und in Grünanlagen ist untersagt.
+  - legal_ref: § 17 Abs. 1, 2
+    applies_when: anliegen = "hausnummer"
+    text: Zeitpunkt, Lesbarkeit, Höhe und Platz der Hausnummer sind vorgeschrieben.
+  - legal_ref: § 17 Abs. 3
+    applies_when: anliegen = "hausnummer"
+    text: Im Einzelfall kann die Ortspolizeibehörde etwas anderes anordnen.
+  - legal_ref: § 10 Abs. 2
+    applies_when: anliegen = "gefaehrliches_tier"
+    text: Das Halten gefährlicher Tiere ist unverzüglich anzuzeigen.
+  - legal_ref: § 2 Abs. 1
+    applies_when: anliegen = "musik"
+    text: Geräte und Instrumente dürfen andere nicht erheblich belästigen.
+  - legal_ref: § 2 Abs. 2
+    applies_when: anliegen = "musik"
+    text: Das gilt nicht für Umzüge, Märkte und herkömmliche Bräuche.
+  - legal_ref: § 6
+    applies_when: anliegen = "tierlaute"
+    text: Niemand darf durch anhaltende Tierlaute mehr als unvermeidbar gestört werden.
+  - legal_ref: § 3
+    applies_when: anliegen = "gaststaettenlaerm"
+    text: Fenster und Türen sind zu schließen, wenn es nötig ist.
+  - legal_ref: § 13
+    applies_when: anliegen = "geruch"
+    text: Entscheidend ist, ob andere erheblich belästigt oder in ihrer Gesundheit geschädigt werden.
+  - legal_ref: § 19 Abs. 1, 3
+    applies_when: bewertung != "erlaubt"
+    text: Ein Verstoß kann mit {geldbusse_mindestens} bis {geldbusse_hoechstens} Euro geahndet werden, bei Fahrlässigkeit mit höchstens {geldbusse_fahrlaessig} Euro. Die Höhe legt die Behörde fest.
+  - legal_ref: § 18
+    applies_when: bewertung = "verboten" and anliegen != "abfall"
+    text: Bei einer unzumutbaren Härte kann die Ortspolizeibehörde eine Ausnahme zulassen.
+
+# ---------------------------------------------------------------------------
+human_decision:
+  fields: []
+  steps:
+    - Beurteilung, ob eine Belästigung erheblich ist (§§ 2, 3, 6, 13)
+    - Erlaubnis zum Plakatieren (§ 14 Abs. 2)
+    - Ausnahmen (§ 18, § 16 Abs. 1a)
+    - Verwarnungsgeld oder Geldbuße und ihre Höhe (§ 19 Abs. 3)
+
+open_questions:
+  - id: O1
+    legal_ref: § 5 Abs. 1
+    question: >
+      Gilt ein Feiertag, der auf Montag bis Samstag fällt, als Werktag? Die
+      Verordnung erläutert „werktags“ nur mit „Montag – Samstag“.
+    affects: [arbeiten_erlaubt]
+    applies_when: anliegen = "haus_und_gartenarbeit" and tag = "feiertag"
+    assumption: Ein Feiertag gilt nicht als Werktag.
+  - id: O2
+    legal_ref: § 16 Abs. 1 Nr. 4
+    question: Zählt Grillen als „Feuer anmachen“? Die Verordnung nennt das Grillen nicht.
+    affects: [bewertung]
+    applies_when: anliegen = "feuer"
+    assumption: Auch Grillen zählt als Feuermachen.
+  - id: O3
+    legal_ref: § 11, „Verwarngeldkatalog“ Abs. 3
+    question: >
+      Wo ist ein Hundehaufen verboten? § 11 spricht von „Gehwegen in Grün- und
+      Erholungsanlagen“, dort fehlt wohl ein Komma. Außerdem stützt der Katalog
+      Geldbußen auf § 10 Abs. 2, gemeint ist wohl § 19 Abs. 3.
+    affects: [verwarnungsgeld]
+    applies_when: anliegen = "abfall" and gegenstand = "hundehaufen"
+    assumption: Das Verbot gilt auf allen Gehwegen und in Grün- und Erholungsanlagen.
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: O01
+    title: Bohren am Samstag um 19 Uhr, im Wortlaut
+    channel: citizen
+    inputs: { anliegen: bohren, tag: Samstag, uhrzeit: "19:00" }
+    expected: { status: computed, bewertung: erlaubt }
+  - id: O02
+    title: Bohren um 20 Uhr, das Ende zählt nicht mehr
+    inputs: { anliegen: haus_und_gartenarbeit, tag: werktag, uhrzeit: "20:00" }
+    expected: { status: computed, bewertung: verboten }
+  - id: O03
+    title: Bohren um 7 Uhr
+    inputs: { anliegen: haus_und_gartenarbeit, tag: werktag, uhrzeit: "07:00" }
+    expected: { status: computed, bewertung: erlaubt }
+  - id: O04
+    title: Bohren vor 7 Uhr
+    inputs: { anliegen: haus_und_gartenarbeit, tag: werktag, uhrzeit: "06:59" }
+    expected: { status: computed, bewertung: verboten }
+  - id: O05
+    title: Rasenmähen am Sonntag, die Uhrzeit ist egal
+    channel: citizen
+    inputs: { anliegen: Rasen mähen, tag: Sonntag }
+    expected: { status: computed, bewertung: verboten }
+  - id: O06
+    title: Feiertag
+    inputs: { anliegen: haus_und_gartenarbeit, tag: feiertag }
+    expected: { status: computed, bewertung: verboten }
+  - id: O07
+    title: Bolzplatz abends
+    channel: citizen
+    inputs: { anliegen: Bolzplatz, nur_fuer_kinder: false, nahe_an_wohnungen: true, uhrzeit: "20:30" }
+    expected: { status: computed, bewertung: verboten }
+  - id: O08
+    title: Bolzplatz um 8 Uhr
+    inputs: { anliegen: bolzplatz, nur_fuer_kinder: false, nahe_an_wohnungen: true, uhrzeit: "08:00" }
+    expected: { status: computed, bewertung: erlaubt }
+  - id: O09
+    title: Bolzplatz weit weg von Wohnungen
+    inputs: { anliegen: bolzplatz, nur_fuer_kinder: false, nahe_an_wohnungen: false }
+    expected: { status: computed, bewertung: erlaubt }
+  - id: O10
+    title: Kinderspielplatz
+    inputs: { anliegen: bolzplatz, nur_fuer_kinder: true }
+    expected: { status: computed, bewertung: erlaubt }
+  - id: O11
+    title: Hund im Park, im Wortlaut
+    channel: citizen
+    inputs: { anliegen: Leine, ort_des_hundes: Park }
+    expected: { status: computed, bewertung: pflicht }
+  - id: O12
+    title: Hund auf dem Spielplatz
+    inputs: { anliegen: hund_anleinen, ort_des_hundes: spielplatz }
+    expected: { status: computed, bewertung: verboten }
+  - id: O13
+    title: Hund im Wald
+    inputs: { anliegen: hund_anleinen, ort_des_hundes: ausserhalb }
+    expected: { status: computed, bewertung: erlaubt }
+  - id: O14
+    title: Weggeworfene Kippe, im Wortlaut
+    channel: citizen
+    inputs: { anliegen: Kippe, gegenstand: Kippe }
+    expected: { status: computed, bewertung: verboten, im_katalog: true, verwarnungsgeld: 30 }
+  - id: O15
+    title: Hundehaufen
+    inputs: { anliegen: abfall, gegenstand: hundehaufen }
+    expected: { status: computed, verwarnungsgeld: 35 }
+  - id: O16
+    title: Sperrmüll steht nicht im Katalog
+    inputs: { anliegen: abfall, gegenstand: sonstiges }
+    expected: { status: computed, bewertung: verboten, im_katalog: false }
+  - id: O17
+    title: Enten füttern
+    inputs: { anliegen: fuettern }
+    expected: { status: computed, bewertung: verboten }
+  - id: O18
+    title: Plakat
+    inputs: { anliegen: plakatieren }
+    expected: { status: computed, bewertung: erlaubnis_noetig }
+  - id: O19
+    title: Hausnummer
+    inputs: { anliegen: hausnummer }
+    expected: { status: computed, bewertung: pflicht }
+  - id: O20
+    title: Laute Musik ist eine Wertung
+    inputs: { anliegen: musik }
+    expected: { status: computed, bewertung: einzelfall }
+  - id: O21
+    title: Die Uhrzeit fehlt
+    inputs: { anliegen: haus_und_gartenarbeit, tag: werktag }
+    expected: { status: inputs_missing, field: uhrzeit }

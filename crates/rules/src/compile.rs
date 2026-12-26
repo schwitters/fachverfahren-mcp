@@ -10,12 +10,13 @@ use crate::from_model;
 use crate::input::Input;
 use crate::law_text::LawText;
 use crate::ruleset::{
-    Deadline, DeadlineTime, Header, OpenQuestion, Outputs, Parameter, Rule, RuleType, Ruleset,
-    Step, StepPart, Term,
+    AnswerText, Deadline, DeadlineTime, Header, OpenQuestion, Outputs, Parameter, Rule, RuleType,
+    Ruleset, Step, StepPart, Term,
 };
 use crate::scope::{NameKind, Scope};
 use crate::source::{
-    Condition, DeadlineSpec, HeaderSpec, Origin, QuestionSpec, RuleSpec, Source, StepSpec,
+    AnswerSpec, Condition, DeadlineSpec, HeaderSpec, Origin, QuestionSpec, RuleSpec, Source,
+    StepSpec,
 };
 use crate::table::Table;
 use crate::template::{self, Segment};
@@ -246,6 +247,23 @@ fn terms(source: &Source) -> Vec<Term> {
             synonyms: spec.synonyms.clone(),
         })
         .collect()
+}
+
+/// Whether an answer can show the value of this name.
+fn has_single_value(
+    name: &str,
+    source: &Source,
+    rules: &BTreeMap<String, Rule>,
+    inputs: &[Input],
+) -> bool {
+    let single_input = inputs
+        .iter()
+        .any(|input| matches!(input, Input::Field(field) if field.name == name));
+    let is_list = rules
+        .get(name)
+        .is_some_and(|rule| matches!(rule.result, RuleType::Months));
+    let rule = source.rules.get(name);
+    single_input || rule.is_some_and(|rule| rule.for_each.is_none()) && !is_list
 }
 
 fn require_text(location: &str, text: &str, problems: &mut Problems) {
@@ -567,34 +585,58 @@ impl Compiler<'_> {
                 }
             }
         }
-        let location = "outputs.answer_template";
-        let template = self
-            .problems
-            .check(location, template::parse(&spec.answer_template))?;
-        for segment in &template {
-            let Segment::Placeholder(name) = segment else {
-                continue;
-            };
-            let single_input = inputs
-                .iter()
-                .any(|input| matches!(input, Input::Field(field) if field.name == *name));
-            let single_rule = source
-                .rules
-                .get(name)
-                .is_some_and(|rule| rule.for_each.is_none())
-                && !rules
-                    .get(name)
-                    .is_some_and(|rule| matches!(rule.result, RuleType::Months));
-            if !single_input && !single_rule {
-                let message = format!("`{name}` is not an input or rule with a single value");
-                self.problems.add(location, message);
-            }
-        }
+        let answer_template = self.answer_template(source, rules, inputs)?;
         Some(Outputs {
             result: spec.result.clone(),
             derived: spec.derived.clone(),
-            answer_template: template,
+            answer_template,
         })
+    }
+
+    fn answer_template(
+        &mut self,
+        source: &Source,
+        rules: &BTreeMap<String, Rule>,
+        inputs: &[Input],
+    ) -> Option<Vec<AnswerText>> {
+        const LOCATION: &str = "outputs.answer_template";
+        let parts = match &source.outputs.answer_template {
+            AnswerSpec::Text(text) => vec![(LOCATION.to_owned(), text, None)],
+            AnswerSpec::Parts(parts) => {
+                if parts.is_empty() {
+                    self.problems.add(LOCATION, "must not be empty");
+                }
+                let placed = parts.iter().enumerate().map(|(index, part)| {
+                    let place = format!("{LOCATION}[{index}]");
+                    (place, &part.text, part.applies_when.as_ref())
+                });
+                placed.collect()
+            }
+        };
+        let mut compiled = Vec::new();
+        for (location, text, condition) in parts {
+            let segments = self.problems.check(&location, template::parse(text))?;
+            for segment in &segments {
+                if let Segment::Placeholder(name) = segment
+                    && !has_single_value(name, source, rules, inputs)
+                {
+                    let message = format!("`{name}` is not an input or rule with a single value");
+                    self.problems.add(&location, message);
+                }
+            }
+            let applies_when = match condition {
+                Some(text) => {
+                    let place = format!("{location}.applies_when");
+                    Some(self.expression(text, None, Some(&Type::Bool), &place)?)
+                }
+                None => None,
+            };
+            compiled.push(AnswerText {
+                applies_when,
+                segments,
+            });
+        }
+        Some(compiled)
     }
 
     fn explanation(&mut self, source: &Source) -> Vec<Step> {
@@ -716,9 +758,13 @@ impl Compiler<'_> {
         let expression = self.expression(text, None, None, &place)?;
         let is_duration = match expression.result_type() {
             Type::Quantity(unit) => unit.as_date_unit().is_some(),
-            Type::Bool | Type::Text | Type::Date | Type::Enum(_) | Type::Months | Type::List => {
-                false
-            }
+            Type::Bool
+            | Type::Text
+            | Type::Date
+            | Type::Time
+            | Type::Enum(_)
+            | Type::Months
+            | Type::List => false,
         };
         if !is_duration {
             self.problems

@@ -1,7 +1,7 @@
 //! German rendering of values for answers to citizens.
 
 use chrono::{Datelike, NaiveDate};
-use fachverfahren_expr::{BaseUnit, Unit, Value, dates};
+use fachverfahren_expr::{BaseUnit, Unit, Value, dates, times};
 use rust_decimal::{Decimal, RoundingStrategy};
 
 use crate::period::Period;
@@ -33,6 +33,8 @@ pub(crate) fn value(value: &Value) -> String {
         Value::Bool(false) => "nein".to_owned(),
         Value::Text(text) => text.clone(),
         Value::Date(day) => date(*day),
+        // Two digits, so that nobody takes `08:00 Uhr` for the evening.
+        Value::Time(time) => format!("{} Uhr", times::written(*time)),
         Value::Quantity(number, unit) => quantity(*number, unit),
         Value::Months(year) => format!("die Monate des Jahres {year}"),
     }
@@ -43,9 +45,11 @@ pub(crate) fn readable(value: &Value) -> Option<String> {
     match value {
         Value::Text(_) => None,
         Value::Quantity(_, unit) if unit.is_none() => Some(bare_value(value)),
-        Value::Bool(_) | Value::Date(_) | Value::Quantity(..) | Value::Months(_) => {
-            Some(self::value(value))
-        }
+        Value::Bool(_)
+        | Value::Date(_)
+        | Value::Time(_)
+        | Value::Quantity(..)
+        | Value::Months(_) => Some(self::value(value)),
     }
 }
 
@@ -75,6 +79,10 @@ pub(crate) fn annual_day(month: u32, day: u32) -> String {
 
 /// A stored input as people write it.
 pub(crate) fn plain(value: &serde_json::Value) -> String {
+    let time = value.as_str().and_then(times::parse);
+    if let Some(time) = time {
+        return self::value(&Value::Time(time));
+    }
     match value.as_str() {
         Some(text) => match (dates::parse_iso(text), Period::parse(text)) {
             (Some(day), _) => date(day),

@@ -5,7 +5,7 @@ use fachverfahren_expr::{Element, EvalError, ExprError, Value, dates};
 use rust_decimal::prelude::ToPrimitive;
 
 use crate::evaluate::{Evaluation, RuleValue, known};
-use crate::ruleset::{Deadline, DeadlineTime, Rule, Step, StepPart};
+use crate::ruleset::{AnswerText, Deadline, DeadlineTime, Rule, Step, StepPart};
 use crate::template::Segment;
 
 /// A complete result.
@@ -169,15 +169,26 @@ impl<'a> Evaluation<'a> {
         })
     }
 
-    fn answer(&mut self, template: &[Segment]) -> Result<Vec<AnswerPart>, EvalError> {
+    fn answer(&mut self, template: &[AnswerText]) -> Result<Vec<AnswerPart>, EvalError> {
         use fachverfahren_expr::Context;
-        template
-            .iter()
-            .map(|segment| match segment {
-                Segment::Text(text) => Ok(AnswerPart::Text(text.clone())),
-                Segment::Placeholder(name) => self.value(name, &[]).map(AnswerPart::Value),
-            })
-            .collect()
+        let mut answer = Vec::new();
+        for part in template {
+            if let Some(condition) = &part.applies_when
+                && condition.evaluate_in(self, None)? != Value::Bool(true)
+            {
+                continue;
+            }
+            if !answer.is_empty() {
+                answer.push(AnswerPart::Text(" ".to_owned()));
+            }
+            for segment in &part.segments {
+                answer.push(match segment {
+                    Segment::Text(text) => AnswerPart::Text(text.clone()),
+                    Segment::Placeholder(name) => AnswerPart::Value(self.value(name, &[])?),
+                });
+            }
+        }
+        Ok(answer)
     }
 
     /// The positions a rule or deadline applies to: one per list element, or

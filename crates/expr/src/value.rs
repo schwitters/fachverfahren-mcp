@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, NaiveTime};
 use rust_decimal::Decimal;
 
 use crate::unit::Unit;
@@ -17,6 +17,8 @@ pub enum Value {
     Text(String),
     /// A calendar day.
     Date(NaiveDate),
+    /// A time of day.
+    Time(NaiveTime),
     /// A decimal number with its unit; plain numbers have the empty unit.
     Quantity(Decimal, Unit),
     /// The twelve months of a year, as a list.
@@ -37,6 +39,7 @@ impl Value {
             Self::Bool(_) => Type::Bool,
             Self::Text(_) => Type::Text,
             Self::Date(_) => Type::Date,
+            Self::Time(_) => Type::Time,
             Self::Quantity(_, unit) => Type::Quantity(unit.clone()),
             Self::Months(_) => Type::Months,
         }
@@ -52,6 +55,8 @@ pub enum Type {
     Text,
     /// A calendar day.
     Date,
+    /// A time of day.
+    Time,
     /// One of a fixed set of texts.
     Enum(Arc<[String]>),
     /// A decimal number with this unit; plain numbers have the empty unit.
@@ -76,6 +81,7 @@ impl fmt::Display for Type {
             Self::Bool => f.write_str("bool"),
             Self::Text => f.write_str("text"),
             Self::Date => f.write_str("date"),
+            Self::Time => f.write_str("time"),
             Self::Enum(values) => write!(f, "one of {}", values.join(", ")),
             Self::Months => f.write_str("months of a year"),
             Self::List => f.write_str("list"),

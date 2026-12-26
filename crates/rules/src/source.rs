@@ -426,7 +426,22 @@ pub(crate) struct OutputSpec {
     pub(crate) result: Vec<String>,
     #[serde(default)]
     pub(crate) derived: Vec<String>,
-    pub(crate) answer_template: String,
+    pub(crate) answer_template: AnswerSpec,
+}
+
+/// One text, or several of which each may depend on a condition.
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
+pub(crate) enum AnswerSpec {
+    Text(String),
+    Parts(Vec<AnswerPartSpec>),
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct AnswerPartSpec {
+    pub(crate) text: String,
+    pub(crate) applies_when: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]

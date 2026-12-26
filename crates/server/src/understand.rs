@@ -7,12 +7,14 @@
 use std::ops::Range;
 
 use chrono::NaiveDate;
+use fachverfahren_expr::times;
 use fachverfahren_rules::{
     Channel, Field, FieldType, FromText, Input, ListInput, MatchText, Ruleset, comparable_text,
 };
 use serde_json::{Map, Value, json};
 
 use crate::case_inputs::{CaseInputs, item_path};
+use crate::clock;
 use crate::field_value;
 use crate::period::{self, Period, Time};
 use crate::wording;
@@ -156,6 +158,7 @@ fn worded(field: &Field) -> Option<(&MatchText, &FromText)> {
         FieldType::Enum(one) => Some((one.match_text.as_ref()?, field.from_text.as_ref()?)),
         FieldType::Bool
         | FieldType::Date { .. }
+        | FieldType::Time
         | FieldType::Quantity { .. }
         | FieldType::Text { .. } => None,
     }
@@ -278,6 +281,12 @@ impl<'a> Text<'a> {
                 let is_cue = |index: usize| self.is_cue(from_text, index);
                 let number = self.number(from_text, false, &is_cue, &is_fit)?;
                 Some(json!(number))
+            }
+            FieldType::Time => {
+                let words: Vec<&str> = self.words.iter().map(|word| word.lower.as_str()).collect();
+                let (index, time) = clock::only(&words)?;
+                let is_unsure = self.is_hedged(index) || self.is_denied(index);
+                (!is_unsure).then(|| json!(times::written(time)))
             }
             FieldType::Bool | FieldType::Date { .. } | FieldType::Text { .. } => None,
         }
