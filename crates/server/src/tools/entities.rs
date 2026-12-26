@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 use super::{arguments, cases};
 use crate::caller::Caller;
 use crate::case_inputs::item_path;
+use crate::coverage;
 use crate::field_value::{field_question, list_question};
 use crate::records::{Entity, Records, provision_at};
 use crate::services::ServiceCatalog;
@@ -193,6 +194,12 @@ pub(crate) fn find(
         if !leads.is_empty() {
             found.insert("elsewhere".to_owned(), json!(leads));
             found.insert("hint".to_owned(), json!(ELSEWHERE));
+        } else {
+            let rulesets = services.current(today);
+            found.insert(
+                "answer_text".to_owned(),
+                json!(coverage::text(coverage::NO_INFORMATION, &rulesets)),
+            );
         }
     } else if let (Entity::Provision, Some(search), Some(found)) =
         (input.entity, search, found.as_object_mut())

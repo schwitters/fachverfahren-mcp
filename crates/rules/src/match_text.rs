@@ -14,6 +14,7 @@ const ASK_AGAIN: &str = "ask_again";
 pub struct MatchText {
     values: HashMap<String, String>,
     options: Vec<String>,
+    other: Option<String>,
     asks_again: bool,
 }
 
@@ -50,7 +51,7 @@ impl MatchText {
             let wordings = spec.synonyms.iter();
             wordings.filter_map(|(_, wordings)| wordings.first().cloned())
         };
-        let options = match &spec.options {
+        let mut options = match &spec.options {
             Some(options) => {
                 let place = format!("{location}.options");
                 if !asks_again {
@@ -62,9 +63,20 @@ impl MatchText {
             None if asks_again => first().collect(),
             None => Vec::new(),
         };
+        if let Some(other) = &spec.other {
+            let place = format!("{location}.other");
+            if !asks_again {
+                problems.add(&place, format!("needs `unmatched: {ASK_AGAIN}`"));
+            }
+            if values.contains_key(&comparable_text(other)) {
+                problems.add(&place, format!("{other:?} already denotes a value"));
+            }
+            options.push(other.clone());
+        }
         Self {
             values,
             options,
+            other: spec.other.clone(),
             asks_again,
         }
     }
@@ -74,6 +86,12 @@ impl MatchText {
     #[must_use]
     pub fn options(&self) -> &[String] {
         &self.options
+    }
+
+    /// The option for everything the values do not cover.
+    #[must_use]
+    pub fn other(&self) -> Option<&str> {
+        self.other.as_deref()
     }
 
     /// Whether the person is asked once more before a human decides.
@@ -159,6 +177,12 @@ mod tests {
         assert_eq!(options, ["Eins", "Drei"]);
         let (options, _) = compile(&format!("unmatched: human_decides\n{synonyms}"));
         assert!(options.is_empty());
+        let (options, problems) =
+            compile(&format!("unmatched: ask_again\nother: Vier\n{synonyms}"));
+        assert_eq!(options, ["Eins", "Drei", "Vier"]);
+        assert_eq!(problems, "Problems([])");
+        let (_, problems) = compile(&format!("unmatched: ask_again\nother: Zwei\n{synonyms}"));
+        assert!(problems.contains("already denotes"), "{problems}");
         let (_, problems) = compile(&format!(
             "unmatched: ask_again\noptions: [Zwei, Vier]\n{synonyms}"
         ));

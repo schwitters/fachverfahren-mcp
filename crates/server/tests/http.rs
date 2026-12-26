@@ -844,6 +844,45 @@ async fn an_ambiguous_word_is_asked_about() {
 }
 
 #[tokio::test]
+async fn what_no_service_covers_is_said_clearly() {
+    let client = with_all_services().await;
+    let service = "calw.verwaltungsgebuehren";
+    let start = |message: &'static str| {
+        let arguments = json!({"service": service, "message": message});
+        client.call("evaluate", arguments)
+    };
+    let (failed, answer) = start("Was kostet ein neuer Reisepass?").await;
+    assert!(!failed, "{answer}");
+    assert_eq!(answer["status"], "not_covered");
+    let text = answer["answer_text"].as_str().unwrap();
+    assert!(
+        text.contains("kein Verfahren") && text.contains("Hundesteuer"),
+        "{text}"
+    );
+    assert!(answer["case_id"].is_null() && answer["next_question"].is_null());
+
+    let (_, copy) = start("Was kostet eine Kopie meines Reisepasses?").await;
+    assert_eq!(copy["inputs_so_far"]["leistung"], "Kopie", "{copy}");
+
+    for words in ["Etwas anderes", "Ein Jagdschein"] {
+        let (_, asked) = start("Was kostet das bei der Stadt?").await;
+        let options = asked["next_question"]["options"].as_array().unwrap();
+        assert_eq!(options.last().unwrap(), "Etwas anderes");
+        let (failed, answer) = client.answer(&asked, words).await;
+        assert!(!failed, "{answer}");
+        assert_eq!(answer["status"], "not_covered", "{words}");
+    }
+
+    let search = json!({"entity": "term", "search": "Raumfahrt"});
+    let (_, found) = client.call("find_records", search).await;
+    let told = found["answer_text"].as_str().unwrap();
+    assert!(
+        told.contains("keine Auskunft") && told.contains("Hundesteuer"),
+        "{told}"
+    );
+}
+
+#[tokio::test]
 async fn clear_words_and_own_choices_are_not_questioned() {
     let client = with_all_services().await;
     for message in [

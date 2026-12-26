@@ -34,6 +34,10 @@ ruleset:
     einem externen Ort und weitere Bescheinigungen
   shared_words: [heiraten, Hochzeit]
   own_words: [Standesamt, Trauung, Trauraum, Familienname, Nachname]
+  # Entwurf, fachlich zu prüfen. Neues Verfahren? Dann hier streichen.
+  not_covered: [Reisepass, Personalausweis, Kinderreisepass, Führerschein, Führungszeugnis,
+    Geburtsurkunde, Heiratsurkunde, Sterbeurkunde, Fischereischein, Fischereierlaubnis,
+    Jagdschein, Baugenehmigung, Aufenthaltstitel, Wohngeld, Grundsteuer, Gewerbesteuer]
   issuer: Stadt Calw, Gemeinderat
   enacted: 2006-12-15
   valid_from: 2025-08-01
@@ -128,6 +132,7 @@ types:
     # Die Liste ist ein Entwurf und fachlich zu prüfen.
     match_text:
       unmatched: ask_again      # erst wenn auch das nichts ergibt, entscheidet die Sachbearbeitung
+      other: Etwas anderes      # dafür gibt es hier kein Verfahren
       synonyms:
         unbedenklichkeitsbescheinigung: [Unbedenklichkeitsbescheinigung]
         negativzeugnis: [Negativzeugnis, Negativattest, Vorkaufsrechtsverzicht]

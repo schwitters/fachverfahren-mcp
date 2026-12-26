@@ -32,6 +32,9 @@ pub struct Header {
     pub shared_words: Vec<String>,
     /// Words that settle in such a case that this service is meant: `Kita`.
     pub own_words: Vec<String>,
+    /// Words for matters people ask about here, but no service covers:
+    /// `Reisepass`.
+    pub not_covered: Vec<String>,
     /// What can be computed, in the words of citizens. The title alone does
     /// not tell a model which requests belong here.
     pub summary: Option<String>,

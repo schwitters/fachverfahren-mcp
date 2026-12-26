@@ -124,6 +124,7 @@ fn header(spec: &HeaderSpec, problems: &mut Problems) -> Option<Header> {
     for (key, words) in [
         ("shared_words", &spec.shared_words),
         ("own_words", &spec.own_words),
+        ("not_covered", &spec.not_covered),
     ] {
         for word in words {
             // Shorter ones would be found within other words.
@@ -156,6 +157,7 @@ fn header(spec: &HeaderSpec, problems: &mut Problems) -> Option<Header> {
         examples: spec.examples.clone(),
         shared_words: spec.shared_words.clone(),
         own_words: spec.own_words.clone(),
+        not_covered: spec.not_covered.clone(),
         summary: spec.summary.as_deref().map(|text| text.trim().to_owned()),
         issuer: spec.issuer.clone(),
         enacted,

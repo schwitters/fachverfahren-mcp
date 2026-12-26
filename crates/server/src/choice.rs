@@ -81,13 +81,13 @@ pub(crate) fn question(rulesets: &[&Ruleset]) -> Map<String, Value> {
     ])
 }
 
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     let words = text.split(|c: char| !c.is_alphanumeric());
     words.map(comparable_text).collect()
 }
 
 /// `Kita` is also found in `Kitaplatz`.
-fn mentions(words: &[String], wanted: &[String]) -> bool {
+pub(crate) fn mentions(words: &[String], wanted: &[String]) -> bool {
     wanted.iter().any(|wanted| {
         let wanted = comparable_text(wanted);
         words.iter().any(|word| word.contains(&wanted))

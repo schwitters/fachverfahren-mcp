@@ -2060,5 +2060,35 @@
         "935"
       ]
     }
+  },
+  {
+    "id": "reisepass",
+    "start": "Was kostet ein Reisepass?",
+    "told": [],
+    "replies": {},
+    "expect": {
+      "tool": "evaluate",
+      "or_tools": [
+        "find_records"
+      ],
+      "mentions": [
+        "kein"
+      ]
+    }
+  },
+  {
+    "id": "personalausweis",
+    "start": "Ich will meinen Personalausweis verlängern. Was kostet das?",
+    "told": [],
+    "replies": {},
+    "expect": {
+      "tool": "evaluate",
+      "or_tools": [
+        "find_records"
+      ],
+      "mentions": [
+        "kein"
+      ]
+    }
   }
 ]

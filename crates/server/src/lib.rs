@@ -12,6 +12,7 @@ mod case_inputs;
 mod case_store;
 mod choice;
 mod consensus;
+mod coverage;
 mod draft_store;
 mod drafting;
 mod evaluator;

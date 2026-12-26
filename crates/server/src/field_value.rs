@@ -432,6 +432,10 @@ mod tests {
                 for field in fields {
                     let question = field_question(field, Channel::Citizen, &field.name, "");
                     for option in question["options"].as_array().into_iter().flatten() {
+                        // It stands for none of the values.
+                        if option == "Etwas anderes" {
+                            continue;
+                        }
                         let accepted =
                             accept(field, Channel::Citizen, option, NaiveDate::default());
                         assert!(accepted.is_ok(), "{}: {option}", field.name);

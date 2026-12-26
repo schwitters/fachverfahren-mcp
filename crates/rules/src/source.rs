@@ -221,6 +221,8 @@ pub(crate) struct MatchTextSpec {
     pub(crate) unmatched: String,
     /// What to offer a person, if not the first wording of each value.
     pub(crate) options: Option<Vec<String>>,
+    /// The option for everything the values do not cover.
+    pub(crate) other: Option<String>,
     pub(crate) synonyms: Entries<Vec<String>>,
 }
 
@@ -324,6 +326,8 @@ pub(crate) struct HeaderSpec {
     pub(crate) shared_words: Vec<String>,
     #[serde(default)]
     pub(crate) own_words: Vec<String>,
+    #[serde(default)]
+    pub(crate) not_covered: Vec<String>,
     pub(crate) issuer: String,
     pub(crate) enacted: Option<String>,
     pub(crate) valid_from: String,

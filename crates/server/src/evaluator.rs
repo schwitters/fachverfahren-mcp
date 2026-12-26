@@ -16,6 +16,7 @@ use crate::case_inputs::{CaseInputs, Stored};
 use crate::case_store::{Case, CaseStore, StoredCase};
 use crate::choice::{self, Choice};
 use crate::consensus::{self, Verdict};
+use crate::coverage;
 use crate::drafting;
 use crate::field_value;
 use crate::merge::{Merged, merge};
@@ -177,6 +178,9 @@ impl Evaluator {
             .services
             .newest(service)
             .ok_or_else(|| self.unknown_service(service))?;
+        if is_not_covered(newest, request, first, today) {
+            return Ok(coverage::answer(&self.services.current(today)));
+        }
         // The person answers what the version that applies to the case asked.
         let change = |case: &mut Case| {
             let current = self.version(newest, case, today).unwrap_or(newest);
@@ -190,6 +194,11 @@ impl Evaluator {
             return Err(unknown_case(request.case_id));
         };
         if let Some(error) = merged.refused {
+            let said = request.answer.and_then(Value::as_str);
+            let is_citizen = request.caller.channel() == Channel::Citizen;
+            if is_citizen && said.is_some_and(|said| coverage::names_other_matter(newest, said)) {
+                return Ok(coverage::answer(&self.services.current(today)));
+            }
             return Err(error.case_id(case_id));
         }
         let mut answer = self
@@ -462,6 +471,34 @@ fn nothing_asked(answer: &Value) -> ToolError {
     )
     .field("answer")
     .received(answer.clone())
+}
+
+/// Whether the citizen asks for something no service covers, as far as the
+/// words tell before they are entered.
+fn is_not_covered(
+    ruleset: &Ruleset,
+    request: &Request<'_>,
+    first: Option<&str>,
+    today: NaiveDate,
+) -> bool {
+    if request.caller.channel() != Channel::Citizen {
+        return false;
+    }
+    let answer = request.answer.and_then(Value::as_str);
+    let is_new = request.case_id.is_none();
+    if !is_new && answer.is_some_and(|said| coverage::is_none_of_the_options(ruleset, said)) {
+        return true;
+    }
+    let begins_with = if is_new {
+        [request.message, answer]
+    } else {
+        [first, None]
+    };
+    // `Eine Kopie meines Reisepasses` is about a copy.
+    begins_with.into_iter().flatten().any(|said| {
+        coverage::names_other_matter(ruleset, said)
+            && !understand(ruleset, &mut Case::default(), said, false, today)
+    })
 }
 
 fn asked_for_service(candidates: &[&Ruleset], case_id: &str, today: NaiveDate) -> Value {

@@ -58,7 +58,7 @@ Ein Regelsatz ist eine YAML-Datei mit festen Schlüsselwörtern. Der Kern ist f�
 | --- | --- | --- |
 | `language` | Version des Kerns, z. B. `admin-rules/1` | ja |
 | `uses` | Liste der genutzten Bausteine, z. B. `[levy/1, deadlines/1]` | nein |
-| `ruleset` | `id`, `title`, optional `name`, `examples`, `shared_words`, `own_words` und `summary`, `issuer`, `enacted`, `valid_from`, `valid_to`, `version_date`, `replaces`, `legal_basis`, `source`, `text_file` | ja |
+| `ruleset` | `id`, `title`, optional `name`, `examples`, `shared_words`, `own_words`, `not_covered` und `summary`, `issuer`, `enacted`, `valid_from`, `valid_to`, `version_date`, `replaces`, `legal_basis`, `source`, `text_file` | ja |
 | `terms` | je Begriff: `description` (mit Abgrenzung), `legal_ref`, `synonyms` | ja |
 | `types` | benannte Typen, die Eingaben, Parameter, Tabellen und Regeln wiederverwenden | nein |
 | `inputs` | je Feld: `type`, `origin`, `channel`, `question`, `example`, `synonyms`, `optional`, `default`, `empty_means`, `relevant_when`, bei Listen `item_label` | ja |
@@ -89,6 +89,8 @@ Gesetzestext:
 - Die Frage ist `next_question` mit `field: service` und den Namen der Verfahren als `options`. Der Fall ist angelegt, enthält aber noch keine Angaben und erscheint in keiner Liste.
 - Die Antwort kommt wie jede andere als `answer` mit der `case_id`. Der Server ordnet sie zu, wertet die erste Nachricht aus und rechnet mit dem gewählten Verfahren weiter, auch wenn das Modell weiter das alte `service` schickt.
 - Er fragt nicht, wenn die Person das Verfahren selbst gewählt hat. Das teilt die Chatseite in `_meta` mit: `"fachverfahren/chosen-service": "<id>"`.
+
+`not_covered` sind Wörter für Anliegen, nach denen hier gefragt wird, die aber kein Verfahren abdeckt, etwa „Reisepass“. Kommt eines in der ersten Nachricht vor und ergibt sie sonst keine Angabe, endet `evaluate` mit dem Status `not_covered`, ohne einen Fall anzulegen. „Eine Kopie meines Reisepasses“ bleibt dagegen eine Kopie. Dasselbe gilt, wenn eine nicht verstandene Antwort ein solches Wort enthält. Für die Sachbearbeitung gilt es nicht. Findet `find_records` nichts, sagt `answer_text`, dass es dazu keine Auskunft gibt, und nennt ebenfalls die vorhandenen Verfahren.
 
 Die Chatseite steht zu Beginn auf „Automatisch erkennen“. Sie nennt das erkannte Verfahren über der Antwort; „ändern“ stellt die Frage im gewählten Verfahren neu.
 
@@ -170,7 +172,7 @@ Manche Angaben müssen fachlich eingeordnet werden, bei der Hundesteuer die Rass
 - Die internen Werte selbst nimmt der Server nur im Kanal `caseworker` und in den `tests` an. Im Kanal `citizen` stehen sie auch nicht im Schema; das Feld erscheint dort als Text.
 - Der Fall speichert den Wortlaut. Zugeordnet wird er bei jeder Auswertung neu, damit eine ergänzte Liste sofort wirkt.
 - Beim Laden wird geprüft, dass keine Schreibweise zu zwei Werten gehört.
-- Bei `unmatched: ask_again` nennt die Rückfrage unter `options` die Möglichkeiten in Alltagssprache; die Chatseite zeigt sie als Auswahlliste. Es ist jeweils die erste Schreibweise jedes Wertes, oder das, was unter `match_text.options` steht. Jede Möglichkeit muss eine der Schreibweisen sein, und jeder Wert muss vorkommen. Bei `unmatched: human_decides`, etwa der Rasse, gibt es keine Auswahl: Sonst wählte jemand die ähnlichste Rasse, statt die eigene zu nennen.
+- Bei `unmatched: ask_again` nennt die Rückfrage unter `options` die Möglichkeiten in Alltagssprache; die Chatseite zeigt sie als Auswahlliste. Es ist jeweils die erste Schreibweise jedes Wertes, oder das, was unter `match_text.options` steht. `match_text.other` ergänzt eine letzte Möglichkeit wie „Etwas anderes“; wer sie wählt, erhält `not_covered`. Jede Möglichkeit muss eine der Schreibweisen sein, und jeder Wert muss vorkommen. Bei `unmatched: human_decides`, etwa der Rasse, gibt es keine Auswahl: Sonst wählte jemand die ähnlichste Rasse, statt die eigene zu nennen.
 
 ### Angaben aus freiem Text
 
@@ -488,6 +490,7 @@ Seit es acht Fachverfahren gibt, passt die Liste aller Vorschriften nicht mehr i
 | `computed` | Ergebnis liegt vor | `answer_text` wiedergeben, auf Wunsch `propose_submission` |
 | `human_decides` | das Ergebnis hängt von einer Wertung, einer Zuordnung oder einem Nachweis der Sachbearbeitung ab | sagen, dass die Sachbearbeitung entscheidet, und was maßgeblich ist |
 | `interpretation_open` | der Regelsatz lässt die Frage offen | sagen, dass keine Berechnung möglich ist, und die offene Frage nennen |
+| `not_covered` | für das Anliegen gibt es hier kein Verfahren | `answer_text` wiedergeben: Es nennt die vorhandenen Verfahren. Ohne `case_id` |
 
 Nach freiwilligen Angaben (`optional`) fragt der Server nicht einzeln. Damit eine Bemerkung wie „der Hund ist im August gestorben“ nicht still verloren geht, lässt er Bürger und anonyme Personen vor dem ersten Ergebnis die Annahmen bestätigen. Das Modell gibt auch hier nur Fragen und Antworten weiter:
 
@@ -737,7 +740,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 58 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 60 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,

@@ -461,7 +461,7 @@ impl<'a> Records<'a> {
         let hint = if records.is_empty() {
             format!(
                 "Nichts gefunden. Rufe find_records ohne search auf, um alles zu sehen, \
-                 oder sage der Person, dass es dazu keine Auskunft gibt. Erkläre es nicht selbst. \
+                 oder gib answer_text wieder. Erkläre es nicht selbst. \
                  Vorhanden: {}.",
                 self.labels().collect::<Vec<_>>().join(", ")
             )
