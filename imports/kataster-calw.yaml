@@ -1,0 +1,49 @@
+# Liegenschaftskataster der Stadt Calw, ohne Angaben zu Eigentum
+#
+# Holen: cargo run -p fachverfahren-import -- imports/kataster-calw.yaml data/kataster-calw.gpkg
+# Das Landesamt aktualisiert die offenen Downloads viermal im Jahr.
+
+language: geo-import/1
+
+source:
+  id: kataster-calw
+  title: Liegenschaftskataster Calw
+  licence: Datenlizenz Deutschland – Namensnennung – Version 2.0, https://www.govdata.de/dl-de/by-2-0
+  attribution: "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0"
+  crs: 25832                      # ETRS89/UTM Zone 32, Koordinaten in Metern
+  wfs: https://owsproxy.lgl-bw.de/owsproxy/wfs/WFS_LGL-BW_ALKIS
+
+layers:
+  - name: flurstueck
+    type: nora:v_al_flurstueck
+    filter: gemeinde_id = 8235085
+    key: [gml_id]
+    fields:
+      kennzeichen: flurstueckskennzeichen
+      gemarkung: gemarkung_name
+      nummer: flurstueckstext       # etwa 185/3
+      flaeche: amtliche_flaeche     # Quadratmeter
+      buchung: ist_gebucht
+      stand: beginn
+    search: [kennzeichen, gemarkung, nummer, buchung]
+
+  # Straßen, meist mit Hausnummer, und Gewanne wie „Lehle“ ohne.
+  - name: adresse
+    type: nora:v_al_lagebezeichnung
+    filter: gemeinde_id = 8235085
+    key: [gml_id]
+    fields:
+      lage: lage_id
+      strasse: lagebezeichnung
+      hausnummer: hausnummer
+    search: [lage, strasse, hausnummer]
+
+  # Welche Adresse zu welchem Flurstück oder Gebäude gehört.
+  - name: zuordnung
+    type: nora:v_al_zuordnung_lagebezeichnung
+    linked: { field: gml_id_lagebezeichnung, layer: adresse }
+    key: [gml_id_fachobjekt, gml_id_lagebezeichnung]
+    fields:
+      objekt: gml_id_fachobjekt
+      adresse: gml_id_lagebezeichnung
+    search: [objekt, adresse]

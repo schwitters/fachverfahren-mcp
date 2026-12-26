@@ -833,3 +833,32 @@ Abgehakte Punkte sind entschieden. Bei den übrigen gilt der Vorschlag, bis ande
 
 Grundlage der Fachregeln ist die Satzung über die Erhebung der Hundesteuer der Stadt Calw vom 18.12.2025, in Kraft seit 01.01.2026, veröffentlicht unter [Stadtrecht und Satzungen](https://rathauscalw.de/stadtrecht/). Der Regelsatz ist eine nicht amtliche Lesart dieser Satzung.
 
+## 13 Import von Geodaten
+
+`crates/import` ist ein eigenes Programm. Es holt Objekte mit ihrer Lage aus einer Quelle und legt sie in einer lokalen Datei ab. Im Betrieb braucht niemand mehr die Quelle. Es ist noch nicht an den Server angebunden.
+
+`cargo run -p fachverfahren-import -- imports/kataster-calw.yaml data/kataster-calw.gpkg`
+
+Das Programm weiß nicht, was die Objekte sind. Das steht in einer Beschreibung unter `imports/`; eine weitere Gemeinde oder Quelle braucht nur eine weitere Beschreibung. `data/` ist nicht im Repository.
+
+| Schlüssel | Bedeutung |
+| --- | --- |
+| `source` | `id`, `title`, `licence`, `attribution` (Quellenvermerk), `crs` (EPSG-Nummer), `wfs` (Adresse des Dienstes, nur `https`) |
+| `layers[].name` | Name der Objektart in der Zieldatei |
+| `type` oder `file` | Art im Dienst (WFS 2.0 mit GeoJSON) oder eine GeoJSON-Datei, relativ zur Beschreibung |
+| `filter` | Bedingung in CQL, nur beim Dienst |
+| `linked` | nur Objekte, deren `field` auf ein Objekt der früheren `layer` verweist |
+| `key` | Felder der Quelle, die ein Objekt eindeutig bestimmen |
+| `fields` | welche Felder unter welchem Namen übernommen werden; alles andere bleibt weg |
+| `search` | übernommene Felder, nach denen schnell gesucht werden kann |
+
+Die Zieldatei ist ein GeoPackage, also eine SQLite-Datei nach offenem Standard. Alle Objektarten stehen in einer Tabelle, damit kein Name aus der Beschreibung in eine SQL-Anweisung gerät:
+
+- `feature`: `layer`, `key`, `fields` (JSON) und `geometry` mit den Koordinaten,
+- `feature_search`: Werte der `search`-Felder,
+- `feature_box`: umschließendes Rechteck je Objekt, für die Suche nach Lage,
+- `import_source`, `import_layer`: Herkunft, Lizenz, Zeitpunkt, Anzahl.
+
+Die Datei wird erst ersetzt, wenn alles gelesen ist. Der Import bricht ab, wenn der Dienst weniger Objekte liefert als er nennt, ein Feld fehlt, ein Schlüssel doppelt ist oder die Koordinaten in einem anderen System stehen. Er braucht `curl`.
+
+Kataster Calw, Stand 26.12.2026: 17.446 Flurstücke, 14.493 Lagebezeichnungen, 31.530 Zuordnungen. Alle 7.389 Adressen mit Hausnummer führen zu genau einem Flurstück. Angaben zu Eigentum enthält das offene Kataster nicht. Umriss und amtliche Fläche weichen teils voneinander ab, bei 79 Flurstücken um mehr als 20 Prozent; maßgeblich ist `flaeche`.

@@ -239,6 +239,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "fachverfahren-import"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "yaml_serde",
+]
+
+[[package]]
 name = "fachverfahren-rules"
 version = "0.1.0"
 dependencies = [
