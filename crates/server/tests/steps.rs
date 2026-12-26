@@ -36,6 +36,7 @@ impl Dialog<'_> {
             message: None,
             answer,
             as_of: None,
+            is_service_chosen: false,
             caller: self.caller,
         };
         let today = NaiveDate::from_ymd_opt(2026, 12, 25).unwrap();

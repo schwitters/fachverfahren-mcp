@@ -33,6 +33,9 @@ const MAX_CONDITION_DEPTH: usize = 8;
 /// The fields of an element of `months_of`.
 const MONTH_FIELDS: [&str; 2] = ["first", "last"];
 
+/// Fewest letters of the words that tell services apart.
+const MIN_SERVICE_WORD: usize = 4;
+
 /// Any year without February 29, to check annual days.
 const COMMON_YEAR: &str = "2001";
 
@@ -118,6 +121,19 @@ fn header(spec: &HeaderSpec, problems: &mut Problems) -> Option<Header> {
     ] {
         require_text(&format!("ruleset.{key}"), text, problems);
     }
+    for (key, words) in [
+        ("shared_words", &spec.shared_words),
+        ("own_words", &spec.own_words),
+    ] {
+        for word in words {
+            // Shorter ones would be found within other words.
+            if word.chars().count() < MIN_SERVICE_WORD || !word.chars().all(char::is_alphabetic) {
+                let message =
+                    format!("{word:?} must be one word of {MIN_SERVICE_WORD} letters or more");
+                problems.add(format!("ruleset.{key}"), message);
+            }
+        }
+    }
     if spec.legal_basis.is_empty() {
         problems.add("ruleset.legal_basis", "must not be empty");
     }
@@ -138,6 +154,8 @@ fn header(spec: &HeaderSpec, problems: &mut Problems) -> Option<Header> {
         title: spec.title.clone(),
         name: spec.name.clone().unwrap_or_else(|| spec.title.clone()),
         examples: spec.examples.clone(),
+        shared_words: spec.shared_words.clone(),
+        own_words: spec.own_words.clone(),
         summary: spec.summary.as_deref().map(|text| text.trim().to_owned()),
         issuer: spec.issuer.clone(),
         enacted,

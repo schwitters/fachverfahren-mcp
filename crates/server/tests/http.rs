@@ -781,24 +781,87 @@ async fn answers_belong_to_the_question_of_the_version_that_applies() {
     assert!(answer["answer_text"].as_str().unwrap().contains("90 Euro"));
 }
 
-#[tokio::test]
-async fn all_services_are_listed() {
+/// A client of a server with all rulesets of the project.
+async fn with_all_services() -> Client {
     let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
     let files = std::fs::read_dir(doc).unwrap();
     let paths = files.map(|file| file.unwrap().path());
-    let rulesets: Vec<Ruleset> = paths
+    let rulesets = paths
         .filter(|path| {
             path.extension()
                 .is_some_and(|extension| extension == "yaml")
         })
         .map(|path| Ruleset::load(&path).unwrap())
         .collect();
-    let client = Client::with(rulesets).await;
+    Client::with(rulesets).await
+}
+
+#[tokio::test]
+async fn all_services_are_listed() {
+    let client = with_all_services().await;
     let arguments = json!({"entity": "service"});
     let (_, found) = client.call("find_records", arguments).await;
     let count = found["records"].as_array().unwrap().len();
     assert!(count > 10, "{count}");
     assert_eq!(found["total"], count);
+}
+
+#[tokio::test]
+async fn an_ambiguous_word_is_asked_about() {
+    let client = with_all_services().await;
+    let message = "Was kostet die Betreuung für mein Kind im Jahr 2027?";
+    let start = json!({"service": "calw.kita", "message": message});
+    let (_, asked) = client.call("evaluate", start).await;
+    let question = &asked["next_question"];
+    assert_eq!(question["field"], "service", "{asked}");
+    assert_eq!(question["options"].as_array().unwrap().len(), 2);
+
+    // Unclear words are asked about again; the service of the model counts
+    // only if it changes.
+    let (_, again) = client
+        .call(
+            "evaluate",
+            json!({"service": "calw.kita", "case_id": asked["case_id"], "answer": "weiß nicht"}),
+        )
+        .await;
+    assert_eq!(again["next_question"]["field"], "service");
+
+    let name = question["options"][1].clone();
+    let answer = |case_id: &Value, words: &Value| json!({"service": "calw.kita", "case_id": case_id, "answer": words});
+    let (failed, chosen) = client
+        .call("evaluate", answer(&asked["case_id"], &name))
+        .await;
+    assert!(!failed, "{chosen}");
+    let version = chosen["version"].as_str().unwrap();
+    assert!(version.starts_with("calw.schulkindbetreuung@"), "{version}");
+    assert_eq!(chosen["case_id"], asked["case_id"]);
+    // The model may go on sending the first service.
+    let (failed, next) = client
+        .call("evaluate", answer(&asked["case_id"], &json!("weiß nicht")))
+        .await;
+    assert!(failed || next["version"] == version, "{next}");
+    assert_ne!(next["error"], "unknown_case");
+}
+
+#[tokio::test]
+async fn clear_words_and_own_choices_are_not_questioned() {
+    let client = with_all_services().await;
+    for message in [
+        "Was kostet die Betreuung in der Kita?",
+        "Was kostet ein Platz im Kindergarten?",
+    ] {
+        let start = json!({"service": "calw.kita", "message": message});
+        let (_, answer) = client.call("evaluate", start).await;
+        assert_ne!(answer["next_question"]["field"], "service", "{message}");
+    }
+    let params = json!({
+        "name": "evaluate",
+        "arguments": {"service": "calw.kita", "message": "Was kostet die Betreuung?"},
+        "_meta": {"fachverfahren/chosen-service": "calw.kita"},
+    });
+    let response = client.request("tools/call", params).await;
+    let answer = &response["result"]["structuredContent"];
+    assert_ne!(answer["next_question"]["field"], "service", "{answer}");
 }
 
 #[tokio::test]

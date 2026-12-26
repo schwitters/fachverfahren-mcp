@@ -26,6 +26,10 @@ Schicke nur, was die Person ausdr체cklich gesagt hat. Erfinde nichts und schlie�
 Lautet der Status inputs_missing und hat die Person die Antwort auf next_question schon gesagt, rufe sofort erneut auf. Sonst stelle genau die Frage aus next_question und rufe danach erneut auf. Benutze immer dieselbe case_id. \
 Gib answer_text unver채ndert in Zahlen und Daten wieder.";
 
+const SERVICE_DESCRIPTION: &str = "Passen mehrere, frage die Person nicht selbst, sondern nimm das \
+wahrscheinlichste: Der Server erkennt das und liefert die Frage, welches gemeint ist, mit einer Auswahl. \
+Passt keines genau, suche mit find_records.";
+
 const MESSAGE_DESCRIPTION: &str = "Nur beim ersten Aufruf und dann immer: was die Person bisher geschrieben hat, \
 vollst채ndig und Wort f체r Wort, nichts gek체rzt, erg채nzt oder umgerechnet.";
 
@@ -88,7 +92,7 @@ pub(crate) fn definition(services: &ServiceCatalog, caller: Caller) -> Tool {
         inputs.push('.');
     }
     let mut properties = json!({
-        "service": {"type": "string", "enum": services.ids()},
+        "service": {"type": "string", "enum": services.ids(), "description": SERVICE_DESCRIPTION},
         "message": {"type": "string", "description": MESSAGE_DESCRIPTION},
         "answer": {"type": "string", "description": ANSWER_DESCRIPTION},
         "inputs": {"type": "object", "description": inputs},
@@ -133,6 +137,7 @@ pub(crate) fn call(
     services: &Services,
     caller: Caller,
     today: NaiveDate,
+    chosen: Option<&str>,
 ) -> Result<Value, ToolError> {
     let input: Arguments = arguments(
         input,
@@ -161,6 +166,7 @@ pub(crate) fn call(
         answer: input.answer.as_ref(),
         as_of,
         caller,
+        is_service_chosen: chosen == Some(input.service.as_str()),
     };
     services
         .evaluator

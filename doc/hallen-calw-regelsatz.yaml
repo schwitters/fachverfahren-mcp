@@ -23,6 +23,8 @@ ruleset:
   summary: >
     Was es kostet, eine Halle oder einen Saal der Stadt zu mieten, für Feiern,
     Hochzeiten und Veranstaltungen, für Training und für Sportveranstaltungen
+  shared_words: [heiraten, Hochzeit]
+  own_words: [Halle, Saal, Aula, Klosterkeller, mieten, feiern, Feier]
   issuer: Stadt Calw, Gemeinderat
   enacted: 2013-06-27
   valid_from: 2021-07-28

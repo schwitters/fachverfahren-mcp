@@ -14,6 +14,7 @@ use crate::assumptions;
 use crate::caller::Caller;
 use crate::case_inputs::{CaseInputs, Stored};
 use crate::case_store::{Case, CaseStore, StoredCase};
+use crate::choice::{self, Choice};
 use crate::consensus::{self, Verdict};
 use crate::drafting;
 use crate::field_value;
@@ -53,6 +54,8 @@ pub struct Request<'a> {
     pub as_of: Option<NaiveDate>,
     /// Who sends the inputs.
     pub caller: Caller,
+    /// Whether the person chose the service themselves.
+    pub is_service_chosen: bool,
 }
 
 /// Evaluates cases of all services.
@@ -91,6 +94,84 @@ impl Evaluator {
         now: DateTime<Utc>,
         today: NaiveDate,
     ) -> Result<Value, ToolError> {
+        let Some(case_id) = request.case_id else {
+            let asked = self.ask_for_service(request, now, today)?;
+            return asked.map_or_else(|| self.advance(request, None, now, today), Ok);
+        };
+        let choice = self.store.choice(case_id, request.caller);
+        match choice.map_err(|error| internal(&error))? {
+            Some((service, Choice::Pending { message, services })) => {
+                let said = request.answer.and_then(Value::as_str).unwrap_or_default();
+                let rulesets = self.services.current(today);
+                let candidates: Vec<&Ruleset> = rulesets
+                    .into_iter()
+                    .filter(|one| services.contains(&one.header.id))
+                    .collect();
+                // If the words do not tell, the model may have understood them.
+                let by_model = || {
+                    let is_new = request.service != service;
+                    let mut same = candidates
+                        .iter()
+                        .filter(|one| is_new && one.header.id == request.service);
+                    same.next().copied()
+                };
+                let Some(chosen) = choice::named(&candidates, said).or_else(by_model) else {
+                    return Ok(asked_for_service(&candidates, case_id, today));
+                };
+                let service = chosen.header.id.as_str();
+                let settled = self.store.settle(case_id, service);
+                settled.map_err(|error| internal(&error))?;
+                let request = Request {
+                    service,
+                    answer: None,
+                    ..*request
+                };
+                self.advance(&request, Some(&message), now, today)
+            }
+            Some((service, Choice::Settled)) => {
+                let request = Request {
+                    service: &service,
+                    ..*request
+                };
+                self.advance(&request, None, now, today)
+            }
+            None => self.advance(request, None, now, today),
+        }
+    }
+
+    /// Asks which service is meant, if the first message leaves it open.
+    fn ask_for_service(
+        &self,
+        request: &Request<'_>,
+        now: DateTime<Utc>,
+        today: NaiveDate,
+    ) -> Result<Option<Value>, ToolError> {
+        let answer = request.answer.and_then(Value::as_str);
+        let said: Vec<&str> = [request.message, answer].into_iter().flatten().collect();
+        let message = said.join("\n");
+        let candidates = choice::open(&self.services.current(today), request.service, &message);
+        if request.is_service_chosen || candidates.is_empty() {
+            return Ok(None);
+        }
+        let services = candidates.iter().map(|one| one.header.id.clone()).collect();
+        let remember = |case: &mut Case| {
+            case.choice = Some(Choice::Pending { message, services });
+        };
+        let created = self
+            .store
+            .update(None, request.service, request.caller, now, remember)
+            .map_err(|error| internal(&error))?;
+        Ok(created.map(|(case_id, ..)| asked_for_service(&candidates, &case_id, today)))
+    }
+
+    /// Continues a case, or begins it with the first message.
+    fn advance(
+        &self,
+        request: &Request<'_>,
+        first: Option<&str>,
+        now: DateTime<Utc>,
+        today: NaiveDate,
+    ) -> Result<Value, ToolError> {
         let service = request.service;
         let newest = self
             .services
@@ -99,7 +180,7 @@ impl Evaluator {
         // The person answers what the version that applies to the case asked.
         let change = |case: &mut Case| {
             let current = self.version(newest, case, today).unwrap_or(newest);
-            apply(current, case, request, today)
+            apply(current, case, request, first, today)
         };
         let updated = self
             .store
@@ -383,8 +464,23 @@ fn nothing_asked(answer: &Value) -> ToolError {
     .received(answer.clone())
 }
 
-/// Applies one call to a case.
-fn apply(ruleset: &Ruleset, case: &mut Case, request: &Request<'_>, today: NaiveDate) -> Merged {
+fn asked_for_service(candidates: &[&Ruleset], case_id: &str, today: NaiveDate) -> Value {
+    let mut answer = choice::question(candidates);
+    answer.insert("case_id".to_owned(), json!(case_id));
+    answer.insert("today".to_owned(), json!(today.to_string()));
+    answer.insert("binding".to_owned(), json!(false));
+    Value::Object(answer)
+}
+
+/// Applies one call to a case; `first` is what the person wrote before the
+/// server asked for the service.
+fn apply(
+    ruleset: &Ruleset,
+    case: &mut Case,
+    request: &Request<'_>,
+    first: Option<&str>,
+    today: NaiveDate,
+) -> Merged {
     case.as_of = request.as_of.or(case.as_of);
     let channel = request.caller.channel();
     let asked = asked(ruleset, case, channel);
@@ -395,7 +491,7 @@ fn apply(ruleset: &Ruleset, case: &mut Case, request: &Request<'_>, today: Naive
     // Before the first question there is nothing to answer.
     // Later on, some models repeat the whole conversation as the message.
     let (answer, first) = match request.case_id {
-        Some(_) => (request.answer, [None, None]),
+        Some(_) => (request.answer, [first, None]),
         None => {
             let answer = request.answer.and_then(Value::as_str);
             (None, [request.message, answer])

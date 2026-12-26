@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::caller::Caller;
 use crate::case_inputs::CaseInputs;
+use crate::choice::Choice;
 use crate::draft_store;
 use crate::review::Review;
 
@@ -78,6 +79,9 @@ pub(crate) struct Case {
     /// Cases stored by earlier versions do not have it.
     #[serde(default)]
     pub(crate) review: Review,
+    /// Set if the server had to ask which service is meant.
+    #[serde(default)]
+    pub(crate) choice: Option<Choice>,
 }
 
 /// A case as it is listed.
@@ -149,6 +153,40 @@ impl CaseStore {
     pub(crate) fn remember_shown(&self, id: &str, result: &str) -> Result<(), StoreError> {
         let update = "UPDATE cases SET shown = ?2 WHERE id = ?1";
         self.connection().execute(update, [id, result])?;
+        Ok(())
+    }
+
+    /// The service of a case and how it was chosen, if the caller may open it.
+    pub(crate) fn choice(
+        &self,
+        id: &str,
+        caller: Caller,
+    ) -> Result<Option<(String, Choice)>, StoreError> {
+        let query = "SELECT service, content, owner FROM cases WHERE id = ?1";
+        let connection = self.connection();
+        let found: Option<(String, String, Option<String>)> = connection
+            .query_row(query, [id], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .optional()?;
+        let found = found.filter(|(.., owner)| caller.may_open(owner.as_deref()));
+        let Some((service, content, _)) = found else {
+            return Ok(None);
+        };
+        let case: Case = serde_json::from_str(&content)?;
+        Ok(case.choice.map(|choice| (service, choice)))
+    }
+
+    /// Moves a case without inputs to the service the person meant.
+    pub(crate) fn settle(&self, id: &str, service: &str) -> Result<(), StoreError> {
+        let case = Case {
+            choice: Some(Choice::Settled),
+            ..Case::default()
+        };
+        let content = serde_json::to_string(&case)?;
+        let update = "UPDATE cases SET service = ?2, content = ?3 WHERE id = ?1";
+        self.connection()
+            .execute(update, params![id, service, content])?;
         Ok(())
     }
 
@@ -254,12 +292,17 @@ impl CaseStore {
         let mut cases = Vec::new();
         while let Some(row) = rows.next()? {
             let content: String = row.get(4)?;
+            let case: Case = serde_json::from_str(&content)?;
+            // Without a service there is nothing to show yet.
+            if matches!(case.choice, Some(Choice::Pending { .. })) {
+                continue;
+            }
             cases.push(StoredCase {
                 id: row.get(0)?,
                 service: row.get(1)?,
                 owner: row.get(2)?,
                 changed_at: DateTime::from_timestamp(row.get(3)?, 0).unwrap_or_default(),
-                case: serde_json::from_str(&content)?,
+                case,
                 shown: row.get(5)?,
             });
         }

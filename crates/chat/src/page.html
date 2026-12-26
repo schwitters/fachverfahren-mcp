@@ -62,6 +62,8 @@
   .choices button, .choices a { min-height: 44px; }
   .choices a { display: inline-flex; align-items: center; padding: 8px 12px; border-radius: 8px;
     background: var(--accent); color: var(--on-accent); text-decoration: none; }
+  .recognised { margin: 0 0 6px; color: var(--muted); }
+  .recognised button { min-height: 44px; }
   .reasons { max-width: 85%; margin: -2px 0 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
   .reasons summary { cursor: pointer; font-weight: 600; }
   .reasons ol { margin: 8px 0 0; padding-left: 1.4em; }
@@ -153,6 +155,10 @@ let messages = [];
 let openQuestion = null;
 // The message that asks it, unless the conversation has moved on since.
 let questionMessage = null;
+// What the person asked when the current matter began.
+let opening = "";
+// The procedure shown last, if the page leaves the choice to the server.
+let recognised = null;
 // Answers of an abandoned conversation must not appear in the new one.
 let generation = 0;
 
@@ -215,10 +221,14 @@ function reset() {
   messages = [];
   openQuestion = null;
   questionMessage = null;
+  opening = "";
+  recognised = null;
   const examples = element("div", "examples");
   examples.append(element("span", "waiting", "Schreiben Sie etwas, oder beginnen Sie mit einem Beispiel:"));
   const chosen = services.find((one) => one.id === service.value);
-  const own = person.value === "caseworker" ? [] : chosen?.examples ?? [];
+  // Without a choice, one example of each shows what there is.
+  const typical = chosen ? chosen.examples : services.flatMap((one) => one.examples.slice(0, 1));
+  const own = person.value === "caseworker" ? [] : typical;
   for (const text of [...own, ...EXAMPLES[person.value]]) {
     const button = element("button", "", text);
     button.type = "button";
@@ -429,6 +439,36 @@ function showSources(found) {
   chat.scrollTop = chat.scrollHeight;
 }
 
+/** Names the procedure the question was assigned to, and lets the person correct it. */
+function showRecognised(turn) {
+  if (service.value) return;
+  const version = turn.findLast((call) => call.name === "evaluate" && !call.failed && call.answer.version)?.answer.version;
+  const id = version?.split("@")[0];
+  const found = services.find((one) => one.id === id);
+  if (!found || id === recognised) return;
+  recognised = id;
+  const text = opening;
+  const box = element("p", "recognised", `Verfahren: ${found.name} `);
+  const change = element("button", "", "ändern");
+  change.type = "button";
+  change.onclick = () => {
+    const select = element("select");
+    select.setAttribute("aria-label", "Anderes Verfahren wählen");
+    select.append(new Option("Bitte wählen", ""),
+      ...services.filter((one) => one.id !== id).map((one) => new Option(one.name, one.id)));
+    select.onchange = () => {
+      if (!select.value) return;
+      service.value = select.value;
+      reset();
+      ask(text);
+    };
+    change.replaceWith(select);
+    select.focus();
+  };
+  box.append(change);
+  chat.append(box);
+}
+
 /** How the server came to its decision, in its own words, not the model's. */
 function showReasons(turn) {
   const answer = turn.findLast((call) => call.name === "evaluate" || call.name === "get_record")?.answer;
@@ -486,7 +526,8 @@ async function loadServices() {
     say("problem", "Die Fachverfahren sind nicht abrufbar: " + error.message + ". Laden Sie die Seite neu.");
     return;
   }
-  service.replaceChildren(...services.map((one) => new Option(one.name, one.id)));
+  const automatic = services.length > 1 ? [new Option("Automatisch erkennen", "")] : [];
+  service.replaceChildren(...automatic, ...services.map((one) => new Option(one.name, one.id)));
   const only = document.getElementById("only-service");
   only.textContent = services[0]?.name ?? "";
   only.hidden = services.length !== 1;
@@ -518,6 +559,7 @@ async function ask(text, isAnswer = false) {
   chat.querySelector(".examples")?.remove();
   chat.querySelector(".choices")?.remove();
   const asked = openQuestion;
+  if (!asked) opening = text;
   const asking = questionMessage;
   const isGiven = isAnswer && asking !== null;
   const said = isGiven ? give(asking, text) : say("user", text);
@@ -555,6 +597,7 @@ async function ask(text, isAnswer = false) {
       found = sources(turn, content);
       const law = found.length === 0 ? null
         : { service: found[0].service, sections: found.flatMap((one) => sections(one.legalRef)) };
+      showRecognised(turn);
       const reply = say("assistant", content, law);
       if (openQuestion && turn.some((call) => call.name === "evaluate")) questionMessage = reply;
     }

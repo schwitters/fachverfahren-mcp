@@ -27,6 +27,11 @@ pub struct Header {
     pub name: String,
     /// Questions citizens typically ask.
     pub examples: Vec<String>,
+    /// Words that may mean this service as well as others that list them:
+    /// `Betreuung`.
+    pub shared_words: Vec<String>,
+    /// Words that settle in such a case that this service is meant: `Kita`.
+    pub own_words: Vec<String>,
     /// What can be computed, in the words of citizens. The title alone does
     /// not tell a model which requests belong here.
     pub summary: Option<String>,

@@ -57,6 +57,9 @@ async fn mcp(headers: HeaderMap, Json(request): Json<Value>) -> Response {
         _ if request["params"]["name"] == "add" => {
             json!({"isError": false, "structuredContent": {"sum": request["params"]["arguments"]["a"]}})
         }
+        _ if request["params"]["name"] == "chosen" => {
+            json!({"isError": false, "structuredContent": request["params"]["_meta"]})
+        }
         _ => return Json(json!({"error": {"code": -32601}})).into_response(),
     };
     Json(json!({"result": result})).into_response()
@@ -167,8 +170,10 @@ async fn the_page_learns_the_procedures_and_the_model_the_choice() {
     // The invented model checks what it is told.
     let messages = json!([{"role": "user", "content": "chosen"}]);
     let body = json!({"messages": messages, "service": "amt.gebuehr"});
-    let (status, _) = send(port, "/step", &body).await;
+    let (status, answer) = send(port, "/step", &body).await;
     assert!(status.contains("200"), "{status}");
+    let told = &answer["calls"][0]["answer"]["fachverfahren/chosen-service"];
+    assert_eq!(told, "amt.gebuehr");
 }
 
 #[tokio::test]

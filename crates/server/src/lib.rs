@@ -10,6 +10,7 @@ mod audit;
 mod caller;
 mod case_inputs;
 mod case_store;
+mod choice;
 mod consensus;
 mod draft_store;
 mod drafting;

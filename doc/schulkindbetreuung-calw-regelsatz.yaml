@@ -20,6 +20,8 @@ ruleset:
   summary: >
     Was die Betreuung von Grundschulkindern vor und nach dem Unterricht
     (Kernzeit, Hort, Nachmittagsbetreuung) im Monat kostet, samt Mittagessen
+  shared_words: [Betreuung, Kinderbetreuung, Mittagessen, Verpflegung, Elternbeitrag]
+  own_words: [Schule, Schulkind, Hort, Kernzeit, Nachmittagsbetreuung, Unterricht, Klasse]
   issuer: Stadt Calw, Gemeinderat
   enacted: 2026-07-23
   valid_from: 2026-09-01

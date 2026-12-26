@@ -24,6 +24,8 @@ ruleset:
     Was ein Platz in einer städtischen Kindertageseinrichtung (Kita,
     Kindergarten, Krippe) im Monat kostet, je nach Alter des Kindes,
     Betreuungszeit, Zahl der Kinder und Einkommensstufe, samt Verpflegung
+  shared_words: [Betreuung, Kinderbetreuung, Mittagessen, Verpflegung, Elternbeitrag]
+  own_words: [Kita, Kindergarten, Krippe, Kindertagesstätte, Kleinkind]
   issuer: Stadt Calw, Gemeinderat
   enacted: 2026-07-23
   valid_from: 2026-09-01

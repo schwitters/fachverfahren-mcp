@@ -1989,5 +1989,76 @@
         "nicht erlaubt"
       ]
     }
+  },
+  {
+    "id": "betreuung-mehrdeutig",
+    "start": "Was kostet die Betreuung für mein Kind?",
+    "told": [],
+    "replies": {
+      "service": [
+        "Die Kita."
+      ],
+      "geburtsdatum": [
+        "Am 10. Mai 2024."
+      ],
+      "monat": [
+        "Ab Januar 2027."
+      ],
+      "betreuungszeit": [
+        "30 Stunden."
+      ],
+      "kinder_im_haushalt": [
+        "Zwei."
+      ],
+      "einkommensstufe": [
+        "Zwischen 35.000 und 50.000 Euro."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "294.8"
+      ],
+      "inputs": {
+        "geburtsdatum": "2024-05-10",
+        "monat": "2027-01-01/2027-01-31",
+        "betreuungszeit": "30 Stunden",
+        "kinder_im_haushalt": 2,
+        "einkommensstufe": "Zwischen 35.000 und 50.000 Euro"
+      }
+    }
+  },
+  {
+    "id": "heiraten-mehrdeutig",
+    "start": "Wir möchten heiraten. Was kostet das?",
+    "told": [],
+    "replies": {
+      "service": [
+        "Die Hallenmiete."
+      ],
+      "halle": [
+        "Die Aula in Calw."
+      ],
+      "zweck": [
+        "Hochzeit."
+      ],
+      "tage": [
+        "1 Tag."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "935"
+      ]
+    }
   }
 ]

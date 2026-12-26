@@ -11,6 +11,9 @@ const MAX_ANSWER_TOKENS: u32 = 3_000;
 
 const MAX_CODE_LENGTH: usize = 64;
 
+/// Tells the MCP server which service the person chose on the page.
+const CHOSEN_SERVICE: &str = "fachverfahren/chosen-service";
+
 const ROLE: &str = "Du bist der Assistent einer Behörde. \
 Antworte kurz und auf Deutsch. ";
 
@@ -168,7 +171,7 @@ impl Assistant {
             calls: Vec::new(),
         };
         for request in &requested {
-            let call = self.run_tool(request, code).await?;
+            let call = self.run_tool(request, code, service).await?;
             step.messages.push(json!({
                 "role": "tool",
                 "tool_call_id": text_at(request, "/id"),
@@ -205,7 +208,12 @@ impl Assistant {
         Ok(post_json(&url, &[], &body).await?)
     }
 
-    async fn run_tool(&self, request: &Value, code: Option<&str>) -> Result<ToolCall, StepError> {
+    async fn run_tool(
+        &self,
+        request: &Value,
+        code: Option<&str>,
+        service: Option<&str>,
+    ) -> Result<ToolCall, StepError> {
         let name = text_at(request, "/function/name").to_owned();
         let written = text_at(request, "/function/arguments");
         let Ok(arguments) = serde_json::from_str::<Value>(written) else {
@@ -216,7 +224,11 @@ impl Assistant {
                 answer: json!({"error": "invalid_format", "hint": "Die Argumente sind kein gültiges JSON."}),
             });
         };
-        let params = json!({"name": name, "arguments": arguments});
+        let mut params = json!({"name": name, "arguments": arguments});
+        // The server need not ask which service is meant.
+        if let (Some(service), Some(params)) = (service, params.as_object_mut()) {
+            params.insert("_meta".to_owned(), json!({CHOSEN_SERVICE: service}));
+        }
         let (failed, answer) = match self.mcp("tools/call", params, code).await {
             Ok(result) => (
                 result.get("isError") == Some(&json!(true)),

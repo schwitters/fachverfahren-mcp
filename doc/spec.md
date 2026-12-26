@@ -58,7 +58,7 @@ Ein Regelsatz ist eine YAML-Datei mit festen Schlüsselwörtern. Der Kern ist f�
 | --- | --- | --- |
 | `language` | Version des Kerns, z. B. `admin-rules/1` | ja |
 | `uses` | Liste der genutzten Bausteine, z. B. `[levy/1, deadlines/1]` | nein |
-| `ruleset` | `id`, `title`, optional `name`, `examples` und `summary`, `issuer`, `enacted`, `valid_from`, `valid_to`, `version_date`, `replaces`, `legal_basis`, `source`, `text_file` | ja |
+| `ruleset` | `id`, `title`, optional `name`, `examples`, `shared_words`, `own_words` und `summary`, `issuer`, `enacted`, `valid_from`, `valid_to`, `version_date`, `replaces`, `legal_basis`, `source`, `text_file` | ja |
 | `terms` | je Begriff: `description` (mit Abgrenzung), `legal_ref`, `synonyms` | ja |
 | `types` | benannte Typen, die Eingaben, Parameter, Tabellen und Regeln wiederverwenden | nein |
 | `inputs` | je Feld: `type`, `origin`, `channel`, `question`, `example`, `synonyms`, `optional`, `default`, `empty_means`, `relevant_when`, bei Listen `item_label` | ja |
@@ -83,6 +83,14 @@ Gesetzestext:
 - Der Text dient der Auskunft. Gerechnet wird nur mit den Regeln.
 
 `name` ist der kurze Name für Auswahllisten, `examples` sind typische Fragen der Bürger. Beide zeigt die Chatseite.
+
+`shared_words` sind Wörter, die auch ein anderes Verfahren meinen können, etwa „Betreuung“ bei Kita und Schulkindbetreuung. `own_words` klären in einem solchen Fall, dass dieses Verfahren gemeint ist, etwa „Kindergarten“. Beide müssen Einzelwörter mit mindestens vier Buchstaben sein; gefunden werden sie auch in Zusammensetzungen („Kitaplatz“). Steht dasselbe mehrdeutige Wort bei mindestens zwei Verfahren, gehört das vom Modell gewählte dazu und nennt die Nachricht nicht genau dieses mit einem eigenen Wort, fragt der Server beim ersten Aufruf von `evaluate`:
+
+- Die Frage ist `next_question` mit `field: service` und den Namen der Verfahren als `options`. Der Fall ist angelegt, enthält aber noch keine Angaben und erscheint in keiner Liste.
+- Die Antwort kommt wie jede andere als `answer` mit der `case_id`. Der Server ordnet sie zu, wertet die erste Nachricht aus und rechnet mit dem gewählten Verfahren weiter, auch wenn das Modell weiter das alte `service` schickt.
+- Er fragt nicht, wenn die Person das Verfahren selbst gewählt hat. Das teilt die Chatseite in `_meta` mit: `"fachverfahren/chosen-service": "<id>"`.
+
+Die Chatseite steht zu Beginn auf „Automatisch erkennen“. Sie nennt das erkannte Verfahren über der Antwort; „ändern“ stellt die Frage im gewählten Verfahren neu.
 
 `summary` sagt in den Worten der Bürger, was der Regelsatz berechnet. Der Text steht in der Beschreibung von `evaluate`, denn aus dem amtlichen Titel erkennt ein Modell nicht, dass „Gewerbe anmelden“ zu den Verwaltungsgebühren gehört.
 
@@ -729,7 +737,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 56 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 58 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,
@@ -762,6 +770,15 @@ Vollständige Messung vom 26.12.2026, 32 Dialoge mit je fünf Läufen, zwei Rege
 | --- | --- | --- | --- |
 | Gemma 4 12B (`gemma-4-12b-qat`) | 158 von 160 | 31 von 32 | `zwei-leistungen` 3 von 5 |
 | Muse Glimmer 1.5 30B (Q4_K_XL) | 160 von 160 | 32 von 32 | keiner |
+
+Vollständige Messung vom 26.12.2026, 42 Dialoge mit je fünf Läufen, 8 Verfahren, Server auf dem Stand von Commit `1849cc0` (noch ohne Musikschule, Marktgebühren, Hallenmiete und automatische Auswahl des Fachverfahrens):
+
+| Modell | fehlerfreie Läufe | bestandene Dialoge | nicht bestanden |
+| --- | --- | --- | --- |
+| Gemma 4 12B (`gemma-4-12b-qat`) | 200 von 210 | 39 von 42 | `sachbearbeitung`, `zwei-leistungen`, `kita-geburtstag` je 3 von 5 |
+| Muse Glimmer 1.5 30B (Q4_K_XL) | 210 von 210 | 42 von 42 | keiner |
+
+Einzelne Fehler in bestandenen Dialogen bei Gemma: je einer in `zwei-hunde`, `vorschrift-finden`, `kopien` und `geldspielgeraete-alte-fassung`.
 
 
 Läuft ein Dialog falsch, wird zuerst Feldname, Frage, Beispiel oder Serverantwort verbessert. Ein Zusatz im Prompt ist das letzte Mittel.

@@ -8,7 +8,7 @@ use rmcp::model::{
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::Services;
 use crate::caller::Caller;
@@ -19,6 +19,9 @@ const SERVER_NAME: &str = "fachverfahren-mcp";
 const INSTRUCTIONS: &str = "Du vermittelst zwischen einer Person und diesem Server. \
 Du rechnest, deutest und entscheidest nicht selbst. \
 Gib Angaben der Person im Wortlaut weiter und Antworten des Servers mit unveränderten Zahlen und Daten.";
+
+/// Metadata of a call: the service the person chose themselves on a page.
+const CHOSEN_SERVICE: &str = "fachverfahren/chosen-service";
 
 #[derive(Clone)]
 pub(crate) struct McpServer {
@@ -128,7 +131,10 @@ impl ServerHandler for McpServer {
             }
             cases::GET => cases::get(input, &self.services, caller, today),
             entities::FIND => entities::find(input, services, today),
-            evaluate::NAME => evaluate::call(input, &self.services, caller, today),
+            evaluate::NAME => {
+                let chosen = context.meta.get(CHOSEN_SERVICE).and_then(Value::as_str);
+                evaluate::call(input, &self.services, caller, today, chosen)
+            }
             propose::NAME => propose::call(input, &self.services, caller, today),
             _ => return Err(ErrorData::method_not_found::<CallToolRequestMethod>()),
         };

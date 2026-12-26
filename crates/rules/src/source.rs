@@ -320,6 +320,10 @@ pub(crate) struct HeaderSpec {
     pub(crate) summary: Option<String>,
     #[serde(default)]
     pub(crate) examples: Vec<String>,
+    #[serde(default)]
+    pub(crate) shared_words: Vec<String>,
+    #[serde(default)]
+    pub(crate) own_words: Vec<String>,
     pub(crate) issuer: String,
     pub(crate) enacted: Option<String>,
     pub(crate) valid_from: String,

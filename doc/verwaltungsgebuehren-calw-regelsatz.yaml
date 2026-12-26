@@ -32,6 +32,8 @@ ruleset:
     einer Unterschrift, Namensänderung, Kirchenaustritt, Fundsache, Bauakte,
     Baulast, Waffenschein, Gaststättenerlaubnis, Archivrecherche, Trauung an
     einem externen Ort und weitere Bescheinigungen
+  shared_words: [heiraten, Hochzeit]
+  own_words: [Standesamt, Trauung, Trauraum, Familienname, Nachname]
   issuer: Stadt Calw, Gemeinderat
   enacted: 2006-12-15
   valid_from: 2025-08-01
