@@ -37,6 +37,8 @@ cargo run -p fachverfahren-chat
 
 Dann <http://127.0.0.1:8760/> öffnen. Wie es weitergeht, zeigt das [Tutorial](doc/tutorial.md). Es beginnt ohne Sprachmodell.
 
+Die **Hilfe** erklärt mit Diagrammen, wie aus einer Satzung ein Regelsatz wird, wie eine Auskunft abläuft und was die Werkzeuge tun. Sie steht bei laufender Chatseite unter <http://127.0.0.1:8760/hilfe>, im Repository als [help.html](crates/chat/src/help.html). GitHub zeigt davon nur den Quelltext.
+
 ## Bauen
 
 Die Rust-Version steht in `rust-toolchain.toml`. `rustup` lädt sie beim ersten Aufruf von `cargo` selbst nach. Der C-Compiler wird für das mitgelieferte SQLite gebraucht, eine eigene Datenbank nicht. Der erste Bau braucht Internet.
@@ -114,6 +116,8 @@ llama-server --model /pfad/zum/modell.gguf --port 8080 --jinja
 ```
 
 Das Modell muss Werkzeuge aufrufen können.
+
+Beide Modelle eignen sich, Muse Glimmer 1.5 30B arbeitet aber zuverlässiger: In 42 Testgesprächen mit je fünf Läufen blieb es in 210 von 210 Läufen fehlerfrei, das kleinere Gemma 4 12B in 200 von 210. Gemessen wurde am 26.12.2026 mit damals 8 Verfahren, Einzelheiten stehen in der [Spezifikation](doc/spec.md), Abschnitt 10.
 
 ## Einstellungen
 
