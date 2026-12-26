@@ -32,6 +32,15 @@ const LAST: [&str; 10] = [
     "vergangenes",
 ];
 
+const NEXT: [&str; 6] = [
+    "nächste",
+    "nächsten",
+    "nächstes",
+    "nächster",
+    "kommende",
+    "kommenden",
+];
+
 /// The first and the last day that can be meant; the same if it is clear.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Period {
@@ -46,6 +55,8 @@ pub(crate) struct Time {
     /// Whether it depends on the present day; the person should then see
     /// what the server made of it.
     pub(crate) is_relative: bool,
+    /// Whether the year was left out, so that the next year may be meant too.
+    pub(crate) is_year_open: bool,
     /// How many words it takes.
     pub(crate) length: usize,
 }
@@ -84,6 +95,12 @@ impl Period {
             NaiveDate::from_ymd_opt(year, 1, 1)?,
             NaiveDate::from_ymd_opt(year, 12, 31)?,
         )
+    }
+
+    /// The same days one year later.
+    pub(crate) fn a_year_later(self) -> Option<Self> {
+        let later = |day: NaiveDate| day.checked_add_months(Months::new(12));
+        Self::new(later(self.first)?, later(self.last)?)
     }
 
     /// People speak about what has happened, so it ends today at the latest.
@@ -161,6 +178,7 @@ pub(crate) fn year(word: &str) -> Option<Time> {
     Some(Time {
         period,
         is_relative: false,
+        is_year_open: false,
         length: 1,
     })
 }
@@ -171,16 +189,17 @@ pub(crate) fn leading(words: &[&str], today: NaiveDate) -> Option<Time> {
         return Some(Time {
             period: Period::day(day),
             is_relative: false,
+            is_year_open: false,
             length,
         });
     }
-    let relative = |period: Period, length| {
-        Some(Time {
-            period: period.until(today)?,
-            is_relative: true,
-            length,
-        })
+    let as_named = |period: Period, length| Time {
+        period,
+        is_relative: true,
+        is_year_open: false,
+        length,
     };
+    let relative = |period: Period, length| Some(as_named(period.until(today)?, length));
     if let Some(ago) = day_name(words.first()?) {
         let day = today.checked_sub_days(Days::new(ago))?;
         return relative(Period::day(day), 1);
@@ -190,6 +209,9 @@ pub(crate) fn leading(words: &[&str], today: NaiveDate) -> Option<Time> {
     }
     if let Some((period, length)) = calendar_unit(words, today) {
         return relative(period, length);
+    }
+    if let Some((period, length)) = next_unit(words, today) {
+        return Some(as_named(period, length));
     }
     if let Some(time) = day_without_year(words, today) {
         return Some(time);
@@ -300,6 +322,32 @@ fn calendar_unit(words: &[&str], today: NaiveDate) -> Option<(Period, usize)> {
     Some((period, 2))
 }
 
+/// `nächsten Monat`, `nächstes Jahr`, `nächstes Jahr im März`.
+fn next_unit(words: &[&str], today: NaiveDate) -> Option<(Period, usize)> {
+    let [which, name, rest @ ..] = words else {
+        return None;
+    };
+    if !NEXT.contains(which) {
+        return None;
+    }
+    let period = match unit(name)? {
+        // Whether the coming week or the one after it is meant is not clear.
+        Unit::Day | Unit::Week => return None,
+        Unit::Month => {
+            let day = today.checked_add_months(Months::new(1))?;
+            Period::new(dates::month_start(day).ok()?, dates::month_end(day).ok()?)?
+        }
+        Unit::Year => {
+            let year = today.year().checked_add(1)?;
+            if let Some((period, length)) = month_in(rest, year) {
+                return Some((period, length.checked_add(2)?));
+            }
+            Period::year(year)?
+        }
+    };
+    Some((period, 2))
+}
+
 /// `3. August`, the last one that has been.
 fn day_without_year(words: &[&str], today: NaiveDate) -> Option<Time> {
     let [day, name, rest @ ..] = words else {
@@ -311,6 +359,7 @@ fn day_without_year(words: &[&str], today: NaiveDate) -> Option<Time> {
         return Some(Time {
             period: Period::day(NaiveDate::from_ymd_opt(year, month, day)?).until(today)?,
             is_relative: true,
+            is_year_open: false,
             length: length.checked_add(2)?,
         });
     }
@@ -325,6 +374,7 @@ fn day_without_year(words: &[&str], today: NaiveDate) -> Option<Time> {
     Some(Time {
         period: Period::day(day),
         is_relative: true,
+        is_year_open: true,
         length: 2,
     })
 }
@@ -341,6 +391,7 @@ fn month(words: &[&str], today: NaiveDate) -> Option<Time> {
         return Some(Time {
             period: part_of_month(year, month, part)?,
             is_relative: false,
+            is_year_open: false,
             length: length.checked_add(1)?,
         });
     }
@@ -348,6 +399,7 @@ fn month(words: &[&str], today: NaiveDate) -> Option<Time> {
         return Some(Time {
             period: part_of_month(year, month, part)?.until(today)?,
             is_relative: true,
+            is_year_open: false,
             length: length.checked_add(more)?,
         });
     }
@@ -362,6 +414,7 @@ fn month(words: &[&str], today: NaiveDate) -> Option<Time> {
     Some(Time {
         period,
         is_relative: true,
+        is_year_open: true,
         length,
     })
 }
@@ -449,6 +502,9 @@ mod tests {
             ("im Dezember", "2026-12-01/2026-12-25"),
             ("am 3. August", "2026-08-03"),
             ("am 28. Dezember", "2025-12-28"),
+            ("ab nächsten Monat", "2027-01-01/2027-01-31"),
+            ("nächstes Jahr", "2027-01-01/2027-12-31"),
+            ("nächstes Jahr im März", "2027-03-01/2027-03-31"),
         ] {
             assert_eq!(read(text), Some((period.to_owned(), true)), "{text}");
         }
@@ -466,6 +522,7 @@ mod tests {
     fn what_is_not_clear_is_not_read() {
         for text in [
             "vor Kurzem",
+            "nächste Woche",
             "etwa im März",
             "nach dem 1. Mai 2020",
             "im März oder April",

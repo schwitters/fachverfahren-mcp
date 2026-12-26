@@ -1,0 +1,397 @@
+# Gebührensatzung für Kindertageseinrichtungen der Stadt Calw als
+# ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Satzung in der Fassung vom 01.09.2026, kein
+# Ersatz für ihren Text. Bei Abweichung gilt die Satzung. Keine Rechtsberatung.
+#
+# Gerechnet wird die Monatsgebühr für ein Kind. Nicht abgebildet sind:
+#   - Ferienbetreuung in einer Ausweicheinrichtung (§ 4 Abs. 9)
+#   - die Höhe des Einkommens (§ 5 Abs. 1): Gefragt wird nur nach der Stufe,
+#     denn mehr braucht die Rechnung nicht
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.kita
+  title: Satzung über die Erhebung von Gebühren für die Kindertageseinrichtungen
+  name: Kita-Gebühren Calw
+  examples:
+    - Was kostet ein Kita-Platz in Calw?
+    - Meine Tochter wird bald drei. Was zahle ich dann für die Kita?
+    - Welche Ermäßigung gibt es nach dem Einkommen?
+    - Muss ich die Kita-Gebühr auch in den Ferien zahlen?
+  summary: >
+    Was ein Platz in einer städtischen Kindertageseinrichtung (Kita,
+    Kindergarten, Krippe) im Monat kostet, je nach Alter des Kindes,
+    Betreuungszeit, Zahl der Kinder und Einkommensstufe, samt Verpflegung
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2026-07-23
+  valid_from: 2026-09-01
+  valid_to: null
+  version_date: month_start(monat)
+  replaces: Gebührensatzung für Kindertageseinrichtungen vom 2025-07-24
+  legal_basis:
+    - GemO BW § 4
+    - KAG BW §§ 2, 19
+    - SGB VIII §§ 22, 24, 90, 97a
+    - KiTaG BW §§ 1, 6
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: kita-calw-satzung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  betreuungsgebuehr:
+    legal_ref: § 4 Abs. 1
+    description: >
+      Monatsgebühr für einen Betreuungsplatz. Sie wird für 11 Monate im
+      Kalenderjahr erhoben, auch in den Ferien und bei Schließtagen. Nicht
+      gemeint ist die Gebühr für die Schulkindbetreuung.
+    synonyms: [Kita-Gebühr, Kindergartengebühr, Elternbeitrag, Kitabeitrag]
+  mutterbetrag:
+    legal_ref: § 4 Abs. 2
+    description: >
+      Ausgangsbetrag von 226,25 Euro, aus dem alle Gebühren abgeleitet sind.
+      Mit der Mutter des Kindes hat das Wort nichts zu tun.
+  verpflegungskostenpauschale:
+    legal_ref: § 4 Abs. 8
+    description: >
+      Monatlicher Betrag für das Mittagessen in den Ganztageseinrichtungen.
+      Er kommt zur Betreuungsgebühr hinzu und wird ab dem zweiten
+      Betreuungsmonat erhoben. Die Teilnahme am Essen ist dort Pflicht.
+    synonyms: [Essensgeld, Mittagessen, Verpflegung]
+  gebuehrenermaessigung:
+    legal_ref: § 4 Abs. 7, § 5
+    description: >
+      Abzug nach dem Einkommen, in vier Stufen. Er gilt erst, wenn die
+      Unterlagen zum Einkommen vorliegen.
+    synonyms: [Ermäßigung, Einkommensstufe, Rabatt]
+  zu_versteuerndes_einkommen:
+    legal_ref: § 5 Abs. 1
+    description: >
+      Einkommen nach dem Einkommensteuergesetz beim Eintritt in die
+      Einrichtung. Ersatzweise der Bruttoarbeitslohn des Vorjahres abzüglich
+      des Arbeitnehmer-Pauschbetrags. Unterhalt und staatliche Leistungen
+      zählen mit, Kindergeld nicht.
+    synonyms: [Einkommen, Gehalt, Lohn]
+  kuendigung:
+    legal_ref: § 8 Abs. 1
+    description: >
+      Der Platz lässt sich schriftlich mit einer Frist von vier Wochen zum
+      Monatsende kündigen.
+    synonyms: [abmelden, Abmeldung]
+
+# ---------------------------------------------------------------------------
+types:
+  betreuungszeit:
+    type: enum
+    values: [stunden_30, stunden_45, stunden_50]
+    # Verglichen wird der ganze Text, ohne Groß- und Kleinschreibung,
+    # Leerzeichen und Bindestriche. "Halbtags" und "Ganztags" stehen nicht
+    # hier: Ganztags kann 45 oder 50 Stunden heißen.
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        stunden_30: [30 Stunden, "30", 30 Std., 30h, verlängerte Öffnungszeiten, VÖ, 6 Stunden am Tag]
+        stunden_45: [45 Stunden, "45", 45 Std., 45h]
+        stunden_50: [50 Stunden, "50", 50 Std., 50h]
+
+  einkommensstufe:
+    type: enum
+    values: [bis_25000, bis_35000, bis_50000, bis_65000, ueber_65000, keine_angabe]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        bis_25000: [bis 25.000 Euro, unter 25.000 Euro, höchstens 25.000 Euro, Stufe I, Stufe 1]
+        bis_35000: [bis 35.000 Euro, 25.000 bis 35.000 Euro, über 25.000 bis 35.000 Euro, zwischen 25.000 und 35.000 Euro, Stufe II, Stufe 2]
+        bis_50000: [bis 50.000 Euro, 35.000 bis 50.000 Euro, über 35.000 bis 50.000 Euro, zwischen 35.000 und 50.000 Euro, Stufe III, Stufe 3]
+        bis_65000: [bis 65.000 Euro, 50.000 bis 65.000 Euro, über 50.000 bis 65.000 Euro, zwischen 50.000 und 65.000 Euro, Stufe IV, Stufe 4]
+        ueber_65000: [über 65.000 Euro, mehr als 65.000 Euro, darüber, Stufe V, Stufe 5]
+        keine_angabe: [keine Angabe, möchte ich nicht sagen, möchte ich nicht angeben, will ich nicht sagen, sage ich nicht, weiß ich nicht]
+
+  altersgruppe: { type: enum, values: [unter_3, ab_3] }
+
+# ---------------------------------------------------------------------------
+inputs:
+  geburtsdatum:
+    type: date
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wann ist das Kind geboren?
+    example: 2024-02-15
+    synonyms: [Geburtstag, Alter, geboren]
+    from_text:
+      statement: "Geburtsdatum des Kindes: {}."
+      cues: [geboren, Geburtstag, Geburtsdatum]
+  monat:
+    type: date
+    min: 2026-09-01
+    origin: register
+    channel: [citizen, caseworker]
+    question: Für welchen Monat soll die Gebühr berechnet werden?
+    example: 2027-01-01
+    synonyms: [Beginn, Zeitpunkt, ab wann]
+    from_text:
+      statement: "Gefragt ist nach dem Monat: {}."
+      cues: [ab, im, für]
+      unless: [geboren, Geburtstag, Geburtsdatum]
+  betreuungszeit:
+    type: betreuungszeit
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Stunden in der Woche wird das Kind betreut, 30, 45 oder 50?
+    example: 30 Stunden
+    synonyms: [Betreuungsumfang, Öffnungszeit, Ganztag, halbtags]
+    from_text:
+      statement: "Betreuungszeit in der Woche: {}."
+  kinder_im_haushalt:
+    type: number
+    integer: true
+    min: 1
+    max: 20
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Kinder unter 18 Jahren leben in Ihrem Haushalt, dieses Kind mitgezählt?
+    example: 2
+    synonyms: [Geschwister, Kinderzahl, Familie]
+  einkommensstufe:
+    type: einkommensstufe
+    origin: register
+    channel: [citizen, caseworker]
+    question: >
+      In welcher Stufe liegt Ihr zu versteuerndes Einkommen im Jahr: bis
+      25.000 Euro, bis 35.000 Euro, bis 50.000 Euro, bis 65.000 Euro oder über
+      65.000 Euro? Sie können auch „keine Angabe“ sagen, dann rechne ich ohne
+      Ermäßigung.
+    example: 35.000 bis 50.000 Euro
+    synonyms: [Einkommen, Gehalt, Verdienst]
+    from_text:
+      statement: "Einkommensstufe: {}."
+  staedtische_einrichtung:
+    type: bool
+    optional: true
+    default: true
+    empty_means: Das Kind besucht eine Einrichtung der Stadt Calw, keine kirchliche oder freie.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Ist es eine Einrichtung der Stadt Calw, also keine kirchliche oder freie?
+    example: true
+    synonyms: [Träger, kirchlich, privat]
+  erster_betreuungsmonat:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Es ist nicht der erste Betreuungsmonat.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Ist es der erste Monat, in dem das Kind betreut wird?
+    example: false
+    synonyms: [Eingewöhnung]
+
+# ---------------------------------------------------------------------------
+parameters:
+  verpflegung_im_monat: { type: amount, value: 68, legal_ref: § 4 Abs. 8 }
+
+tables:
+  betreuungsgebuehr_30_stunden:
+    legal_ref: § 4 Abs. 3, 4
+    result: amount
+    axes:
+      - { name: altersgruppe, type: altersgruppe, match: exact, keys: [unter_3, ab_3] }
+      - { name: kinder, type: number, match: exact, keys: [1, 2, 3, 4], otherwise: last }
+    cells:
+      - ["362.00", "342.80", "310.80", "278.80"]
+      - ["226.25", "214.25", "194.25", "174.25"]
+
+  betreuungsgebuehr_45_stunden:
+    legal_ref: § 4 Abs. 5, 6
+    result: amount
+    axes:
+      - { name: altersgruppe, type: altersgruppe, match: exact, keys: [unter_3, ab_3] }
+      - { name: kinder, type: number, match: exact, keys: [1, 2, 3, 4], otherwise: last }
+    cells:
+      - ["671.96", "636.32", "576.92", "517.52"]
+      - ["447.98", "424.22", "384.62", "345.02"]
+
+  ermaessigung_auf_mutterbetrag:
+    legal_ref: § 4 Abs. 7
+    result: amount
+    axes:
+      - name: stufe
+        type: einkommensstufe
+        match: exact
+        keys: [bis_25000, bis_35000, bis_50000, bis_65000, ueber_65000, keine_angabe]
+    cells: [60, 45, 30, 15, 0, 0]
+
+  # Die Ermäßigung gilt für den Mutterbetrag und wächst mit demselben Faktor
+  # wie die Gebühr. So stehen die Beträge auch in der Übersichtstabelle der
+  # Satzung. 45 Stunden: 3,3 mal 0,9 und 2,2 mal 0,9.
+  faktor:
+    legal_ref: § 4 Abs. 3, 4, 5, 6
+    result: number
+    axes:
+      - { name: altersgruppe, type: altersgruppe, match: exact, keys: [unter_3, ab_3] }
+      - { name: betreuungszeit, type: betreuungszeit, match: exact, keys: [stunden_30, stunden_45] }
+    cells:
+      - ["1.6", "2.97"]
+      - [1, "1.98"]
+
+# ---------------------------------------------------------------------------
+rules:
+  altersgruppe:
+    legal_ref: § 4 Abs. 1
+    type: altersgruppe
+    value: if(month_start(date_add(geburtsdatum, 3, year)) <= month_start(monat), "ab_3", "unter_3")
+
+  gebuehr_ohne_ermaessigung:
+    legal_ref: § 4 Abs. 3, 4, 5, 6
+    type: amount
+    value: >
+      if(betreuungszeit = "stunden_30",
+      lookup(betreuungsgebuehr_30_stunden, altersgruppe, kinder_im_haushalt),
+      lookup(betreuungsgebuehr_45_stunden, altersgruppe, kinder_im_haushalt))
+
+  ermaessigung:
+    legal_ref: § 4 Abs. 7
+    type: amount
+    value: >
+      round(lookup(ermaessigung_auf_mutterbetrag, einkommensstufe)
+      * lookup(faktor, altersgruppe, betreuungszeit), 2)
+
+  betreuungsgebuehr:
+    legal_ref: § 4
+    type: amount
+    value: gebuehr_ohne_ermaessigung - ermaessigung
+
+  verpflegung:
+    legal_ref: § 4 Abs. 8
+    type: amount
+    value: if(betreuungszeit = "stunden_30" or erster_betreuungsmonat, 0 EUR, verpflegung_im_monat)
+
+  monatsbetrag:
+    legal_ref: § 4 Abs. 1, 8
+    type: amount
+    value: betreuungsgebuehr + verpflegung
+
+outputs:
+  result:
+    - monatsbetrag
+  derived:
+    - altersgruppe
+    - betreuungsgebuehr
+    - ermaessigung
+    - verpflegung
+  answer_template: >
+    Für dieses Kind sind im Monat {monatsbetrag} Euro zu zahlen, davon
+    {betreuungsgebuehr} Euro für die Betreuung und {verpflegung} Euro für die
+    Verpflegung. Gezahlt wird für 11 Monate im Kalenderjahr.
+    Eine Ermäßigung nach dem Einkommen gibt es nur mit Unterlagen.
+    Das ist eine unverbindliche Auskunft. Verbindlich ist der Gebührenbescheid.
+
+# ---------------------------------------------------------------------------
+explanation:
+  - legal_ref: § 4 Abs. 1
+    applies_when: altersgruppe = "unter_3"
+    text: >
+      Das Kind wird am {date_add(geburtsdatum, 3, year)} drei Jahre alt. In diesem Monat gilt noch
+      die Gebühr für Kinder unter 3 Jahren.
+  - legal_ref: § 4 Abs. 1
+    applies_when: altersgruppe = "ab_3"
+    text: >
+      Das Kind wird oder wurde am {date_add(geburtsdatum, 3, year)} drei Jahre alt. Ab dem Ersten
+      dieses Monats gilt die Gebühr für Kinder über 3 Jahren.
+  - legal_ref: § 4 Abs. 3, 4, 5, 6
+    text: >
+      Kinder unter 18 Jahren im Haushalt: {kinder_im_haushalt}. Damit beträgt die Gebühr
+      {gebuehr_ohne_ermaessigung} Euro im Monat.
+  - legal_ref: § 4 Abs. 7
+    applies_when: ermaessigung > 0 EUR
+    text: Nach der Einkommensstufe werden davon {ermaessigung} Euro abgezogen.
+  - legal_ref: § 4 Abs. 7
+    applies_when: ermaessigung = 0 EUR
+    text: Eine Ermäßigung nach dem Einkommen ist nicht berücksichtigt.
+  - legal_ref: § 4 Abs. 8
+    applies_when: verpflegung > 0 EUR
+    text: Für das Mittagessen kommen {verpflegung} Euro im Monat hinzu.
+  - legal_ref: § 4 Abs. 8
+    applies_when: erster_betreuungsmonat and betreuungszeit != "stunden_30"
+    text: Im ersten Betreuungsmonat fällt die Pauschale für das Mittagessen noch nicht an.
+
+# ---------------------------------------------------------------------------
+deadlines:
+  unterlagen_zum_einkommen:
+    legal_ref: § 5 Abs. 2
+    applies_when: ermaessigung > 0 EUR
+    from_event: erster_betreuungstag
+    duration: 14 day
+    note: Ohne Unterlagen gibt es keine Ermäßigung.
+
+# ---------------------------------------------------------------------------
+human_decision:
+  fields: []
+  steps:
+    - Prüfung der Unterlagen und Festlegung der Einkommensstufe (§ 5 Abs. 1, 2)
+    - Neufestsetzung, wenn sich Einkommen oder Kinderzahl ändern (§ 5 Abs. 1)
+    - Jeder Gebührenbescheid (§ 6 Abs. 3)
+
+# ---------------------------------------------------------------------------
+open_questions:
+  # Ohne Annahme: Der Server gibt dann kein Ergebnis aus.
+  - id: K1
+    legal_ref: § 2 Abs. 1
+    question: >
+      Die Satzung gilt nur für Einrichtungen der Stadt. Welche Gebühr erhebt
+      der kirchliche oder freie Träger? Das weiß nur der Träger selbst.
+    affects: [monatsbetrag]
+    applies_when: not staedtische_einrichtung
+  - id: K2
+    legal_ref: § 4 Abs. 5, 6
+    question: >
+      Welche Beträge gelten bei 50 Stunden in der Woche? Die Satzung nennt dafür
+      nur den Faktor. Ihre Tabellen gelten für 45 Stunden.
+    affects: [monatsbetrag]
+    applies_when: staedtische_einrichtung and betreuungszeit = "stunden_50"
+
+# ---------------------------------------------------------------------------
+# Alle 80 Beträge der Übersichtstabelle prüft crates/rules/tests/calw.rs.
+tests:
+  - id: K01
+    title: Über 3 Jahre, 30 Stunden, 1 Kind, ohne Ermäßigung
+    inputs: { geburtsdatum: 2022-05-10, monat: 2026-10-01, betreuungszeit: stunden_30, kinder_im_haushalt: 1, einkommensstufe: ueber_65000 }
+    expected: { status: computed, monatsbetrag: "226.25", altersgruppe: ab_3, verpflegung: 0 }
+  - id: K02
+    title: Unter 3 Jahren, 30 Stunden, 2 Kinder, niedrigste Stufe
+    inputs: { geburtsdatum: 2025-05-10, monat: 2026-10-01, betreuungszeit: stunden_30, kinder_im_haushalt: 2, einkommensstufe: bis_25000 }
+    expected: { status: computed, monatsbetrag: "246.80", ermaessigung: 96 }
+  - id: K03
+    title: Unter 3 Jahren, ganztags, mit Verpflegung
+    inputs: { geburtsdatum: 2025-05-10, monat: 2026-10-01, betreuungszeit: stunden_45, kinder_im_haushalt: 1, einkommensstufe: bis_35000 }
+    expected: { status: computed, monatsbetrag: "606.31", betreuungsgebuehr: "538.31", verpflegung: 68 }
+  - id: K04
+    title: Im Monat des dritten Geburtstags gilt schon die niedrigere Gebühr
+    inputs: { geburtsdatum: 2024-02-28, monat: 2027-02-01, betreuungszeit: stunden_30, kinder_im_haushalt: 1, einkommensstufe: keine_angabe }
+    expected: { status: computed, monatsbetrag: "226.25", altersgruppe: ab_3 }
+  - id: K05
+    title: Im Monat davor gilt noch die höhere
+    inputs: { geburtsdatum: 2024-02-28, monat: 2027-01-31, betreuungszeit: stunden_30, kinder_im_haushalt: 1, einkommensstufe: keine_angabe }
+    expected: { status: computed, monatsbetrag: 362, altersgruppe: unter_3 }
+  - id: K06
+    title: Fünf Kinder zählen wie vier
+    inputs: { geburtsdatum: 2022-05-10, monat: 2026-10-01, betreuungszeit: stunden_45, kinder_im_haushalt: 5, einkommensstufe: bis_65000 }
+    expected: { status: computed, betreuungsgebuehr: "315.32", monatsbetrag: "383.32" }
+  - id: K07
+    title: Keine Verpflegung im ersten Betreuungsmonat
+    inputs: { geburtsdatum: 2022-05-10, monat: 2026-10-01, betreuungszeit: stunden_45, kinder_im_haushalt: 1, einkommensstufe: ueber_65000, erster_betreuungsmonat: true }
+    expected: { status: computed, monatsbetrag: "447.98", verpflegung: 0 }
+  - id: K08
+    title: Angaben im Wortlaut der Person
+    channel: citizen
+    inputs: { geburtsdatum: 2022-05-10, monat: 2026-10-01, betreuungszeit: 30 Stunden, kinder_im_haushalt: 3, einkommensstufe: 35.000 bis 50.000 Euro }
+    expected: { status: computed, monatsbetrag: "164.25" }
+  - id: K09
+    title: Ohne Betreuungszeit kein Ergebnis
+    inputs: { geburtsdatum: 2022-05-10, monat: 2026-10-01 }
+    expected: { status: inputs_missing, field: betreuungszeit }
+  - id: K10
+    title: Kirchlicher Träger
+    inputs: { geburtsdatum: 2022-05-10, monat: 2026-10-01, betreuungszeit: stunden_30, kinder_im_haushalt: 1, einkommensstufe: ueber_65000, staedtische_einrichtung: false }
+    expected: { status: interpretation_open }

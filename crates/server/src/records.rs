@@ -17,6 +17,9 @@ const MIN_WORD_LENGTH: usize = 4;
 /// Length of a one-line description, in characters.
 const LINE_LENGTH: usize = 140;
 
+/// How many records of another kind are pointed out.
+const MAX_LEADS: usize = 5;
+
 /// The kinds of records that everyone may read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -27,10 +30,12 @@ pub(crate) enum Entity {
 }
 
 impl Entity {
+    pub(crate) const ALL: [Self; 3] = [Self::Service, Self::Term, Self::Provision];
+
     /// The names of all kinds, as in tool arguments.
     pub(crate) const NAMES: [&'static str; 3] = ["service", "term", "provision"];
 
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Service => "service",
             Self::Term => "term",
@@ -169,25 +174,42 @@ impl Record<'_> {
                 provision(self.ruleset, id, &[passage], today)
             }
             Subject::Service => {
-                let more = json!({
-                    "title": header.title,
-                    "name": header.name,
-                    "examples": header.examples,
-                    "issuer": header.issuer,
-                    "legal_basis": header.legal_basis,
-                    "answer_text": format!(
-                        "{}, erlassen von: {}, {}. Rechtsgrundlage: {}. Veröffentlicht unter {}",
-                        header.title,
-                        header.issuer,
-                        validity(self.ruleset),
-                        header.legal_basis.join("; "),
-                        header.source
-                    ),
-                });
+                let more = service_facts(self.ruleset);
                 with_source(self.ruleset, Entity::Service, id, today, more)
             }
         }
     }
+}
+
+/// What a service is, and the terms that tell more about it.
+fn service_facts(ruleset: &Ruleset) -> Value {
+    let header = &ruleset.header;
+    let terms: Vec<&str> = ruleset.terms.iter().map(|one| &*one.name).collect();
+    let sections = ruleset.law.iter().flat_map(|law| &law.sections);
+    let provisions: Vec<String> = sections
+        .map(|one| format!("{}/{} {}", header.id, one.legal_ref, one.title))
+        .collect();
+    json!({
+        "terms": terms,
+        "provisions": provisions,
+        "hint": "answer_text beschreibt nur die Leistung. Fragt die Person nach etwas \
+                 Bestimmtem, etwa einer Frist oder einer anderen Gebühr, rufe explain_entity auf: \
+                 mit entity term und einem Eintrag aus terms als id oder mit entity provision \
+                 und einem Eintrag aus provisions.",
+        "title": header.title,
+        "name": header.name,
+        "examples": header.examples,
+        "issuer": header.issuer,
+        "legal_basis": header.legal_basis,
+        "answer_text": format!(
+            "{}, erlassen von: {}, {}. Rechtsgrundlage: {}. Veröffentlicht unter {}",
+            header.title,
+            header.issuer,
+            validity(ruleset),
+            header.legal_basis.join("; "),
+            header.source
+        ),
+    })
 }
 
 fn validity(ruleset: &Ruleset) -> String {
@@ -349,6 +371,21 @@ impl<'a> Records<'a> {
             .collect()
     }
 
+    /// The best matches with their kind and heading, for a model that looked
+    /// for them among another kind of records.
+    pub(crate) fn leads(&self, search: &str) -> Vec<Value> {
+        let found = self.matching(Some(search)).into_iter().take(MAX_LEADS);
+        found
+            .map(|(id, record)| {
+                json!({
+                    "entity": self.entity.name(),
+                    "id": id,
+                    "description": one_line(record.description()),
+                })
+            })
+            .collect()
+    }
+
     pub(crate) fn search(&self, search: Option<&str>, limit: usize) -> Value {
         let found = self.matching(search);
         let records: Vec<Value> = found
@@ -379,6 +416,11 @@ impl<'a> Records<'a> {
             "total": found.len(),
             "hint": hint,
         })
+    }
+
+    /// Whether nothing here fits the search at all.
+    pub(crate) fn is_unknown(&self, search: &str) -> bool {
+        self.matching(Some(search)).is_empty()
     }
 
     /// Finds the one record meant by an identifier, a synonym, or a wording.

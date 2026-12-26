@@ -1,0 +1,289 @@
+# Vergnügungssteuersatzung der Stadt Calw als ausführbarer Regelsatz,
+# Fassung vom 01.01.2019 bis zum 31.12.2026
+#
+# Nicht amtlich. Eine Lesart der Satzung, kein Ersatz für ihren Text. Bei
+# Abweichung gilt die Satzung. Keine Rechtsberatung.
+#
+# Beide Fassungen unterscheiden sich nur in den Steuersätzen und den Tests.
+# Gerechnet wird eine Art von Vergnügung für einen Kalendermonat.
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.vergnuegungssteuer
+  title: Satzung über die Erhebung der Vergnügungssteuer
+  name: Vergnügungssteuer Calw
+  examples:
+    - Ich stelle in meiner Kneipe zwei Dartautomaten auf. Was kostet das an Steuer?
+    - Wie hoch ist die Steuer auf Geldspielgeräte?
+    - Bis wann muss ich die Vergnügungssteuer anmelden?
+  summary: >
+    Was Betriebe im Monat an Vergnügungssteuer zahlen, etwa für
+    Geldspielgeräte, Spielautomaten, Billard, Dart, Tischfußball,
+    Musikautomaten, Diskotheken und Spielclubs
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2018-12-14
+  valid_from: 2019-01-01
+  valid_to: 2026-12-31
+  version_date: month_start(monat)
+  legal_basis:
+    - GemO BW § 4
+    - KAG BW §§ 2, 8, 9
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: vergnuegungssteuer-calw-satzung-2019.md
+
+# ---------------------------------------------------------------------------
+terms:
+  vergnuegungssteuer:
+    legal_ref: § 1, § 2
+    description: >
+      Steuer der Stadt auf Spielgeräte, Tanzbetriebe und Glücksspiel. Zahlen
+      muss sie der Betrieb, nicht die Gäste. Eintritt für Kino, Theater oder
+      Konzerte ist nicht betroffen.
+    synonyms: [Spielautomatensteuer, Automatensteuer, Spielgerätesteuer]
+  einspielergebnis:
+    legal_ref: § 5 Abs. 1
+    description: >
+      Elektronisch gezählte Bruttokasse eines Geldspielgeräts, zuzüglich
+      Röhrenentnahmen und abzüglich Röhrenauffüllungen, Falschgeld,
+      Prüftestgeld und Fehlgeld.
+    synonyms: [Kasse, Bruttokasse, Einnahmen]
+  steuerschuldner:
+    legal_ref: § 4
+    description: >
+      Wer die Steuer zahlt. Bei Spielgeräten ist das, wer sie auf eigene
+      Rechnung aufstellt, sonst der Veranstalter.
+    synonyms: [Aufsteller, Veranstalter]
+  steuerbefreiung:
+    legal_ref: § 3
+    description: >
+      Steuerfrei sind Geräte für Kleinkinder, geschlossene Feiern von
+      Familien, Betrieben und Vereinen, Veranstaltungen von Schulen und
+      Volkshochschulen, Spielgeräte auf Jahrmärkten und Volksfesten sowie
+      Vorführgeräte im Fachhandel.
+    synonyms: [befreit, Ausnahme, steuerfrei]
+  mehrere_spielstellen:
+    legal_ref: § 7
+    description: >
+      Ein Gerät mit mehreren Spielstellen, die unabhängig voneinander bedient
+      werden können, zählt so oft, wie es Spielstellen hat.
+
+# ---------------------------------------------------------------------------
+types:
+  art:
+    type: enum
+    values: [geldspielgeraet, spielapparat_ohne_gewinn, sonstiges_spielgeraet, tanzbetrieb, spielclub]
+    # Verglichen wird der ganze Text. "Spielautomat" steht nicht hier: Das
+    # Wort sagt nicht, ob man Geld gewinnen kann.
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        geldspielgeraet: [Geldspielgerät, Geldspielgeräte, Geldspielautomat, Geldspielautomaten, Spielapparat mit Gewinnmöglichkeit]
+        spielapparat_ohne_gewinn: [Spielapparat ohne Gewinnmöglichkeit, Spielgerät ohne Gewinnmöglichkeit, Flipper, Flipperautomat, Videospielautomat, Unterhaltungsautomat]
+        sonstiges_spielgeraet: [Billard, Billardtisch, Billardtische, Dart, Dartautomat, Dartautomaten, Dartscheibe, Tischfußball, Kicker, Tischkicker, Musikautomat, Musikbox, Jukebox]
+        tanzbetrieb: [Diskothek, Disko, Disco, Club, Tanzcafé, Tanzlokal]
+        spielclub: [Spielclub, Spielkasino, Spielcasino, Kasino, Casino]
+
+  ort:
+    type: enum
+    values: [spielhalle, anderer_ort]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        spielhalle: [Spielhalle, in einer Spielhalle, Spielothek]
+        anderer_ort: [Gaststätte, Gastwirtschaft, Kneipe, Bar, Café, Restaurant, Imbiss, Internetcafé, Hotel, woanders]
+
+# ---------------------------------------------------------------------------
+inputs:
+  art:
+    type: art
+    origin: register
+    channel: [citizen, caseworker]
+    question: >
+      Worum geht es: Geldspielgeräte, Spielapparate ohne Gewinnmöglichkeit,
+      sonstige Geräte wie Billard, Dart oder Tischfußball, eine Diskothek oder
+      einen Spielclub?
+    example: Dart
+    synonyms: [Gerät, Automat, Spielautomat]
+    from_text:
+      statement: "Es geht um: {}."
+  monat:
+    type: date
+    min: 2019-01-01
+    origin: register
+    channel: [citizen, caseworker]
+    question: Für welchen Monat soll die Steuer berechnet werden?
+    example: 2027-01-01
+    synonyms: [Zeitraum, Kalendermonat]
+    from_text:
+      statement: "Gefragt ist nach dem Monat: {}."
+      cues: [im, für]
+  ort:
+    type: ort
+    origin: register
+    channel: [citizen, caseworker]
+    question: Stehen die Geräte in einer Spielhalle oder an einem anderen Ort, zum Beispiel in einer Gaststätte?
+    example: Gaststätte
+    synonyms: [Aufstellort, Betrieb]
+    from_text:
+      statement: "Ort der Geräte: {}."
+  zahl_der_geraete:
+    type: number
+    integer: true
+    min: 1
+    max: 1000
+    origin: register
+    channel: [citizen, caseworker]
+    question: >
+      Wie viele Geräte sind es? Ein Gerät mit mehreren unabhängigen
+      Spielstellen zählt mehrfach.
+    example: 2
+    synonyms: [Anzahl, Stück]
+    from_text:
+      statement: "Zahl der Geräte: {}."
+      cues: [Gerät, Geräte, Spielgerät, Spielgeräte, Automat, Automaten, Dartautomat, Dartautomaten, Billardtisch, Billardtische, Kicker, Flipper]
+  einspielergebnis:
+    type: amount
+    min: 0
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie hoch war das Einspielergebnis aller Geldspielgeräte in diesem Monat in Euro?
+    example: 4000
+    synonyms: [Kasse, Bruttokasse, Einnahmen]
+  roheinnahmen:
+    type: amount
+    min: 0
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie hoch waren die gesamten Einnahmen aus dem Spiel in diesem Monat in Euro?
+    example: 2000
+    synonyms: [Umsatz, Einnahmen]
+  steuerbefreiung:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Es liegt kein Grund für eine Steuerbefreiung vor.
+    origin: human
+    channel: [caseworker]
+    question: Liegt eine Steuerbefreiung nach § 3 vor?
+
+# ---------------------------------------------------------------------------
+parameters:
+  satz_einspielergebnis: { type: number, value: 0.25, legal_ref: § 6 Abs. 1 }
+  pauschale_tanzbetrieb: { type: amount, value: 148, legal_ref: § 6 Abs. 4 }
+  satz_roheinnahmen:     { type: number, value: 0.30, legal_ref: § 6 Abs. 5 }
+
+tables:
+  satz_je_geraet:
+    legal_ref: § 6 Abs. 2, 3
+    result: amount
+    axes:
+      - { name: art, type: art, match: exact, keys: [spielapparat_ohne_gewinn, sonstiges_spielgeraet] }
+      - { name: ort, type: ort, match: exact, keys: [spielhalle, anderer_ort] }
+    cells:
+      - [100, 50]
+      - [50, 22]
+
+rules:
+  # Die Satzung enthält keine Rundungsregel. Gerundet wird auf volle Cent.
+  steuer_nach_satz:
+    legal_ref: § 6
+    type: amount
+    value: >
+      if(art = "geldspielgeraet", round(einspielergebnis * satz_einspielergebnis, 2),
+      if(art = "tanzbetrieb", pauschale_tanzbetrieb,
+      if(art = "spielclub", round(roheinnahmen * satz_roheinnahmen, 2),
+      lookup(satz_je_geraet, art, ort) * zahl_der_geraete)))
+
+  steuer:
+    legal_ref: § 3, § 6
+    type: amount
+    value: if(steuerbefreiung, 0 EUR, steuer_nach_satz)
+
+  monatsende:
+    legal_ref: § 8 Abs. 1
+    type: date
+    value: month_end(monat)
+
+outputs:
+  result:
+    - steuer
+  derived:
+    - monatsende
+  answer_template: >
+    Die Vergnügungssteuer für den Monat bis zum {monatsende} beträgt {steuer} Euro.
+    Das ist eine unverbindliche Auskunft. Die Steuer ist jeden Monat bei der
+    Stadt anzumelden.
+
+explanation:
+  - legal_ref: § 6 Abs. 1
+    applies_when: art = "geldspielgeraet"
+    text: Bei Geldspielgeräten beträgt die Steuer {satz_einspielergebnis * 100} Prozent des Einspielergebnisses von {einspielergebnis} Euro.
+  - legal_ref: § 6 Abs. 2, 3
+    applies_when: art = "spielapparat_ohne_gewinn" or art = "sonstiges_spielgeraet"
+    text: Je Gerät und Monat gilt ein fester Satz, hier {zahl_der_geraete} × {lookup(satz_je_geraet, art, ort)} Euro.
+  - legal_ref: § 6 Abs. 4
+    applies_when: art = "tanzbetrieb"
+    text: Für Diskotheken und Tanzcafés gilt eine Pauschale von {pauschale_tanzbetrieb} Euro im Monat.
+  - legal_ref: § 6 Abs. 5
+    applies_when: art = "spielclub"
+    text: Bei Spielclubs beträgt die Steuer {satz_roheinnahmen * 100} Prozent der Einnahmen von {roheinnahmen} Euro.
+  - legal_ref: § 3
+    applies_when: steuerbefreiung
+    text: Es liegt eine Steuerbefreiung vor, deshalb fällt keine Steuer an.
+
+deadlines:
+  anmeldung_und_zahlung:
+    legal_ref: § 10 Abs. 2, § 11 Abs. 1
+    applies_when: steuer > 0 EUR
+    from: month_end(monat)
+    duration: 15 day
+    form: amtlicher Vordruck
+    note: Bis dahin ist die Steuer anzumelden und zu zahlen.
+
+human_decision:
+  fields:
+    - steuerbefreiung
+  steps:
+    - Schätzung, wenn Meldepflichten nicht erfüllt werden (§ 13 Abs. 3)
+    - Vorauszahlungen und Sicherheitsleistungen (§ 12)
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: V01
+    title: Zwei Dartautomaten in der Gaststätte
+    channel: citizen
+    inputs: { art: Dartautomaten, monat: 2026-12-15, ort: Kneipe, zahl_der_geraete: 2 }
+    expected: { status: computed, steuer: 44 }
+  - id: V02
+    title: Drei Flipper in der Spielhalle
+    inputs: { art: spielapparat_ohne_gewinn, monat: 2026-12-15, ort: spielhalle, zahl_der_geraete: 3 }
+    expected: { status: computed, steuer: 300 }
+  - id: V03
+    title: Flipper in der Gaststätte
+    inputs: { art: spielapparat_ohne_gewinn, monat: 2026-12-15, ort: anderer_ort, zahl_der_geraete: 1 }
+    expected: { status: computed, steuer: 50 }
+  - id: V04
+    title: Billard in der Spielhalle
+    inputs: { art: sonstiges_spielgeraet, monat: 2026-12-15, ort: spielhalle, zahl_der_geraete: 1 }
+    expected: { status: computed, steuer: 50 }
+  - id: V05
+    title: Geldspielgeräte nach dem Einspielergebnis
+    inputs: { art: geldspielgeraet, monat: 2026-12-15, einspielergebnis: "4321.50" }
+    expected: { status: computed, steuer: "1080.38" }
+  - id: V06
+    title: Diskothek
+    inputs: { art: tanzbetrieb, monat: 2026-12-15 }
+    expected: { status: computed, steuer: 148 }
+  - id: V07
+    title: Spielclub
+    inputs: { art: spielclub, monat: 2026-12-15, roheinnahmen: 2000 }
+    expected: { status: computed, steuer: 600 }
+  - id: V08
+    title: Steuerbefreiung
+    inputs: { art: tanzbetrieb, monat: 2026-12-15, steuerbefreiung: true }
+    expected: { status: computed, steuer: 0 }
+  - id: V09
+    title: Ohne Ort kein Ergebnis
+    inputs: { art: sonstiges_spielgeraet, monat: 2026-12-15 }
+    expected: { status: inputs_missing, field: ort }

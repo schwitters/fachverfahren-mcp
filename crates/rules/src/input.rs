@@ -146,7 +146,7 @@ fn field_type_spec(spec: &FieldSpec) -> TypeSpec {
 
 fn question(spec: &FieldSpec) -> Question {
     Question {
-        text: spec.question.clone(),
+        text: spec.question.as_deref().map(|text| text.trim().to_owned()),
         example: spec.example.clone(),
         synonyms: spec.synonyms.clone(),
     }

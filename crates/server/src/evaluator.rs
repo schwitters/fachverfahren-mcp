@@ -23,6 +23,7 @@ use crate::services::ServiceCatalog;
 use crate::tool_error::{ErrorCode, ToolError};
 use crate::tools::propose;
 use crate::understand;
+use crate::wording;
 
 /// How many of the latest cases a search looks at. Each is evaluated anew.
 const MAX_SEARCHED_CASES: u32 = 200;
@@ -398,7 +399,19 @@ fn apply(newest: &Ruleset, case: &mut Case, request: &Request<'_>, today: NaiveD
     };
     let before = labels(newest, case);
     let inputs = &mut case.inputs;
+    let inputs_before = inputs.clone();
     let mut merged = enter(newest, channel, inputs, request.changes, element, today);
+    // Whoever just says yes corrects nothing, whatever the model adds to it.
+    let is_yes = channel == Channel::Citizen
+        && matches!(asked, Some(Asked::Assumptions))
+        && !matches!(case.review, Review::Wrong(_) | Review::Doubted)
+        && answer
+            .and_then(Value::as_str)
+            .is_some_and(wording::is_plain_yes);
+    if is_yes && !labels(newest, case).is_superset(&before) {
+        case.inputs = inputs_before;
+        merged.refused = None;
+    }
     if channel == Channel::Citizen {
         for text in first.into_iter().flatten() {
             understand(newest, case, text, false, today);

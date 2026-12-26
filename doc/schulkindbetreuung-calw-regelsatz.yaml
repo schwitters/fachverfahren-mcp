@@ -1,0 +1,272 @@
+# Gebührensatzung für Schulkindbetreuung der Stadt Calw als ausführbarer
+# Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Satzung in der Fassung vom 01.09.2026, kein
+# Ersatz für ihren Text. Bei Abweichung gilt die Satzung. Keine Rechtsberatung.
+#
+# Gerechnet wird die Monatsgebühr für ein Kind. Welche Schule welchen Baustein
+# anbietet, steht in der Nutzungssatzung und wird nicht geprüft.
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.schulkindbetreuung
+  title: Satzung über die Erhebung von Gebühren für die Schulkindbetreuung
+  name: Schulkindbetreuung Calw
+  examples:
+    - Was kostet die Betreuung nach der Grundschule?
+    - Mein Sohn soll an drei Tagen in die Nachmittagsbetreuung. Was kostet das?
+    - Bis wann muss ich die Schulkindbetreuung kündigen?
+  summary: >
+    Was die Betreuung von Grundschulkindern vor und nach dem Unterricht
+    (Kernzeit, Hort, Nachmittagsbetreuung) im Monat kostet, samt Mittagessen
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2026-07-23
+  valid_from: 2026-09-01
+  valid_to: null
+  replaces: Gebührensatzung für Schulkindbetreuung vom 2025-07-24
+  legal_basis:
+    - GemO BW § 4
+    - KAG BW § 2
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: schulkindbetreuung-calw-satzung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  betreuungsgebuehr:
+    legal_ref: § 4 Abs. 1
+    description: >
+      Monatsgebühr je Kind und Betreuungsbaustein. Sie wird für 11 Monate im
+      Kalenderjahr erhoben, auch in den Schulferien. Nicht gemeint ist die
+      Gebühr für Kindertageseinrichtungen.
+    synonyms: [Hortgebühr, Kernzeitgebühr, Elternbeitrag]
+  betreuungsbaustein:
+    legal_ref: § 4 Abs. 1
+    description: >
+      Form der Betreuung. Baustein 1: vor und nach dem Unterricht an fünf
+      Schultagen. Baustein 2: nur vor dem Unterricht. Baustein 3: flexibel mit
+      Nachmittagsbetreuung, für einzelne Wochentage buchbar.
+    synonyms: [Baustein, Kernzeit, Kernzeitbetreuung, Hort]
+  verpflegungskostenpauschale:
+    legal_ref: § 4 Abs. 2
+    description: >
+      Monatlicher Betrag für das Mittagessen. Es gibt ihn nur im Baustein 3.
+    synonyms: [Essensgeld, Mittagessen]
+  geschwister:
+    legal_ref: § 4 Abs. 1
+    description: >
+      Die Gebühr gilt je Kind. Eine Ermäßigung für Geschwister oder nach dem
+      Einkommen enthält diese Satzung nicht.
+    synonyms: [Geschwisterermäßigung, Ermäßigung, Einkommen]
+  kuendigung:
+    legal_ref: § 7 Abs. 1
+    description: >
+      Schriftlich mit einer Frist von vier Wochen, nur zum 31. Januar oder zum
+      31. Juli.
+    synonyms: [abmelden, Abmeldung]
+  beginn_nach_der_kita:
+    legal_ref: § 2 Abs. 7
+    description: >
+      Besucht ein Kind im September bis zur Einschulung noch die Kita, wird für
+      diesen Monat die Kita-Gebühr erhoben. Die Gebühr für die
+      Schulkindbetreuung beginnt dann im Oktober.
+    synonyms: [Einschulung, Vorschulkind]
+
+# ---------------------------------------------------------------------------
+types:
+  baustein:
+    type: enum
+    values: [vor_und_nach_unterricht, nur_vor_unterricht, flexibel_mit_nachmittag]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        vor_und_nach_unterricht: [vor und nach dem Unterricht, vor und nach der Schule, Baustein 1, Betreuungsbaustein 1]
+        nur_vor_unterricht: [nur vor dem Unterricht, nur vor der Schule, vor dem Unterricht, vor der Schule, nur morgens, Baustein 2, Betreuungsbaustein 2]
+        flexibel_mit_nachmittag: [flexibel mit Nachmittagsbetreuung, flexible Kernzeitbetreuung, mit Nachmittagsbetreuung, Nachmittagsbetreuung, Baustein 3, Betreuungsbaustein 3]
+
+inputs:
+  baustein:
+    type: baustein
+    origin: register
+    channel: [citizen, caseworker]
+    question: >
+      Welche Betreuung brauchen Sie: vor und nach dem Unterricht an fünf Tagen,
+      nur vor dem Unterricht, oder flexibel mit Nachmittagsbetreuung an
+      einzelnen Tagen?
+    example: vor und nach dem Unterricht
+    synonyms: [Kernzeit, Hort, Betreuungsform]
+    from_text:
+      statement: "Gewünschte Betreuung: {}."
+      # In Heumaden gehört ein Freitagnachmittag zum Baustein 1.
+      unless: [Heumaden, Freitag, freitags]
+  betreuungstage:
+    type: number
+    integer: true
+    min: 1
+    max: 5
+    origin: register
+    channel: [citizen, caseworker]
+    question: An wie vielen Tagen in der Woche soll das Kind betreut werden?
+    example: 3
+    synonyms: [Tage, Wochentage]
+    from_text:
+      statement: "Betreuungstage in der Woche: {}."
+      cues: [Tag, Tage, Tagen, Wochentage, Wochentagen, Nachmittage, Nachmittagen]
+      unless: [Essen, essen, Mittagessen, isst, Verpflegung]
+  verpflegungstage:
+    type: number
+    integer: true
+    min: 0
+    max: 5
+    origin: register
+    channel: [citizen, caseworker]
+    question: An wie vielen Tagen in der Woche soll das Kind zu Mittag essen? Ohne Mittagessen ist es 0.
+    example: 3
+    synonyms: [Mittagessen, Essen, Verpflegung]
+
+# ---------------------------------------------------------------------------
+tables:
+  gebuehr_fuer_die_woche:
+    legal_ref: § 4 Abs. 1
+    result: amount
+    axes:
+      - { name: baustein, type: baustein, match: exact, keys: [vor_und_nach_unterricht, nur_vor_unterricht] }
+    cells: [50, 30]
+
+  gebuehr_nach_tagen:
+    legal_ref: § 4 Abs. 1
+    result: amount
+    axes:
+      - { name: betreuungstage, type: number, match: exact, keys: [1, 2, 3, 4, 5] }
+    cells: [23, 46, 69, 92, 114]
+
+  verpflegung_nach_tagen:
+    legal_ref: § 4 Abs. 2
+    result: amount
+    axes:
+      - { name: verpflegungstage, type: number, match: exact, keys: [0, 1, 2, 3, 4, 5] }
+    cells: [0, 15, 30, 46, 61, 76]
+
+rules:
+  betreuungsgebuehr:
+    legal_ref: § 4 Abs. 1
+    type: amount
+    value: >
+      if(baustein = "flexibel_mit_nachmittag",
+      lookup(gebuehr_nach_tagen, betreuungstage),
+      lookup(gebuehr_fuer_die_woche, baustein))
+
+  verpflegung:
+    legal_ref: § 4 Abs. 2
+    type: amount
+    value: >
+      if(baustein = "flexibel_mit_nachmittag",
+      lookup(verpflegung_nach_tagen, verpflegungstage), 0 EUR)
+
+  monatsbetrag:
+    legal_ref: § 4
+    type: amount
+    value: betreuungsgebuehr + verpflegung
+
+outputs:
+  result:
+    - monatsbetrag
+  derived:
+    - betreuungsgebuehr
+    - verpflegung
+  answer_template: >
+    Für dieses Kind sind im Monat {monatsbetrag} Euro zu zahlen, davon
+    {betreuungsgebuehr} Euro für die Betreuung und {verpflegung} Euro für die
+    Verpflegung. Gezahlt wird für 11 Monate im Kalenderjahr.
+    Das ist eine unverbindliche Auskunft. Verbindlich ist der Gebührenbescheid.
+
+# ---------------------------------------------------------------------------
+explanation:
+  - legal_ref: § 4 Abs. 1
+    applies_when: baustein = "vor_und_nach_unterricht"
+    text: Die Betreuung vor und nach dem Unterricht an fünf Schultagen kostet {betreuungsgebuehr} Euro im Monat.
+  - legal_ref: § 4 Abs. 1
+    applies_when: baustein = "nur_vor_unterricht"
+    text: Die Betreuung nur vor dem Unterricht an fünf Schultagen kostet {betreuungsgebuehr} Euro im Monat.
+  - legal_ref: § 4 Abs. 1
+    applies_when: baustein = "flexibel_mit_nachmittag"
+    text: >
+      Flexible Betreuung mit Nachmittag, Betreuungstage in der Woche: {betreuungstage}. Das kostet
+      {betreuungsgebuehr} Euro im Monat.
+  - legal_ref: § 4 Abs. 2
+    applies_when: verpflegung > 0 EUR
+    text: >
+      Tage mit Mittagessen in der Woche: {verpflegungstage}. Das kostet {verpflegung} Euro im Monat.
+  - legal_ref: § 4 Abs. 2
+    applies_when: baustein != "flexibel_mit_nachmittag"
+    text: Eine Verpflegung gibt es nur bei der flexiblen Betreuung mit Nachmittag.
+
+deadlines:
+  kuendigung_zum_31_januar:
+    legal_ref: § 7 Abs. 1
+    annual: 01-03
+    form: schriftlich
+    note: Vier Wochen vor dem 31. Januar.
+  kuendigung_zum_31_juli:
+    legal_ref: § 7 Abs. 1
+    annual: 07-03
+    form: schriftlich
+    note: Vier Wochen vor dem 31. Juli.
+
+human_decision:
+  fields: []
+  steps:
+    - Vergabe der Plätze und Eröffnung der Bausteine nach der Nutzungssatzung
+    - Jeder Gebührenbescheid (§ 5 Abs. 3)
+
+open_questions:
+  # Ohne Annahme: Der Server gibt dann kein Ergebnis aus.
+  - id: B1
+    legal_ref: § 4 Abs. 2
+    question: Kann ein Kind an mehr Tagen essen, als es betreut wird? Die Satzung sagt dazu nichts.
+    affects: [verpflegung, monatsbetrag]
+    applies_when: baustein = "flexibel_mit_nachmittag" and verpflegungstage > betreuungstage
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: B01
+    title: Vor und nach dem Unterricht
+    inputs: { baustein: vor_und_nach_unterricht }
+    expected: { status: computed, monatsbetrag: 50, verpflegung: 0 }
+  - id: B02
+    title: Nur vor dem Unterricht, im Wortlaut der Person
+    channel: citizen
+    inputs: { baustein: nur vor dem Unterricht }
+    expected: { status: computed, monatsbetrag: 30 }
+  - id: B03
+    title: Drei Tage flexibel mit Essen
+    inputs: { baustein: flexibel_mit_nachmittag, betreuungstage: 3, verpflegungstage: 3 }
+    expected: { status: computed, monatsbetrag: 115, betreuungsgebuehr: 69, verpflegung: 46 }
+  - id: B04
+    title: Fünf Tage flexibel, Essen an vier
+    inputs: { baustein: flexibel_mit_nachmittag, betreuungstage: 5, verpflegungstage: 4 }
+    expected: { status: computed, monatsbetrag: 175 }
+  - id: B05
+    title: Ein Tag ohne Essen
+    inputs: { baustein: flexibel_mit_nachmittag, betreuungstage: 1, verpflegungstage: 0 }
+    expected: { status: computed, monatsbetrag: 23 }
+  - id: B06
+    title: Zwei Tage, Essen an zwei
+    inputs: { baustein: flexibel_mit_nachmittag, betreuungstage: 2, verpflegungstage: 2 }
+    expected: { status: computed, monatsbetrag: 76 }
+  - id: B07
+    title: Vier Tage, Essen an einem
+    inputs: { baustein: flexibel_mit_nachmittag, betreuungstage: 4, verpflegungstage: 1 }
+    expected: { status: computed, monatsbetrag: 107 }
+  - id: B08
+    title: Fünf Tage mit Essen an fünf
+    inputs: { baustein: flexibel_mit_nachmittag, betreuungstage: 5, verpflegungstage: 5 }
+    expected: { status: computed, monatsbetrag: 190 }
+  - id: B09
+    title: Flexibel ohne Zahl der Tage
+    inputs: { baustein: flexibel_mit_nachmittag }
+    expected: { status: inputs_missing, field: betreuungstage }
+  - id: B10
+    title: Mehr Essenstage als Betreuungstage
+    inputs: { baustein: flexibel_mit_nachmittag, betreuungstage: 2, verpflegungstage: 3 }
+    expected: { status: interpretation_open }

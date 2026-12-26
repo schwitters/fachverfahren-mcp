@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 
 use crate::case_inputs::{CaseInputs, item_path};
 use crate::field_value;
-use crate::period::{self, Period};
+use crate::period::{self, Time};
 use crate::wording;
 
 /// Longest text that is searched, in words.
@@ -75,7 +75,7 @@ struct Word<'a> {
 #[derive(Debug)]
 struct Text<'a> {
     words: Vec<Word<'a>>,
-    times: Vec<(Range<usize>, Period)>,
+    times: Vec<(Range<usize>, Time)>,
 }
 
 /// A wording of `match_text` in a text.
@@ -88,6 +88,12 @@ struct Wording {
 pub(crate) fn find(ruleset: &Ruleset, inputs: &CaseInputs, text: &str, today: NaiveDate) -> Found {
     let text = Text::read(text).with_times(today);
     let mut found = Found::default();
+    let single = ruleset.inputs.iter().filter_map(|input| match input {
+        Input::Field(field) => Some(field),
+        Input::List(_) => None,
+    });
+    let path = |field: &Field| field.name.clone();
+    text.dates(&dated(single), &path, &mut found);
     for input in &ruleset.inputs {
         match input {
             Input::Field(field) => {
@@ -131,6 +137,11 @@ pub(crate) fn candidates(field: &Field, text: &str) -> Vec<String> {
     };
     let found = Text::read(text).wordings(match_text);
     found.into_iter().map(|one| one.text).collect()
+}
+
+fn dated<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Vec<&'a Field> {
+    let is_date = |field: &&Field| matches!(field.kind, FieldType::Date { .. });
+    fields.into_iter().filter(is_date).collect()
 }
 
 fn worded(field: &Field) -> Option<(&MatchText, &FromText)> {
@@ -192,7 +203,7 @@ impl<'a> Text<'a> {
             let time = period::leading(rest, today).or_else(year);
             let end = index.saturating_add(time.map_or(1, |time| time.length));
             if let Some(time) = time {
-                times.push((index..end, time.period));
+                times.push((index..end, time));
             }
             index = end;
         }
@@ -409,9 +420,25 @@ impl<'a> Text<'a> {
                     .insert(item_path(&list.name, 0, &field.name), value);
             }
         }
-        let is_date = |field: &&Field| matches!(field.kind, FieldType::Date { .. });
-        let dated: Vec<&Field> = list.fields.iter().filter(is_date).collect();
-        for (range, period) in &self.times {
+        let dated = dated(&list.fields);
+        let path = |field: &Field| item_path(&list.name, 0, &field.name);
+        self.dates(&dated, &path, found);
+        let is_open = |field: &&Field| {
+            let path = path(field);
+            field.default.is_some()
+                && inputs.value(&path).is_none()
+                && !found.inputs.contains_key(&path)
+        };
+        let open: Vec<&Field> = dated.iter().copied().filter(is_open).collect();
+        found.undated = (0..self.words.len())
+            .filter(|index| !self.is_hedged(*index) && !self.is_condition(*index))
+            .find_map(|index| self.cued(&open, index..index.saturating_add(1)))
+            .map(path);
+    }
+
+    /// Finds the fields for which the text names a time.
+    fn dates(&self, fields: &[&Field], path: &dyn Fn(&Field) -> String, found: &mut Found) {
+        for (range, time) in &self.times {
             let sentence = self.segment(range.start, End::Sentence);
             let others = self
                 .times
@@ -428,22 +455,12 @@ impl<'a> Text<'a> {
             {
                 continue;
             }
-            if let Some(field) = self.cued(&dated, place) {
-                let path = item_path(&list.name, 0, &field.name);
-                found.inputs.insert(path, json!(period.stored()));
+            if let Some(field) = self.cued(fields, place)
+                && let Some(period) = field_value::meant(field, time)
+            {
+                found.inputs.insert(path(field), json!(period.stored()));
             }
         }
-        let is_open = |field: &&Field| {
-            let path = item_path(&list.name, 0, &field.name);
-            field.default.is_some()
-                && inputs.value(&path).is_none()
-                && !found.inputs.contains_key(&path)
-        };
-        let open: Vec<&Field> = dated.iter().copied().filter(is_open).collect();
-        found.undated = (0..self.words.len())
-            .filter(|index| !self.is_hedged(*index) && !self.is_condition(*index))
-            .find_map(|index| self.cued(&open, index..index.saturating_add(1)))
-            .map(|field| item_path(&list.name, 0, &field.name));
     }
 
     /// The only field with a cue in this part of the text.
@@ -451,9 +468,11 @@ impl<'a> Text<'a> {
         let has_cue = |field: &&&Field| {
             let from_text = field.from_text.as_ref();
             from_text.is_some_and(|from_text| {
-                place
-                    .clone()
-                    .any(|index| self.is_cue(from_text, index) && !self.is_denied(index))
+                let is_excluded = |word: &Word<'_>| from_text.is_excluded_by(word.text);
+                !self.has(place.clone(), is_excluded)
+                    && place
+                        .clone()
+                        .any(|index| self.is_cue(from_text, index) && !self.is_denied(index))
             })
         };
         let mut found = fields.iter().filter(has_cue);
@@ -543,6 +562,28 @@ mod tests {
             let wanted = json!({"hunde": 1, format!("hunde[0].{field}"): period});
             assert_eq!(dogs(text), (wanted, None), "{text}");
         }
+    }
+
+    #[test]
+    fn single_fields_can_be_dates_too() {
+        let ruleset = ruleset("kita-calw-regelsatz.yaml");
+        let found = |text| json!(find(&ruleset, &CaseInputs::default(), text, today()).inputs);
+        assert_eq!(
+            found("Was kostet die Kita für mein Kind, geboren am 10. Mai 2024, ab Januar 2027?"),
+            json!({"geburtsdatum": "2024-05-10", "monat": "2027-01-01/2027-01-31"})
+        );
+        // The fee is not known for last February, so the next one is meant.
+        assert_eq!(
+            found("Meine Tochter ist im März 2024 geboren. Was zahlen wir im Februar?"),
+            json!({
+                "geburtsdatum": "2024-03-01/2024-03-31", "monat": "2027-02-01/2027-02-28",
+            })
+        );
+        assert_eq!(
+            found("Was kostet die Kita ab nächsten Monat?"),
+            json!({"monat": "2027-01-01/2027-01-31"})
+        );
+        assert_eq!(found("Was kostete die Kita im Januar 2020?"), json!({}));
     }
 
     #[test]

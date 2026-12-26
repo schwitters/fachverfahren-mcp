@@ -181,6 +181,15 @@ pub(crate) fn agreement(text: &str) -> Option<bool> {
     .then_some(true)
 }
 
+/// `Ja, genau.`, but not `Ja, und der Hund ist blind.`
+pub(crate) fn is_plain_yes(text: &str) -> bool {
+    const FILLERS: [&str; 12] = [
+        "das", "es", "alles", "so", "ist", "ganz", "gut", "ok", "okay", "bitte", "danke", "vielen",
+    ];
+    let is_yes = |word: &String| FILLERS.contains(&word.as_str()) || agreement(word) == Some(true);
+    agreement(text) == Some(true) && words(text).iter().all(is_yes)
+}
+
 /// `Es stimmt doch alles.`, but not `Das stimmt alles nicht.`
 pub(crate) fn all_correct(text: &str) -> bool {
     let words = words(text);
@@ -190,6 +199,17 @@ pub(crate) fn all_correct(text: &str) -> bool {
 
 /// `Nur den einen.` is 1, `Für 2026.` is 2026. Nothing with two numbers.
 pub(crate) fn whole_number(text: &str) -> Option<u32> {
+    // `Zwei, das Dach und der Hof.`: the rest only lists what was counted.
+    if let Some((number, rest)) = text.split_once(", ") {
+        let is_list = words(rest).iter().all(|word| {
+            let is_number = NUMBER_WORDS.iter().any(|(name, _)| name == word)
+                || word.contains(|c: char| c.is_ascii_digit());
+            word == "und" || !is_number && !is_number_doubt(word)
+        });
+        if is_list && let Some(number) = whole_number(number) {
+            return Some(number);
+        }
+    }
     let words = words(text);
     let is_doubt = |word: &&str| DOUBTS.contains(word) || NUMBER_DOUBTS.contains(word);
     if words.iter().map(String::as_str).any(|word| is_doubt(&word)) {
@@ -304,6 +324,10 @@ mod tests {
             assert_eq!(agreement(text), Some(false), "{text}");
         }
         assert_eq!(agreement("Er ist gestorben."), None);
+        assert!(is_plain_yes("Ja, das stimmt so."));
+        for text in ["Ja, und er ist blind.", "Ja, aber", "Gut", ""] {
+            assert!(!is_plain_yes(text), "{text}");
+        }
         assert!(all_correct("Es stimmt doch alles."));
         assert!(!all_correct("Das stimmt alles nicht."));
     }
@@ -326,6 +350,14 @@ mod tests {
             assert_eq!(whole_number(text), Some(1), "{text}");
         }
         assert_eq!(whole_number("Für 2026."), Some(2026));
+        assert_eq!(whole_number("Zwei, das Dach und der Hof."), Some(2));
+        for text in [
+            "Zwei, bald drei",
+            "Zwei, vielleicht mehr",
+            "Dach und Hof, zwei oder so",
+        ] {
+            assert_eq!(whole_number(text), None, "{text}");
+        }
         assert_eq!(bare_name("Ein Labrador."), "Labrador");
     }
 

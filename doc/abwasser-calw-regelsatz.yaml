@@ -1,0 +1,297 @@
+# Abwassersatzung der Stadt Calw als ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Satzung in der Fassung der Änderung vom
+# 22.11.2022, kein Ersatz für ihren Text. Bei Abweichung gilt die Satzung.
+# Keine Rechtsberatung.
+#
+# Abgebildet sind nur die laufenden Gebühren für ein ganzes Kalenderjahr
+# (§§ 36 bis 44). Nicht abgebildet sind:
+#   - der einmalige Abwasserbeitrag (§§ 22 bis 35)
+#   - Zisternen, Versickerungsanlagen und Regenwasser als Brauchwasser
+#     (§ 39 Abs. 3, § 39a Abs. 4 bis 7)
+#   - Absetzungen, etwa für Gartenwasser oder Landwirtschaft (§ 40)
+#   - Jahre, in denen die Benutzung beginnt oder endet (§ 41 Abs. 3)
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.abwasser
+  title: Satzung über die öffentliche Abwasserbeseitigung, Abwassergebühren
+  name: Abwassergebühren Calw
+  examples:
+    - Wir verbrauchen 120 Kubikmeter Wasser im Jahr. Was kostet das Abwasser?
+    - Was zahle ich für Regenwasser vom Dach und vom gepflasterten Hof?
+    - Was ist die Niederschlagswassergebühr?
+  summary: >
+    Was Abwasser im Jahr kostet: die Schmutzwassergebühr nach dem
+    Wasserverbrauch und die Niederschlagswassergebühr nach den versiegelten
+    Flächen des Grundstücks
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2001-12-14
+  valid_from: 2023-01-01
+  valid_to: null
+  legal_basis:
+    - WG BW § 45b Abs. 4
+    - GemO BW §§ 4, 11
+    - KAG BW §§ 2, 8, 9, 10, 10a
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: abwasser-calw-satzung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  schmutzwassergebuehr:
+    legal_ref: § 39 Abs. 1, § 41 Abs. 1
+    description: >
+      Gebühr nach der Menge des bezogenen Wassers. Der Preis für das
+      Trinkwasser selbst ist darin nicht enthalten.
+    synonyms: [Abwassergebühr, Kanalgebühr, Schmutzwasser]
+  niederschlagswassergebuehr:
+    legal_ref: § 39a, § 41 Abs. 2
+    description: >
+      Jährliche Gebühr für Regenwasser, das von versiegelten Flächen in den
+      Kanal läuft. Sie hängt von Größe und Art der Flächen ab, nicht vom
+      Regen eines Jahres.
+    synonyms: [Regenwassergebühr, Regenwasser, gesplittete Abwassergebühr]
+  versiegelte_flaeche:
+    legal_ref: § 39a Abs. 1, 3
+    description: >
+      Bebaute oder befestigte Fläche, von der Regenwasser in den Kanal läuft.
+      Flächen ohne Ablauf in den Kanal, etwa Rasen und Beete, zählen nicht.
+    synonyms: [Dachfläche, Hof, Einfahrt, Terrasse]
+  gebuehrenschuldner:
+    legal_ref: § 38 Abs. 1
+    description: >
+      Die Gebühr schuldet, wem das Grundstück gehört. Mietende zahlen sie
+      allenfalls über ihre Nebenkosten; das regelt der Mietvertrag.
+    synonyms: [Eigentümer, Eigentümerin, Mieter, Mieterin]
+  absetzung:
+    legal_ref: § 40
+    description: >
+      Wasser, das nachweislich nicht in den Kanal gelangt, etwa beim Gießen,
+      wird auf Antrag abgezogen. Der Nachweis läuft über einen geeichten
+      Zwischenzähler. Ohne ihn bleiben 20 Kubikmeter im Jahr unberücksichtigt.
+    synonyms: [Gartenwasser, Gartenwasserzähler, Zwischenzähler]
+
+# ---------------------------------------------------------------------------
+types:
+  flaechenart:
+    type: enum
+    values: [dach, gruendach_bis_12_cm, gruendach_ueber_12_cm, asphalt_beton, pflaster_platten, kies_schotter]
+    match_text:
+      unmatched: human_decides        # § 39a Abs. 3 Satz 2: die ähnlichste Art
+      synonyms:
+        dach: [Dach, Hausdach, Garagendach, Ziegeldach, Blechdach, Glasdach]
+        gruendach_bis_12_cm: [Gründach bis 12 cm]
+        gruendach_ueber_12_cm: [Gründach über 12 cm]
+        asphalt_beton: [Asphalt, Beton, Bitumen, asphaltiert, betoniert]
+        pflaster_platten: [Pflaster, Platten, Verbundsteine, gepflastert, Pflastersteine]
+        kies_schotter: [Kies, Schotter, Schotterrasen, Rasenfugenpflaster, Rasengittersteine, Porenpflaster]
+
+  flaeche:
+    type: object
+    fields:
+      art:
+        type: flaechenart
+        origin: register
+        channel: [citizen, caseworker]
+        question: Was für eine Fläche ist es, zum Beispiel Dach, Asphalt, Pflaster oder Kies?
+        example: Ziegeldach
+        synonyms: [Belag, Material]
+        from_text:
+          statement: "Art der Fläche: {}."
+      groesse:
+        type: quantity
+        unit: m2
+        min: 0
+        max: 1000000
+        origin: register
+        channel: [citizen, caseworker]
+        question: Wie groß ist die Fläche in Quadratmetern?
+        example: 120
+        synonyms: [Quadratmeter, qm]
+
+inputs:
+  wasserverbrauch:
+    type: number
+    integer: true                 # Wasserzähler werden in vollen Kubikmetern abgelesen
+    min: 0
+    max: 10000000
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Kubikmeter Wasser werden auf dem Grundstück im Jahr verbraucht?
+    example: 120
+    synonyms: [Kubikmeter, Wassermenge, Frischwasser]
+    from_text:
+      statement: "Wasserverbrauch im Jahr: {} Kubikmeter."
+      cues: [Kubikmeter, m³, m3, cbm]
+  flaechen:
+    type: object_list
+    of: flaeche
+    item_label: Fläche
+    channel: [citizen, caseworker]
+    question: >
+      Von wie vielen Arten von Flächen läuft Regenwasser in den Kanal? Dach und
+      gepflasterter Hof sind zum Beispiel zwei.
+    example: 2
+    synonyms: [versiegelte Fläche, Dachfläche, Hof]
+  sonderfall:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Es gibt keine Zisterne, keine Versickerungsanlage und keinen Zwischenzähler für Gartenwasser.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Gibt es eine Zisterne, eine Versickerungsanlage oder einen Zwischenzähler für Gartenwasser?
+    example: false
+    synonyms: [Zisterne, Regentonne, Versickerung, Gartenwasserzähler]
+
+parameters:
+  satz_schmutzwasser:      { type: amount, value: 3.19, legal_ref: § 41 Abs. 1 }    # je m³
+  satz_niederschlagswasser: { type: { type: quantity, unit: EUR/m2 }, value: 0.67, legal_ref: § 41 Abs. 2 }
+
+tables:
+  versiegelungsfaktor:
+    legal_ref: § 39a Abs. 3
+    result: number
+    axes:
+      - name: art
+        type: flaechenart
+        match: exact
+        keys: [dach, gruendach_bis_12_cm, gruendach_ueber_12_cm, asphalt_beton, pflaster_platten, kies_schotter]
+    cells: ["0.9", "0.6", "0.3", "0.9", "0.6", "0.3"]
+
+# ---------------------------------------------------------------------------
+rules:
+  # Die Satzung enthält keine Rundungsregel. Gerundet wird jede Gebühr auf
+  # volle Cent.
+  schmutzwassergebuehr:
+    legal_ref: § 39 Abs. 1, § 41 Abs. 1
+    type: amount
+    value: round(wasserverbrauch * satz_schmutzwasser, 2)
+
+  abflussrelevante_flaeche:
+    legal_ref: § 39a Abs. 1, 3
+    type: { type: quantity, unit: m2 }
+    value: sum(flaechen, groesse * lookup(versiegelungsfaktor, art))
+
+  niederschlagswassergebuehr:
+    legal_ref: § 39a, § 41 Abs. 2
+    type: amount
+    value: round(abflussrelevante_flaeche * satz_niederschlagswasser, 2)
+
+  jahresgebuehr:
+    legal_ref: § 37 Abs. 1, § 41
+    type: amount
+    value: schmutzwassergebuehr + niederschlagswassergebuehr
+
+outputs:
+  result:
+    - jahresgebuehr
+  derived:
+    - schmutzwassergebuehr
+    - niederschlagswassergebuehr
+    - abflussrelevante_flaeche
+  answer_template: >
+    Die Abwassergebühren betragen {jahresgebuehr} Euro im Jahr, davon
+    {schmutzwassergebuehr} Euro für Schmutzwasser und
+    {niederschlagswassergebuehr} Euro für Regenwasser. Der Preis für das
+    Trinkwasser ist nicht enthalten.
+    Das ist eine unverbindliche Auskunft. Verbindlich ist der Gebührenbescheid.
+
+explanation:
+  - legal_ref: § 41 Abs. 1
+    text: >
+      Schmutzwasser: {wasserverbrauch} Kubikmeter zu je {satz_schmutzwasser} Euro ergeben {schmutzwassergebuehr} Euro.
+  - legal_ref: § 39a Abs. 3
+    for_each: flaechen
+    text: >
+      Diese Fläche von {groesse} Quadratmetern zählt je nach Belag mit dem Faktor {lookup(versiegelungsfaktor, art)}.
+  - legal_ref: § 41 Abs. 2
+    text: >
+      Zusammen sind das {abflussrelevante_flaeche} Quadratmeter zu je {satz_niederschlagswasser} Euro, also {niederschlagswassergebuehr} Euro.
+
+deadlines:
+  faelligkeit:
+    legal_ref: § 44 Abs. 1
+    from_event: bekanntgabe_gebuehrenbescheid
+    duration: 14 day
+  antrag_auf_absetzung:
+    legal_ref: § 40 Abs. 5
+    from_event: bekanntgabe_gebuehrenbescheid
+    duration: 1 month
+    note: Nur, wenn Wasser nachweislich nicht in den Kanal gelangt ist.
+
+human_decision:
+  fields: []
+  steps:
+    - Einordnung von Flächen, die der Regelsatz nicht kennt (§ 39a Abs. 3)
+    - Absetzung nicht eingeleiteter Wassermengen (§ 40)
+    - Jeder Gebührenbescheid (§ 42)
+
+open_questions:
+  - id: A1
+    legal_ref: § 41
+    question: >
+      Gelten die Gebührensätze noch? Die veröffentlichte Fassung wurde zuletzt
+      am 22.11.2022 geändert.
+    affects: [jahresgebuehr]
+    assumption: Die Sätze der veröffentlichten Fassung gelten weiter.
+  # Ohne Annahme: Der Server gibt dann kein Ergebnis aus.
+  - id: A2
+    legal_ref: § 39a Abs. 4, 5, 6, § 40
+    question: >
+      Um wie viel senken Zisterne, Versickerungsanlage oder Zwischenzähler die
+      Gebühr? Das hängt von der Anlage ab und wird hier noch nicht berechnet.
+    affects: [jahresgebuehr]
+    applies_when: sonderfall
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: A01
+    title: Haushalt mit Dach und gepflastertem Hof
+    channel: citizen
+    inputs:
+      wasserverbrauch: 120
+      flaechen:
+        - { art: Ziegeldach, groesse: 100 }
+        - { art: Pflaster, groesse: 50 }
+    expected: { status: computed, jahresgebuehr: "463.20", schmutzwassergebuehr: "382.80", niederschlagswassergebuehr: "80.40", abflussrelevante_flaeche: 120 }
+  - id: A02
+    title: Nur Schmutzwasser
+    inputs: { wasserverbrauch: 45, flaechen: [] }
+    expected: { status: computed, jahresgebuehr: "143.55", niederschlagswassergebuehr: 0 }
+  - id: A03
+    title: Gerundet wird auf volle Cent
+    inputs:
+      wasserverbrauch: 0
+      flaechen:
+        - { art: kies_schotter, groesse: 37 }
+    expected: { status: computed, jahresgebuehr: "7.44" }
+  - id: A04
+    title: Alle Arten von Flächen
+    inputs:
+      wasserverbrauch: 100
+      flaechen:
+        - { art: dach, groesse: 100 }
+        - { art: gruendach_bis_12_cm, groesse: 100 }
+        - { art: gruendach_ueber_12_cm, groesse: 100 }
+        - { art: asphalt_beton, groesse: 100 }
+        - { art: pflaster_platten, groesse: 100 }
+        - { art: kies_schotter, groesse: 100 }
+    expected: { status: computed, abflussrelevante_flaeche: 360, jahresgebuehr: "560.20" }
+  - id: A05
+    title: Unbekannter Belag
+    channel: citizen
+    inputs:
+      wasserverbrauch: 100
+      flaechen:
+        - { art: Holzterrasse, groesse: 20 }
+    expected: { status: human_decides }
+  - id: A06
+    title: Mit Zisterne
+    inputs: { wasserverbrauch: 100, flaechen: [], sonderfall: true }
+    expected: { status: interpretation_open }
+  - id: A07
+    title: Ohne Angabe zu den Flächen
+    inputs: { wasserverbrauch: 100 }
+    expected: { status: inputs_missing, field: flaechen }

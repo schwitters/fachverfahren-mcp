@@ -410,6 +410,27 @@ async fn assumptions_are_confirmed_before_the_first_result() {
 }
 
 #[tokio::test]
+async fn a_plain_yes_outweighs_corrections_of_the_model() {
+    let client = Client::start().await;
+    let answer = case_with_a_dog(&client).await;
+    let arguments = |words: &str| {
+        json!({
+            "service": "calw.hundesteuer",
+            "case_id": answer["case_id"],
+            "answer": words,
+            "inputs": {"hunde[0].haltung_ende": "2026-06-10"},
+        })
+    };
+    let (_, confirmed) = client.call("evaluate", arguments("Ja, genau.")).await;
+    assert_eq!(confirmed["result"]["jahressteuer"], 120, "{confirmed}");
+
+    let (_, corrected) = client
+        .call("evaluate", arguments("Er ist am 10. Juni 2026 gestorben."))
+        .await;
+    assert_eq!(corrected["result"]["jahressteuer"], 60, "{corrected}");
+}
+
+#[tokio::test]
 async fn a_wrong_assumption_is_replaced_by_the_answer() {
     let client = Client::start().await;
     let answer = case_with_a_dog(&client).await;
@@ -724,6 +745,34 @@ async fn unknown_and_ambiguous_records_name_the_candidates() {
     let (failed, answer) = explain("test.kita/halter").await;
     assert!(!failed);
     assert_eq!(answer["service"], "test.kita");
+}
+
+#[tokio::test]
+async fn a_search_among_the_wrong_kind_leads_to_the_provision() {
+    let client = Client::start().await;
+    let arguments = json!({"entity": "term", "search": "Steuermarke"});
+    let (_, found) = client.call("find_records", arguments).await;
+    assert_eq!(found["total"], 0);
+    let is_provision = |lead: &Value| lead["entity"] == "provision" && lead["id"] == "§ 11";
+    let leads = found["elsewhere"].as_array().unwrap();
+    assert!(leads.iter().any(is_provision), "{found}");
+
+    let arguments = json!({"entity": "term", "id": "Steuermarke"});
+    let (failed, error) = client.call("explain_entity", arguments).await;
+    assert!(failed);
+    assert!(
+        error["expected"].as_str().unwrap().contains("§ 11"),
+        "{error}"
+    );
+
+    let arguments = json!({"entity": "service", "id": "calw.hundesteuer"});
+    let (_, service) = client.call("explain_entity", arguments).await;
+    let provisions = service["provisions"].as_array().unwrap();
+    let marks = json!("calw.hundesteuer/§ 11 Hundesteuermarken");
+    assert!(provisions.contains(&marks), "{service}");
+    let arguments = json!({"entity": "provision", "id": marks});
+    let (failed, answer) = client.call("explain_entity", arguments).await;
+    assert!(!failed, "{answer}");
 }
 
 #[tokio::test]

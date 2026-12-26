@@ -2,7 +2,7 @@
 
 use chrono::NaiveDate;
 use fachverfahren_expr::Element;
-use fachverfahren_rules::{Channel, Field, Input, ListInput, Ruleset};
+use fachverfahren_rules::{Channel, Field, FieldType, Input, ListInput, Ruleset};
 use serde_json::{Map, Value, json};
 
 use crate::case_inputs::{CaseInputs, FieldPath, ListConflict, Stored, item_path, means_unknown};
@@ -223,7 +223,7 @@ fn apply(
     if !channels.contains(&channel) {
         return Err(field_not_allowed(path));
     }
-    if means_unknown(value) {
+    if means_unknown(value) && !is_wording(target, value) {
         return Ok(());
     }
     if channel == Channel::Citizen && is_settled(inputs, target, value) {
@@ -253,6 +253,17 @@ fn apply(
         Target::Item(list, _) => return Err(list_refused(list, channel, path, value)),
     };
     changed.map_err(|conflict| list_conflict(path, value, &conflict))
+}
+
+/// Whether the ruleset itself knows a value such as `keine Angabe`.
+fn is_wording(target: &Target<'_>, value: &Value) -> bool {
+    let field = match target {
+        Target::Field(field) | Target::ItemField(_, _, field) => field,
+        Target::List(_) | Target::Item(..) => return false,
+    };
+    value
+        .as_str()
+        .is_some_and(|text| field_value::is_known_wording(field, text))
 }
 
 /// Whether the change would undo something the staff have entered.
@@ -317,16 +328,20 @@ fn refused(
     received: &Value,
 ) -> ToolError {
     let expected = field_value::expected(input, channel);
-    let (question, is_date) = match input {
+    let (question, is_date, is_number) = match input {
         Input::Field(field) => (
             &field.question.text,
-            matches!(field.kind, fachverfahren_rules::FieldType::Date { .. }),
+            matches!(field.kind, FieldType::Date { .. }),
+            matches!(field.kind, FieldType::Quantity { .. }),
         ),
-        Input::List(list) => (&list.question.text, false),
+        Input::List(list) => (&list.question.text, false, true),
     };
     let ask = match question {
         Some(question) if is_date => format!(
             "Frage die Person nach dem genauen Tag: „{question} Bitte nennen Sie den genauen Tag.“"
+        ),
+        Some(question) if is_number => format!(
+            "Frage die Person nach der Zahl: „{question} Bitte antworten Sie mit einer Zahl.“"
         ),
         Some(question) => format!("Frage die Person: „{question}“"),
         None => "Frage die Person danach.".to_owned(),

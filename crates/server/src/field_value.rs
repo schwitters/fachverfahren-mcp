@@ -1,7 +1,7 @@
 //! Converts input values between JSON and the types of a ruleset.
 
 use chrono::NaiveDate;
-use fachverfahren_expr::Value as ExprValue;
+use fachverfahren_expr::{Unit, Value as ExprValue};
 use fachverfahren_rules::{
     Channel, Field, FieldType, Given, Input, InputError, ListInput, MatchText, Question,
     comparable_text,
@@ -11,7 +11,7 @@ use serde_json::{Number, Value, json};
 
 use crate::case_inputs::MAX_LIST_LENGTH;
 use crate::german;
-use crate::period::{self, Period};
+use crate::period::{self, Period, Time};
 use crate::tool_error::ErrorCode;
 use crate::wording;
 
@@ -46,9 +46,15 @@ pub(crate) fn accept(
             let number = wording::whole_number(&text);
             number.ok_or(ErrorCode::InvalidFormat)?.to_string()
         }
-        FieldType::Quantity { .. } => number(&text, value).ok_or(ErrorCode::InvalidFormat)?,
+        FieldType::Quantity { unit, .. } => measured(&text, unit)
+            .filter(|_| value.is_string())
+            .or_else(|| number(&text, value))
+            .ok_or(ErrorCode::InvalidFormat)?,
         FieldType::Enum(enumeration) => {
-            let text = wording::bare_name(&text).to_owned();
+            let is_whole = match_text(field).is_some_and(|known| known.find(&text).is_some());
+            let bare = wording::bare_name(&text).to_owned();
+            let whole = text.trim_end_matches(['.', '!']).to_owned();
+            let text = if is_whole { whole } else { bare };
             let same = |known: &&String| comparable_text(known) == comparable_text(&text);
             let known = enumeration.values.iter().find(same).cloned();
             // The staff may use the values themselves or any clear wording.
@@ -86,7 +92,10 @@ pub(crate) fn accept(
 
 /// A day, or for a citizen the period in which it lies.
 fn time(field: &Field, channel: Channel, text: &str, today: NaiveDate) -> Result<Value, ErrorCode> {
-    let named = || period::in_answer(text, today).map(|time| time.period);
+    let named = || {
+        let time = period::in_answer(text, today)?;
+        Some(meant(field, &time).unwrap_or(time.period))
+    };
     let period = Period::parse(text).or_else(named);
     let period = period.ok_or(ErrorCode::InvalidFormat)?;
     if period.first != period.last && channel != Channel::Citizen {
@@ -100,6 +109,20 @@ fn time(field: &Field, channel: Channel, text: &str, today: NaiveDate) -> Result
         }
     }
     Ok(json!(period.stored()))
+}
+
+/// The period a time stands for in this field, or `None` if it does not fit.
+/// Without a year it is the last one, or else the next one: `ab Februar`.
+pub(crate) fn meant(field: &Field, time: &Time) -> Option<Period> {
+    let fits = |period: &Period| {
+        [period.first, period.last]
+            .iter()
+            .all(|day| field.accept(Channel::Citizen, &day.to_string()).is_ok())
+    };
+    let next = || time.period.a_year_later().filter(|_| time.is_year_open);
+    Some(time.period)
+        .filter(fits)
+        .or_else(|| next().filter(fits))
 }
 
 /// The period stored for a date, or `None` if the day is known.
@@ -138,6 +161,52 @@ fn number(text: &str, original: &Value) -> Option<String> {
     (!grouped).then(|| text.to_owned())
 }
 
+/// `100 m²` or `Das waren 4.321,50 Euro.`, if nothing casts doubt on it.
+fn measured(text: &str, unit: &Unit) -> Option<String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let has_digit = |word: &&str| word.contains(|c: char| c.is_ascii_digit());
+    let index = words.iter().position(has_digit)?;
+    let (before, rest) = words.split_at_checked(index)?;
+    let (amount, behind) = rest.split_first()?;
+    let is_doubt = |word: &&str| wording::is_number_doubt(&word.to_lowercase());
+    if behind.iter().any(has_digit) || before.iter().any(is_doubt) {
+        return None;
+    }
+    let amount = amount.trim_end_matches(['.', '!', '€']);
+    let symbol = amount.trim_start_matches(|c: char| c.is_ascii_digit() || ".,".contains(c));
+    let digits = amount.strip_suffix(symbol)?;
+    let named = [
+        Some(symbol).filter(|one| !one.is_empty()),
+        behind.first().copied(),
+    ];
+    let is_unit = |name: &str| german::is_name_of(name, unit);
+    if !named.into_iter().flatten().all(is_unit) {
+        return None;
+    }
+    let (whole, fraction) = digits.split_once(',').unwrap_or((digits, ""));
+    let mut groups = whole.split('.');
+    let first = groups.next()?;
+    let mut others = groups.peekable();
+    // A bare `1.800` could also mean 1.8, but not in euros.
+    let is_money = german::is_name_of("€", unit);
+    let is_clear = digits.contains(',') || is_money || named != [None, None];
+    if others.peek().is_some() && (!is_clear || !(1..=3).contains(&first.len())) {
+        return None;
+    }
+    let mut number = first.to_owned();
+    for group in others {
+        if group.len() != 3 {
+            return None;
+        }
+        number.push_str(group);
+    }
+    if !fraction.is_empty() {
+        number.push('.');
+        number.push_str(fraction);
+    }
+    Some(number)
+}
+
 /// Reads the number of elements of a list.
 pub(crate) fn list_length(value: &Value) -> Option<usize> {
     let length = match value.as_str() {
@@ -153,16 +222,27 @@ fn is_worded(field: &Field, channel: Channel) -> bool {
         && matches!(&field.kind, FieldType::Enum(enumeration) if enumeration.match_text.is_some())
 }
 
-/// Whether the ruleset cannot map a person's words to a value.
-pub(crate) fn is_unknown_wording(field: &Field, text: &str) -> bool {
-    let match_text = match &field.kind {
+fn match_text(field: &Field) -> Option<&MatchText> {
+    match &field.kind {
         FieldType::Enum(enumeration) => enumeration.match_text.as_ref(),
         FieldType::Bool
         | FieldType::Date { .. }
         | FieldType::Quantity { .. }
         | FieldType::Text { .. } => None,
+    }
+}
+
+/// Whether the ruleset cannot map a person's words to a value.
+pub(crate) fn is_unknown_wording(field: &Field, text: &str) -> bool {
+    match_text(field).is_some() && !is_known_wording(field, text)
+}
+
+/// Whether the ruleset maps a person's words to a value.
+pub(crate) fn is_known_wording(field: &Field, text: &str) -> bool {
+    let find = |known: &MatchText| {
+        known.find(text).is_some() || known.find(wording::bare_name(text)).is_some()
     };
-    match_text.is_some_and(|known| known.find(wording::bare_name(text)).is_none())
+    match_text(field).is_some_and(find)
 }
 
 /// Whether the ruleset wants the person asked again about an unknown wording.
@@ -296,4 +376,36 @@ pub(crate) fn list_question(list: &ListInput) -> Value {
 
 fn worded_question(question: &Question, prefix: &str) -> String {
     format!("{prefix}{}", question.text.as_deref().unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_may_have_their_unit() {
+        let read = |text: &str, unit: &str| measured(text, &Unit::parse(unit).unwrap());
+        for (text, unit, number) in [
+            ("100 m²", "m2", "100"),
+            ("100m²", "m2", "100"),
+            ("Das Dach hat 85,5 Quadratmeter.", "m2", "85.5"),
+            ("4.000 Euro", "EUR", "4000"),
+            ("4.321,50 €", "EUR", "4321.50"),
+            ("12€", "EUR", "12"),
+            ("1.800 qm", "m2", "1800"),
+        ] {
+            assert_eq!(read(text, unit).as_deref(), Some(number), "{text}");
+        }
+        for (text, unit) in [
+            ("100 Meter", "m2"),
+            ("über 100 m²", "m2"),
+            ("100 oder 120 m²", "m2"),
+            ("4.32.1 Euro", "EUR"),
+            ("50 Cent", "EUR"),
+            ("1.800", "m2"),
+            ("viel", "EUR"),
+        ] {
+            assert_eq!(read(text, unit), None, "{text}");
+        }
+    }
 }

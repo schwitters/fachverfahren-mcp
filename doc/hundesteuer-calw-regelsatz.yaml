@@ -32,7 +32,7 @@ ruleset:
     - Ich habe die Steuermarke verloren. Was kostet eine neue?
   summary: >
     Höhe der Hundesteuer für ein Kalenderjahr, auch mit Zwingersteuer oder Steuerbefreiung,
-    aber nicht, was eine neue Steuermarke kostet
+    aber nicht die Gebühr für eine neue Steuermarke (sie steht in § 11 Abs. 6 der Hundesteuersatzung)
   issuer: Stadt Calw, Gemeinderat
   enacted: 2025-12-18
   valid_from: 2026-01-01

@@ -1,0 +1,217 @@
+# Bewohnerparkverordnung der Stadt Calw als ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Verordnung in der Fassung vom 01.01.2026, kein
+# Ersatz für ihren Text. Bei Abweichung gilt die Verordnung. Keine
+# Rechtsberatung.
+#
+# Welche Straßen zu einem Bewohnerparkgebiet gehören, legt die
+# Straßenverkehrsbehörde fest (§ 1 Abs. 2). Das steht nicht in der Verordnung
+# und wird deshalb gefragt.
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.bewohnerparken
+  title: Rechtsverordnung über die Erteilung und die Erhebung von Gebühren für Bewohnerparkausweise
+  name: Bewohnerparken Calw
+  examples:
+    - Was kostet ein Bewohnerparkausweis?
+    - Bekomme ich einen Bewohnerparkausweis für den Firmenwagen?
+    - Wie lange gilt der Bewohnerparkausweis?
+  summary: >
+    Ob man einen Bewohnerparkausweis (Anwohnerparkausweis) bekommt, was er
+    kostet und wie lange er gilt
+  issuer: Stadt Calw, Oberbürgermeister
+  enacted: 2025-12-15
+  valid_from: 2026-01-01
+  valid_to: null
+  legal_basis:
+    - StVG § 6a Abs. 5a
+    - ParkgebVO BW § 1
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: bewohnerparken-calw-verordnung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  bewohnerparkausweis:
+    legal_ref: § 2 Abs. 1
+    description: >
+      Digitale Parkberechtigung für ein Kennzeichen in einem festgelegten
+      Bewohnerparkgebiet. Einen festen Parkplatz gibt sie nicht. Nicht gemeint
+      sind Parkscheine oder der Ausweis für schwerbehinderte Menschen.
+    synonyms: [Anwohnerparkausweis, Parkausweis, Anwohnerparken]
+  berechtigte:
+    legal_ref: § 2 Abs. 3
+    description: >
+      Personen mit Hauptwohnsitz im Gebiet, auf die das Fahrzeug zugelassen ist
+      oder denen es dauerhaft zur Nutzung überlassen ist, zum Beispiel als
+      Firmenwagen. Dafür braucht es einen Nachweis.
+    synonyms: [Halter, Halterin, Firmenwagen, Dienstwagen]
+  geltungsdauer:
+    legal_ref: § 7
+    description: >
+      12 Monate ab dem Lösen der Parkgenehmigung. Sie endet von selbst. Eine
+      Verlängerung lässt sich frühestens einen Monat vor Ablauf beantragen.
+    synonyms: [Gültigkeit, Verlängerung, Ablauf]
+  fahrzeugwechsel:
+    legal_ref: § 5 Abs. 2, § 9 Abs. 2
+    description: >
+      Mit einem anderen Fahrzeug erlischt die Berechtigung. Es ist ein neuer
+      Antrag nötig.
+    synonyms: [neues Auto, neues Kennzeichen, Kennzeichen ändern]
+  whitelist:
+    legal_ref: § 2 Abs. 2
+    description: Verzeichnis der Stadt mit den Kennzeichen, die im Gebiet parken dürfen.
+
+# ---------------------------------------------------------------------------
+types:
+  antragsweg:
+    type: enum
+    values: [online, papier]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        online: [online, digital, im Internet, über das Internet]
+        papier: [auf Papier, Papier, mit Papierformular, Papierformular, im Rathaus, ins Rathaus, Rathaus, Schalter, am Schalter, schriftlich, persönlich, vor Ort]
+
+inputs:
+  hauptwohnsitz_im_gebiet:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Haben Sie Ihren Hauptwohnsitz in einem Bewohnerparkgebiet von Calw?
+    example: true
+    synonyms: [Wohnung, Adresse, Anwohner]
+  fahrzeug_zugelassen_oder_ueberlassen:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Ist das Fahrzeug auf Sie zugelassen oder Ihnen dauerhaft überlassen, zum Beispiel als Firmenwagen?
+    example: true
+    synonyms: [Halter, Halterin, Firmenwagen]
+  weiterer_ausweis_vorhanden:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Sie haben noch keinen Bewohnerparkausweis für ein anderes Fahrzeug.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Haben Sie schon einen gültigen Bewohnerparkausweis für ein anderes Fahrzeug?
+    example: false
+    synonyms: [zweites Auto, Zweitwagen]
+  antragsweg:
+    type: antragsweg
+    origin: register
+    channel: [citizen, caseworker]
+    question: Stellen Sie den Antrag online oder auf Papier im Rathaus?
+    example: online
+    synonyms: [Antrag, Formular, Internet]
+    from_text:
+      statement: "Weg des Antrags: {}."
+
+parameters:
+  jahresgebuehr:           { type: amount, value: 120, legal_ref: § 5 Abs. 1 }
+  zusatzgebuehr_fuer_papier: { type: amount, value: 84, legal_ref: § 5 Abs. 3 }
+
+# ---------------------------------------------------------------------------
+rules:
+  berechtigt:
+    legal_ref: § 2 Abs. 3, § 4 Abs. 4
+    type: bool
+    when:
+      all:
+        - hauptwohnsitz_im_gebiet
+        - fahrzeug_zugelassen_oder_ueberlassen
+        - not weiterer_ausweis_vorhanden
+
+  einschaetzung:
+    legal_ref: § 2 Abs. 3, § 4 Abs. 4
+    type: text
+    value: >
+      if(berechtigt,
+      "Nach diesen Angaben können Sie einen Bewohnerparkausweis bekommen.",
+      "Nach diesen Angaben bekommen Sie keinen Bewohnerparkausweis.")
+
+  gebuehr:
+    legal_ref: § 5 Abs. 1, 3
+    type: amount
+    value: >
+      if(not berechtigt, 0 EUR,
+      if(antragsweg = "papier", jahresgebuehr + zusatzgebuehr_fuer_papier, jahresgebuehr))
+
+outputs:
+  result:
+    - gebuehr
+  derived:
+    - berechtigt
+    - einschaetzung
+  answer_template: >
+    {einschaetzung} Zu zahlen sind {gebuehr} Euro für 12 Monate.
+    Das ist eine unverbindliche Auskunft. Über den Antrag entscheidet die Stadt.
+
+explanation:
+  - legal_ref: § 2 Abs. 3
+    applies_when: not hauptwohnsitz_im_gebiet
+    text: Berechtigt ist nur, wer seinen Hauptwohnsitz im Bewohnerparkgebiet hat.
+  - legal_ref: § 2 Abs. 3
+    applies_when: hauptwohnsitz_im_gebiet and not fahrzeug_zugelassen_oder_ueberlassen
+    text: Das Fahrzeug muss auf die Person zugelassen oder ihr dauerhaft überlassen sein.
+  - legal_ref: § 4 Abs. 4
+    applies_when: hauptwohnsitz_im_gebiet and fahrzeug_zugelassen_oder_ueberlassen and weiterer_ausweis_vorhanden
+    text: Jede Person kann nur einen Bewohnerparkausweis haben.
+  - legal_ref: § 5 Abs. 1
+    applies_when: berechtigt
+    text: Die Jahresgebühr beträgt {jahresgebuehr} Euro je Fahrzeug.
+  - legal_ref: § 5 Abs. 3
+    applies_when: berechtigt and antragsweg = "papier"
+    text: Für einen Antrag auf Papier kommen {zusatzgebuehr_fuer_papier} Euro hinzu. Online entfällt dieser Betrag.
+  - legal_ref: § 7
+    applies_when: berechtigt
+    text: Die Berechtigung gilt 12 Monate. Verlängern lässt sie sich frühestens einen Monat vor Ablauf.
+
+# ---------------------------------------------------------------------------
+human_decision:
+  fields: []
+  steps:
+    - Prüfung der Nachweise vor der Aufnahme in das Verzeichnis (§ 4 Abs. 3)
+    - Widerruf eines Ausweises (§ 9 Abs. 1)
+
+open_questions:
+  - id: P1
+    legal_ref: § 5 Abs. 3, § 10 Abs. 3
+    question: >
+      Fällt die Zusatzgebühr auch an, wenn das Rathaus nur beim digitalen
+      Antrag hilft? § 10 Abs. 3 nennt sie nur für den Fall, dass ein Ausweis von
+      Hand ausgestellt werden muss, und verweist dabei auf einen § 5 Abs. 4, den
+      es nicht gibt.
+    affects: [gebuehr]
+    applies_when: berechtigt and antragsweg = "papier"
+    assumption: Die Zusatzgebühr fällt bei jedem Antrag auf Papier an.
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: P01
+    title: Berechtigt, online
+    inputs: { hauptwohnsitz_im_gebiet: true, fahrzeug_zugelassen_oder_ueberlassen: true, antragsweg: online }
+    expected: { status: computed, gebuehr: 120, berechtigt: true }
+  - id: P02
+    title: Berechtigt, auf Papier, im Wortlaut der Person
+    channel: citizen
+    inputs: { hauptwohnsitz_im_gebiet: true, fahrzeug_zugelassen_oder_ueberlassen: true, antragsweg: am Schalter }
+    expected: { status: computed, gebuehr: 204 }
+  - id: P03
+    title: Hauptwohnsitz außerhalb
+    inputs: { hauptwohnsitz_im_gebiet: false }
+    expected: { status: computed, gebuehr: 0, berechtigt: false }
+  - id: P04
+    title: Fahrzeug einer anderen Person
+    inputs: { hauptwohnsitz_im_gebiet: true, fahrzeug_zugelassen_oder_ueberlassen: false }
+    expected: { status: computed, gebuehr: 0, berechtigt: false }
+  - id: P05
+    title: Zweiter Ausweis
+    inputs: { hauptwohnsitz_im_gebiet: true, fahrzeug_zugelassen_oder_ueberlassen: true, weiterer_ausweis_vorhanden: true }
+    expected: { status: computed, gebuehr: 0, berechtigt: false }
+  - id: P06
+    title: Der Antragsweg fehlt
+    inputs: { hauptwohnsitz_im_gebiet: true, fahrzeug_zugelassen_oder_ueberlassen: true }
+    expected: { status: inputs_missing, field: antragsweg }

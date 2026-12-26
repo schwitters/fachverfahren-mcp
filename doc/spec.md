@@ -4,7 +4,7 @@
 
 ## 1 Ziel und Abgrenzung
 
-Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw.
+Der Prototyp ist ein MCP-Server, der ein Fachverfahren vollständig aus einem Regelsatz ableitet und sich mit einem kleinen Sprachmodell (Gemma 4 12B) bedienen lässt. Erstes Fachverfahren ist die Hundesteuer der Stadt Calw. Inzwischen gibt es acht, siehe „Vorhandene Regelsätze“ in Abschnitt 3.
 
 Der Prototyp zeigt vier Dinge:
 
@@ -176,7 +176,7 @@ haltung_ende:
 - `statement` sagt der Person, was verstanden wurde. `{}` steht für den Wert.
 - `cues` sind Wörter, die eine Angabe dem Feld zuordnen: bei einem Datum im selben Satz, bei einer Zahl oder Anzahl direkt daneben. Ein `enum` mit `match_text` braucht keine, dort zählen die Schreibweisen selbst.
 - `unless` nennt Wörter, neben denen die Angabe nicht klar ist, bei der Rasse etwa „Mischling“ oder „Mutter“.
-- Zulässig ist `from_text` für `date` innerhalb einer Liste, ganze Zahlen, Listen und `enum` mit `match_text`, jeweils nur im Kanal `citizen`.
+- Zulässig ist `from_text` für `date`, ganze Zahlen, Listen und `enum` mit `match_text`, jeweils nur im Kanal `citizen`.
 
 Der Server übernimmt nur Eindeutiges. Zwei Rassen, zwei verschiedene Zahlen, Verneinungen und Wörter wie „vielleicht“ führen dazu, dass er wie sonst fragt. Felder einer Liste findet er nur, wenn sie genau ein Element hat. Auch in Antworten sucht er nach weiteren Angaben, überschreibt dabei aber nichts, was schon eingetragen ist. Alles so Verstandene lässt er vor dem ersten Ergebnis bestätigen (Abschnitt 6). Steht ein Signalwort ohne Datum da („mein Hund ist gestorben“), fragt er vor dem Ergebnis nach dem Tag.
 
@@ -188,10 +188,13 @@ Wo ein Datum erwartet wird, versteht der Server auch gewöhnliche Zeitangaben. E
 | --- | --- |
 | „gestern“, „vor drei Tagen“, „am 3. August“ | ein Tag; ohne Jahr der letzte, der schon war |
 | „letzte Woche“, „letzten Monat“, „letztes Jahr im März“ | die Woche von Montag bis Sonntag, der Monat oder das Jahr |
+| „nächsten Monat“, „nächstes Jahr im März“ | der Monat |
 | „August 2026“, „2019“ | der ganze Monat, das ganze Jahr |
 | „Anfang“, „Mitte“, „Ende März“ | 1. bis 10., 10. bis 20., 20. bis Monatsende |
 | „vor zwei Jahren im Januar“ | dieser Januar |
 | „vor zwei Wochen“, „vor zwei Monaten“, „seit zwei Jahren“ | der entsprechende Tag und 4 Tage, 15 Tage oder ein halbes Jahr davor und danach |
+
+Fehlt das Jahr, zählt das letzte Mal. Lässt der Regelsatz für das Feld nur spätere Tage zu (`min`), zählt das nächste: „im Februar“ ist bei einer Gebühr ab September 2026 der Februar 2027.
 
 „Vor Kurzem“, „etwa im März“ oder „Juli oder August“ versteht er nicht; dann fragt er nach.
 
@@ -201,6 +204,10 @@ Wo ein Datum erwartet wird, versteht der Server auch gewöhnliche Zeitangaben. E
 - Unterscheiden sich die Ergebnisse, fragt er: „Hier kommt es auf den genauen Tag an. …“
 - Hängt die Angabe vom heutigen Tag ab, steht der errechnete Zeitraum in der Bestätigung vor dem Ergebnis.
 - Ein Entwurf (Abschnitt 8) braucht immer den genauen Tag.
+
+### Zahlen mit Einheit
+
+Eine Zahl darf ihre Einheit tragen: „100 m²“, „50 Quadratmeter“, „4.321,50 Euro“. Der Server liest sie, wenn die Einheit zum Feld passt. „1.800“ ohne Einheit bleibt bei Flächen und Mengen unklar, denn es könnte auch 1,8 heißen; dann fragt er nach.
 
 ### Tabellen
 
@@ -267,6 +274,27 @@ rules:
     type: { type: quantity, unit: EUR/month }
     value: lookup(betreuungsgebuehr, jahreseinkommen, kinder_im_haushalt)
 ```
+
+### Vorhandene Regelsätze
+
+| Regelsatz | gilt | Testfälle | Was er berechnet |
+| --- | --- | --- | --- |
+| `calw.hundesteuer` | ab 2026 | 23 | Hundesteuer im Kalenderjahr |
+| `calw.verwaltungsgebuehren` | ab 01.08.2025 | 22 | 30 Leistungen des Rathauses |
+| `calw.kita` | ab 01.09.2026 | 10 | Monatsbetrag in einer städtischen Kita, mit Verpflegung |
+| `calw.schulkindbetreuung` | ab 01.09.2026 | 10 | Monatsbetrag je Baustein, mit Verpflegung |
+| `calw.bewohnerparken` | ab 01.01.2026 | 6 | Jahresgebühr, mit Zusatzgebühr für den Antrag auf Papier |
+| `calw.abwasser` | ab 01.01.2023 | 7 | laufende Schmutz- und Niederschlagswassergebühr |
+| `calw.vergnuegungssteuer` | 2019 bis 2026, ab 2027 | 9 und 9 | Steuer im Monat für Spielgeräte |
+| `calw.friedhof` | ab 15.11.2025 | 10 | Grab und Leistungen der Stadt bei einer Bestattung |
+
+Alle sind nicht amtliche Lesarten. Diese Punkte lassen die Satzungen offen; sie stehen als `open_questions` im Regelsatz:
+
+- **Kita:** Für 50 Stunden nennt die Satzung nur den Faktor, für kirchliche und freie Träger gilt sie nicht. Beides endet mit `interpretation_open`.
+- **Schulkindbetreuung:** Mehr Essens- als Betreuungstage sind nicht geregelt.
+- **Bewohnerparken:** § 10 Abs. 3 verweist auf einen § 5 Abs. 4, den es nicht gibt. Angenommen wird, dass jeder Antrag auf Papier die Zusatzgebühr kostet.
+- **Abwasser:** Angenommen wird, dass die Sätze der veröffentlichten Fassung von 2022 weiter gelten. Zisterne, Versickerungsanlage und Zwischenzähler werden nicht berechnet. Abwasserbeiträge fehlen.
+- **Friedhof:** Für Kinder unter zehn Jahren nennt die Satzung Reihengräber nicht. Rasenwahlgräber mit mehr als zwei Stellen gibt es nicht. Angenommen wird, dass keine Umsatzsteuer anfällt.
 
 ### Beispiel Hundesteuer
 
@@ -423,6 +451,14 @@ Beschreibung von `case_id`:
 
 Ein Vorversuch mit Gemma 4 12B stützt diese Fassung. Mit einem bloßen Verbot ungenauer Daten machte das Modell aus „Mitte März“ in 19 von 24 Läufen den 15.03. Mit der Anweisung, die Worte unverändert zu schicken, gab es ungenaue Angaben in 13 von 13 Läufen wörtlich weiter.
 
+### Suche über mehrere Arten
+
+Mit acht Fachverfahren passt die Liste aller Vorschriften nicht mehr in die Werkzeugbeschreibung. Gemma fand danach die Gebühr für eine neue Hundesteuermarke nicht mehr (0 von 5 Läufen, vorher 5 von 5). Deshalb hilft der Server beim Suchen:
+
+- Findet `find_records` in der gewählten Art nichts, nennt es unter `elsewhere` die Treffer der anderen Arten. `explain_entity` tut dasselbe im Fehlerhinweis.
+- `explain_entity` für eine Leistung nennt alle ihre Begriffe (`terms`) und Vorschriften (`provisions`).
+- Eine Liste mit mehr als 60 Einträgen steht nicht in der Werkzeugbeschreibung, auch nicht gekürzt. Dort steht dann, dass danach zu suchen ist.
+
 ## 6 Antwortformate von evaluate
 
 `evaluate` antwortet immer mit genau einem von vier Status. Jede Antwort sagt dem Modell, was als Nächstes zu tun ist.
@@ -440,6 +476,8 @@ Nach freiwilligen Angaben (`optional`) fragt der Server nicht einzeln. Damit ein
    Angaben aus freiem Text (Abschnitt 3) stehen davor: „Ich habe verstanden: Rasse des Hundes: Dackel. … Ich gehe davon aus: …“ Nennt die Person dabei einen anderen Wert, übernimmt ihn der Server und fragt erneut.
 2. Bei Nein, auch bei „Ja, aber …“, fragt der Server, welche Annahme nicht stimmt (Feld `falsche_annahme`). `options` nennt die Annahmen und „Es stimmt doch alles.“ Lässt sich die gemeinte Annahme schon aus den Worten erkennen, etwa aus „Nein, er ist gestorben“, entfällt diese Frage. Dafür vergleicht der Server mit `empty_means` und den `synonyms` des Feldes.
 3. Dann stellt er die Frage zu diesem Feld aus dem Regelsatz und lässt die übrigen Annahmen noch einmal bestätigen.
+
+Antwortet die Person mit einem einfachen Ja, gilt das. Ändert das Modell im selben Aufruf eine Annahme, übergeht der Server die Änderung: Im Dialogtest trug Gemma zu „Ja, genau.“ Leistungen ein, die niemand wollte.
 
 Eine spätere Korrektur braucht keine neue Bestätigung, solange keine neue Annahme hinzukommt. Die Sachbearbeitung wird nicht gefragt. `computed` nennt die Annahmen weiter im `answer_text` und die Felder dazu in `not_given`, damit eine Korrektur auch danach möglich ist.
 
@@ -638,7 +676,7 @@ Der Prototyp gilt als fertig, wenn sechs Testgruppen grün sind.
 
 | Gruppe | Was geprüft wird | Umfang |
 | --- | --- | --- |
-| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 23 Fälle der Hundesteuer, 22 der Verwaltungsgebühren, die erwarteten Beträge unten und vier Fälle zu anderen Status |
+| Regelsatz | die `tests` aus der Datei, beim Start und im Testlauf | 106 Fälle in neun Dateien, siehe „Vorhandene Regelsätze“; bei der Kita dazu alle 80 Beträge der amtlichen Übersicht |
 | Ausdrucksmaschine | Rechnen, Vergleiche, Datumsfunktionen, Fehlerfälle | je Funktion mindestens 3 Fälle, dazu Monatsenden und Schaltjahr |
 | Typen und Tabellen | Typfehler und fehlerhafte Tabellen werden beim Laden abgewiesen | je Regel der Typprüfung und je Ladeprüfung der Tabellen ein fehlerhafter Regelsatz; dazu `lookup` an jeder Stufengrenze |
 | Werkzeuge | jede Antwortform und jeder Fehlercode aus Abschnitt 6 und 9 | je Werkzeug Gutfall und Fehlerfälle |
@@ -678,7 +716,7 @@ Rechtetests, die fehlschlagen müssen:
 - Ein Entwurf wird nach einer neuen Fassung des Regelsatzes freigegeben.
 - Irgendein Werkzeug erzeugt einen Antrag.
 
-Dialogtests: `dialogs/dialogs.json` enthält 32 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
+Dialogtests: `dialogs/dialogs.json` enthält 42 Dialoge, jeder mit den Äußerungen der Person, den erwarteten Werkzeugaufrufen und dem erwarteten Betrag. Gemessen wird je Dialog:
 
 - richtiges Werkzeug in jedem Schritt,
 - richtige Felder und Werte,
@@ -689,7 +727,7 @@ Dialogtests: `dialogs/dialogs.json` enthält 32 Dialoge, jeder mit den Äußerun
 
 Messbedingungen (Vorschlag): Gemma 4 12B über eine OpenAI-kompatible Schnittstelle, Adresse und Modellname in der Konfiguration, Temperatur 0,7, fünf Läufe je Dialog mit festen Startwerten. Ein Dialog gilt als fehlerfrei, wenn mindestens vier von fünf Läufen fehlerfrei sind. Das Protokoll nennt Modell, Quantisierung und Serverversion.
 
-Die Dialoge decken ab: einfache Auskunft, zweiter Hund im laufenden Jahr, Welpe, Ende der Haltung, Kampfhund nach Rasse, mehrdeutige Rasse, Frage nach Gefährlichkeit, Befreiung, Zwinger, ungenaues Datum, Nebenrechnung mit `calculate`, Entwurf mit und ohne Schlüssel, Abbruch und Wiederaufnahme mit `case_id`.
+Die Dialoge decken ab: einfache Auskunft, zweiter Hund im laufenden Jahr, Welpe, Ende der Haltung, Kampfhund nach Rasse, mehrdeutige Rasse, Frage nach Gefährlichkeit, Befreiung, Zwinger, ungenaues Datum, Nebenrechnung mit `calculate`, Entwurf mit und ohne Schlüssel, Abbruch und Wiederaufnahme mit `case_id`. Für jeden später hinzugekommenen Regelsatz gibt es mindestens einen Dialog.
 
 Messung vom 25.12.2026 unter diesen Bedingungen, 28 Dialoge mit je fünf Läufen, Regelsätze `calw.hundesteuer@2026-01-01` und `calw.verwaltungsgebuehren@2025-08-01`, Server auf dem Stand kurz vor Commit `914e028` (noch ohne Auswahl des Fachverfahrens):
 
@@ -703,7 +741,15 @@ Messung vom 25.12.2026 unter diesen Bedingungen, 28 Dialoge mit je fünf Läufen
 - `welpe`: Muse schloss in zwei Läufen aus „einen Welpen“ auf einen Hund, ohne nachzufragen. Der Betrag stimmte.
 - Einzelne Fehler in bestandenen Dialogen: bei Gemma je einer in `sachbearbeitung` und `befreiung`, bei Muse je einer in `haltungsende` und `begruendung`.
 
-Die Fehler in `wiederaufnahme`, `gewerbe`, `kopien` und `welpe` sind seitdem behoben: Der Server liest Angaben aus freiem Text (Abschnitt 3), und die simulierte Person nennt die Nummer ihres Falls. Ein Probelauf am 26.12.2026 mit ein bis zwei Läufen je Dialog ergab bei Gemma 37 von 38, bei Muse 38 von 38 fehlerfreie Läufe. Die vollständige Messung folgt nach dem Ausbau der Zeitangaben.
+Die Fehler in `wiederaufnahme`, `gewerbe`, `kopien` und `welpe` sind seitdem behoben: Der Server liest Angaben aus freiem Text (Abschnitt 3), und die simulierte Person nennt die Nummer ihres Falls. Ein Probelauf am 26.12.2026 mit ein bis zwei Läufen je Dialog ergab bei Gemma 37 von 38, bei Muse 38 von 38 fehlerfreie Läufe.
+
+Vollständige Messung vom 26.12.2026, 32 Dialoge mit je fünf Läufen, zwei Regelsätze (Hundesteuer, Verwaltungsgebühren), Server auf dem Stand von Commit `809143a`:
+
+| Modell | fehlerfreie Läufe | bestandene Dialoge | nicht bestanden |
+| --- | --- | --- | --- |
+| Gemma 4 12B (`gemma-4-12b-qat`) | 158 von 160 | 31 von 32 | `zwei-leistungen` 3 von 5 |
+| Muse Glimmer 1.5 30B (Q4_K_XL) | 160 von 160 | 32 von 32 | keiner |
+
 
 Läuft ein Dialog falsch, wird zuerst Feldname, Frage, Beispiel oder Serverantwort verbessert. Ein Zusatz im Prompt ist das letzte Mittel.
 

@@ -192,6 +192,28 @@ fn unit_name(unit: &Unit, singular: bool) -> String {
     name
 }
 
+/// Whether a person means this unit: `m²`, `qm`, `Quadratmeter`, `€`.
+pub(crate) fn is_name_of(name: &str, unit: &Unit) -> bool {
+    let name = name.trim_end_matches(['.', ',', '!']).to_lowercase();
+    let mut factors = unit.factors();
+    let (Some((base, exponent)), None) = (factors.next(), factors.next()) else {
+        return false;
+    };
+    let symbols: &[&str] = match (base, exponent) {
+        (BaseUnit::Euro, 1) => &["€", "eur"],
+        (BaseUnit::Metre, 1) => &["m"],
+        (BaseUnit::Metre, 2) => &["m²", "m2", "qm"],
+        (BaseUnit::Metre, 3) => &["m³", "m3", "cbm"],
+        (BaseUnit::Hour, 1) => &["h", "std"],
+        _ => &[],
+    };
+    let is_full = [true, false].iter().any(|singular| {
+        let full = power_name(base, exponent.unsigned_abs(), *singular);
+        full.is_some_and(|full| full.to_lowercase() == name)
+    });
+    exponent > 0 && (is_full || symbols.contains(&name.as_str()))
+}
+
 fn power_name(base: BaseUnit, exponent: u8, singular: bool) -> Option<&'static str> {
     let (one, many) = match (base, exponent) {
         (BaseUnit::Euro, 1) => ("Euro", "Euro"),

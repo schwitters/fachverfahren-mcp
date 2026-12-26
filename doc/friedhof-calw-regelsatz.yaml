@@ -1,0 +1,469 @@
+# Friedhofssatzung der Stadt Calw als ausführbarer Regelsatz
+#
+# Nicht amtlich. Eine Lesart der Satzung und ihres Gebührenverzeichnisses in
+# der Fassung vom 15.11.2025, kein Ersatz für ihren Text. Bei Abweichung gilt
+# die Satzung. Keine Rechtsberatung.
+#
+# Abgebildet sind die Gebühren der Stadt für eine Bestattung mit neuer
+# Grabstätte. Nicht abgebildet sind:
+#   - Verlängerung eines Nutzungsrechts (Nr. III.2.8) und vorhandene Gräber
+#   - Grabmal, Umbettung und Pflege (Nr. I, II.3, II.6 bis II.8)
+#   - Kennzeichnung durch Stelen und Namensschilder (Nr. II.9)
+# Die Nummern in den Kommentaren sind die des Gebührenverzeichnisses.
+
+language: admin-rules/1
+
+ruleset:
+  id: calw.friedhof
+  title: Friedhofssatzung, Gebühren für Bestattung und Grab
+  name: Friedhofsgebühren Calw
+  examples:
+    - Was kostet ein Urnengrab in Calw?
+    - Mein Vater ist gestorben. Mit welchen Gebühren der Stadt muss ich rechnen?
+    - Was ist der Unterschied zwischen Reihengrab und Wahlgrab?
+    - Wie lange ist die Ruhezeit?
+  summary: >
+    Welche Gebühren die Stadt für eine Bestattung oder Urnenbeisetzung und das
+    Grab erhebt, je nach Art des Grabes und Friedhof; ohne Bestattungshaus,
+    Sarg, Urne, Grabstein und Trauerfeier
+  issuer: Stadt Calw, Gemeinderat
+  enacted: 2025-11-05
+  valid_from: 2025-11-15
+  valid_to: null
+  replaces: Friedhofssatzung vom 2013-04-26
+  legal_basis:
+    - BestattG BW §§ 12, 13, 15, 39, 49
+    - GemO BW §§ 4, 11
+    - KAG BW §§ 2, 11, 13
+  source: https://rathauscalw.de/stadtrecht/
+  text_file: friedhof-calw-satzung.md
+
+# ---------------------------------------------------------------------------
+terms:
+  reihengrab:
+    legal_ref: § 11
+    description: >
+      Grab für eine Person, das der Reihe nach zugeteilt wird. Die Lage lässt
+      sich nicht aussuchen und die Zeit nicht verlängern.
+  wahlgrab:
+    legal_ref: § 12
+    description: >
+      Grab, an dem ein Nutzungsrecht verliehen wird. Es kann mehrere
+      Grabstellen haben, zum Beispiel für ein Ehepaar, und das Recht lässt sich
+      verlängern. Ein Anspruch darauf besteht nicht.
+    synonyms: [Familiengrab, Doppelgrab, Kaufgrab]
+  ruhezeit:
+    legal_ref: § 8
+    description: >
+      Zeit, in der ein Grab nicht neu belegt wird: 25 Jahre, auf dem Friedhof
+      Heumaden bei Erdbestattungen 30 Jahre.
+    synonyms: [Liegezeit, Nutzungszeit]
+  rasengrab:
+    legal_ref: § 14
+    description: >
+      Grab für eine Erdbestattung in einer Rasenfläche. Die Pflege übernimmt
+      die Stadt; eigene Bepflanzung ist nicht erlaubt.
+  urnengemeinschaftsanlage:
+    legal_ref: § 16
+    description: >
+      Gemeinsame Anlage für Urnengräber. Bepflanzung und Pflege übernimmt die
+      Stadt.
+    synonyms: [Urnengemeinschaftsgrab, Gemeinschaftsgrab]
+  baumgrab:
+    legal_ref: § 17
+    description: >
+      Urnengrab an einem Baum: am Gemeinschaftsbaum als Reihengrab, am
+      Einfamilienbaum mit sechs oder am Mehrfamilienbaum mit zehn Plätzen als
+      Wahlgrab.
+    synonyms: [Baumbestattung, Waldbestattung]
+  anonymgrab:
+    legal_ref: § 15
+    description: >
+      Grab ohne Namen. Auf welchem Friedhof es liegt, entscheidet die
+      Friedhofsverwaltung.
+    synonyms: [anonyme Bestattung]
+  gebuehrenschuldner:
+    legal_ref: § 34
+    description: >
+      Zahlen muss, wer die Leistung beantragt, und wer als Angehörige oder
+      Angehöriger für die Bestattung sorgen muss.
+
+# ---------------------------------------------------------------------------
+types:
+  erdgrab:
+    type: enum
+    values:
+      - reihengrab_erde               # III.1.1
+      - rasenreihengrab               # III.1.2
+      - wahlgrab_erde                 # III.2.1
+      - rasenwahlgrab                 # III.2.3
+      - muslimisches_grab             # III.2.4
+      - anonymes_erdgrab              # III.3.1.1
+    # Verglichen wird der ganze Text. "Reihengrab" und "Wahlgrab" gibt es
+    # auch für Urnen; hier geht es um Erdbestattungen, also sind sie eindeutig.
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        reihengrab_erde: [Reihengrab, Reihengrab für einen Sarg, Erdreihengrab, Reihengrab Erdbestattung, Reihengrab für eine Erdbestattung]
+        rasenreihengrab: [Rasenreihengrab, Rasengrab als Reihengrab]
+        wahlgrab_erde: [Wahlgrab, Wahlgrab für einen Sarg, Erdwahlgrab, Wahlgrab Erdbestattung, Wahlgrab für eine Erdbestattung]
+        rasenwahlgrab: [Rasenwahlgrab, Rasengrab als Wahlgrab]
+        muslimisches_grab: [muslimisches Grab, Grab im muslimischen Grabfeld]
+        anonymes_erdgrab: [anonymes Erdgrab, anonyme Erdbestattung]
+
+  urnengrab:
+    type: enum
+    values:
+      - urnenreihengrab               # III.1.3
+      - urnenreihengrab_gemeinschaft  # III.1.4
+      - gemeinschaftsbaum             # III.1.5
+      - urnenwahlgrab                 # III.2.5
+      - urnenwahlgrab_gemeinschaft    # III.2.6
+      - einfamilienbaum               # III.2.7.1
+      - mehrfamilienbaum              # III.2.7.2
+      - anonymes_urnengrab            # III.3.1.2
+    # Verglichen wird der ganze Text. "Urnengrab" und "Baumgrab" sind
+    # mehrdeutig und stehen deshalb nicht hier.
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        urnenreihengrab: [Urnenreihengrab, Reihengrab]
+        urnenreihengrab_gemeinschaft: [Urnenreihengrab in der Gemeinschaftsanlage, Urnenreihengrab in einer Gemeinschaftsanlage]
+        gemeinschaftsbaum: [Gemeinschaftsbaum, Urnengrab am Gemeinschaftsbaum]
+        urnenwahlgrab: [Urnenwahlgrab, Wahlgrab]
+        urnenwahlgrab_gemeinschaft: [Urnenwahlgrab in der Gemeinschaftsanlage, Urnenwahlgrab in einer Gemeinschaftsanlage]
+        einfamilienbaum: [Einfamilienbaum, Familienbaum]
+        mehrfamilienbaum: [Mehrfamilienbaum]
+        anonymes_urnengrab: [anonymes Urnengrab, anonyme Urnenbeisetzung]
+
+  bestattungsart:
+    type: enum
+    values: [urne, erde]
+    match_text:
+      unmatched: ask_again
+      synonyms:
+        urne: [Urne, Urnengrab, Urnenbeisetzung, Urnenbestattung, Feuerbestattung, Einäscherung, Baumbestattung, mit Urne]
+        erde: [Sarg, Erdbestattung, Sargbestattung, Tuchbestattung, Erdgrab, mit Sarg]
+
+  altersgruppe: { type: enum, values: [unter_10, ab_10] }
+  friedhof: { type: enum, values: [heumaden, anderer] }
+
+inputs:
+  bestattungsart:
+    type: bestattungsart
+    origin: register
+    channel: [citizen, caseworker]
+    question: Soll es eine Urnenbeisetzung oder eine Erdbestattung sein?
+    example: Urnenbeisetzung
+    synonyms: [Urne, Sarg, Feuerbestattung]
+    from_text:
+      statement: "Art der Bestattung: {}."
+  mindestens_10_jahre_alt:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: War die verstorbene Person mindestens zehn Jahre alt?
+    example: true
+    synonyms: [Alter, Kind]
+  urnengrab:
+    type: urnengrab
+    origin: register
+    channel: [citizen, caseworker]
+    question: >
+      Welches Grab soll es sein: Urnenreihengrab, Urnenwahlgrab, eines von
+      beiden in der Gemeinschaftsanlage, ein Platz am Gemeinschaftsbaum,
+      Einfamilienbaum oder Mehrfamilienbaum, oder ein anonymes Urnengrab?
+    example: Urnenreihengrab
+    synonyms: [Grabart, Baumgrab, Urnengemeinschaftsgrab]
+    from_text:
+      statement: "Gewünschtes Urnengrab: {}."
+      unless: [Sarg, Erdbestattung]
+  erdgrab:
+    type: erdgrab
+    origin: register
+    channel: [citizen, caseworker]
+    question: >
+      Welches Grab soll es sein: Erdreihengrab, Erdwahlgrab, Rasenreihengrab,
+      Rasenwahlgrab, ein Grab im muslimischen Grabfeld oder ein anonymes
+      Erdgrab?
+    example: Erdreihengrab
+    synonyms: [Grabart, Rasengrab]
+    from_text:
+      statement: "Gewünschtes Grab: {}."
+      unless: [Urne, Urnenbeisetzung, Feuerbestattung]
+  friedhof_heumaden:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Soll das Grab auf dem Friedhof Heumaden sein?
+    example: false
+    synonyms: [Friedhof, Heumaden]
+  zahl_der_grabstellen:
+    type: number
+    integer: true
+    min: 1
+    max: 10
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wie viele Grabstellen soll das Wahlgrab haben? Für ein Ehepaar sind es zwei.
+    example: 1
+    synonyms: [Doppelgrab, Familiengrab]
+  aussegnungshalle:
+    type: bool
+    origin: register
+    channel: [citizen, caseworker]
+    question: Möchten Sie die Aussegnungshalle für eine Trauerfeier nutzen?
+    example: true
+    synonyms: [Trauerfeier, Trauerhalle, Kapelle]
+  leichenzelle:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Die Leichenzelle oder Kühlzelle wird nicht genutzt.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wird die Leichenzelle oder Kühlzelle auf dem Friedhof genutzt?
+    example: false
+    synonyms: [Kühlzelle, Aufbahrung]
+  waschraum:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Der Waschraum wird nicht genutzt.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Wird der Waschraum genutzt?
+    example: false
+    synonyms: [rituelle Waschung]
+  bestattungsordner:
+    type: bool
+    optional: true
+    default: false
+    empty_means: Ein Bestattungsordner der Stadt wird nicht eingesetzt.
+    origin: register
+    channel: [citizen, caseworker]
+    question: Soll ein Bestattungsordner der Stadt dabei sein?
+    example: false
+    synonyms: [Ordner]
+
+parameters:
+  grundgebuehr:                { type: amount, value: 200, legal_ref: § 36 Abs. 1 }    # II.1.1
+  grabherstellung_urne:        { type: amount, value: 580, legal_ref: § 36 Abs. 1 }    # II.2.3
+  gebuehr_bestattungsordner:   { type: amount, value: 100, legal_ref: § 36 Abs. 1 }    # II.4
+  gebuehr_leichenzelle:        { type: amount, value: 200, legal_ref: § 36 Abs. 1 }    # II.5.1
+  gebuehr_waschraum:           { type: amount, value: 300, legal_ref: § 36 Abs. 1 }    # II.5.2
+  gebuehr_aussegnungshalle:    { type: amount, value: 350, legal_ref: § 36 Abs. 1 }    # II.5.3
+
+tables:
+  grabherstellung_erde:                       # II.2.1, II.2.2
+    legal_ref: § 36 Abs. 1
+    result: amount
+    axes:
+      - { name: altersgruppe, type: altersgruppe, match: exact, keys: [unter_10, ab_10] }
+    cells: [620, 1140]
+
+  urnengrab_preis:                            # III.1.3 bis III.1.5, III.2.5 bis III.2.7, III.3.1.2
+    legal_ref: § 36 Abs. 1
+    result: amount
+    axes:
+      - name: urnengrab
+        type: urnengrab
+        match: exact
+        keys:
+          - urnenreihengrab
+          - urnenreihengrab_gemeinschaft
+          - gemeinschaftsbaum
+          - urnenwahlgrab
+          - urnenwahlgrab_gemeinschaft
+          - einfamilienbaum
+          - mehrfamilienbaum
+          - anonymes_urnengrab
+    cells: [1200, 1160, 1160, 1840, 2630, 1860, 1860, 1160]
+
+  erdgrab_ohne_friedhof:                      # III.2.4, III.3.1.1
+    legal_ref: § 36 Abs. 1
+    result: amount
+    axes:
+      - { name: erdgrab, type: erdgrab, match: exact, keys: [anonymes_erdgrab, muslimisches_grab] }
+    cells: [2900, 6750]
+
+  erdgrab_nach_friedhof:                      # III.1.1, III.1.2, III.2.1, III.2.3
+    legal_ref: § 36 Abs. 1
+    result: amount
+    axes:
+      - { name: erdgrab, type: erdgrab, match: exact, keys: [reihengrab_erde, rasenreihengrab, wahlgrab_erde, rasenwahlgrab] }
+      - { name: friedhof, type: friedhof, match: exact, keys: [anderer, heumaden] }
+    cells:
+      - [1900, 2280]
+      - [2900, 3480]
+      - [2810, 3370]
+      - [3530, 4230]
+
+  kinderwahlgrab:                             # III.2.2
+    legal_ref: § 36 Abs. 1
+    result: amount
+    axes:
+      - { name: friedhof, type: friedhof, match: exact, keys: [anderer, heumaden] }
+    cells: [1390, 1670]
+
+# ---------------------------------------------------------------------------
+rules:
+  altersgruppe:
+    legal_ref: § 36 Abs. 1
+    type: altersgruppe
+    value: if(mindestens_10_jahre_alt, "ab_10", "unter_10")
+
+  friedhof:
+    legal_ref: § 8
+    type: friedhof
+    value: if(friedhof_heumaden, "heumaden", "anderer")
+
+  grabherstellung:
+    legal_ref: § 36 Abs. 1
+    type: amount
+    value: if(bestattungsart = "urne", grabherstellung_urne, lookup(grabherstellung_erde, altersgruppe))
+
+  # Für Kinder unter zehn Jahren gibt es Wahlgräber mit einer Grabstelle, aber
+  # keine Reihengräber (§ 11 Abs. 2, § 12 Abs. 4).
+  gebuehr_erdgrab:
+    legal_ref: § 36 Abs. 1
+    type: amount
+    value: >
+      if(erdgrab = "anonymes_erdgrab" or erdgrab = "muslimisches_grab",
+      lookup(erdgrab_ohne_friedhof, erdgrab),
+      if(erdgrab = "wahlgrab_erde" and not mindestens_10_jahre_alt,
+      lookup(kinderwahlgrab, friedhof),
+      if(erdgrab = "wahlgrab_erde" or erdgrab = "rasenwahlgrab",
+      lookup(erdgrab_nach_friedhof, erdgrab, friedhof) * zahl_der_grabstellen,
+      lookup(erdgrab_nach_friedhof, erdgrab, friedhof))))
+
+  grabplatz:
+    legal_ref: § 36 Abs. 1
+    type: amount
+    value: if(bestattungsart = "urne", lookup(urnengrab_preis, urnengrab), gebuehr_erdgrab)
+
+  weitere_leistungen:
+    legal_ref: § 36 Abs. 1
+    type: amount
+    value: >
+      if(aussegnungshalle, gebuehr_aussegnungshalle, 0 EUR)
+      + if(leichenzelle, gebuehr_leichenzelle, 0 EUR)
+      + if(waschraum, gebuehr_waschraum, 0 EUR)
+      + if(bestattungsordner, gebuehr_bestattungsordner, 0 EUR)
+
+  gesamtbetrag:
+    legal_ref: § 36 Abs. 1
+    type: amount
+    value: grabplatz + grabherstellung + grundgebuehr + weitere_leistungen
+
+outputs:
+  result:
+    - gesamtbetrag
+  derived:
+    - grabplatz
+    - grabherstellung
+    - weitere_leistungen
+  answer_template: >
+    Die Gebühren der Stadt betragen zusammen {gesamtbetrag} Euro. Darin sind
+    {grabplatz} Euro für das Grab. Kosten für Bestattungshaus, Sarg oder Urne,
+    Grabstein und Blumen kommen hinzu.
+    Das ist eine unverbindliche Auskunft. Verbindlich ist der Gebührenbescheid.
+
+explanation:
+  - legal_ref: § 36 Abs. 1
+    text: Das Grab kostet {grabplatz} Euro.
+  - legal_ref: § 36 Abs. 1
+    text: Für das Herstellen des Grabes sind {grabherstellung} Euro vorgesehen.
+  - legal_ref: § 36 Abs. 1
+    text: Dazu kommt die allgemeine Grundgebühr für eine Bestattung von {grundgebuehr} Euro.
+  - legal_ref: § 36 Abs. 1
+    applies_when: aussegnungshalle
+    text: Die Aussegnungshalle kostet {gebuehr_aussegnungshalle} Euro.
+  - legal_ref: § 36 Abs. 1
+    applies_when: leichenzelle
+    text: Die Leichenzelle oder Kühlzelle kostet {gebuehr_leichenzelle} Euro.
+  - legal_ref: § 36 Abs. 1
+    applies_when: waschraum
+    text: Der Waschraum kostet {gebuehr_waschraum} Euro.
+  - legal_ref: § 36 Abs. 1
+    applies_when: bestattungsordner
+    text: Ein Bestattungsordner kostet {gebuehr_bestattungsordner} Euro.
+
+deadlines:
+  faelligkeit:
+    legal_ref: § 35 Abs. 2
+    from_event: bekanntgabe_gebuehrenfestsetzung
+    duration: 1 month
+
+human_decision:
+  fields: []
+  steps:
+    - Verleihung eines Nutzungsrechts an einem Wahlgrab (§ 12 Abs. 3)
+    - Wahl des Friedhofs bei anonymen Gräbern (§ 15 Abs. 2)
+    - Jede Gebührenfestsetzung (§ 35 Abs. 2)
+
+open_questions:
+  # Ohne Annahme: Der Server gibt dann kein Ergebnis aus.
+  - id: H1
+    legal_ref: § 11 Abs. 2, § 12 Abs. 4
+    question: >
+      Für Kinder unter zehn Jahren weist die Satzung Wahlgräber aus, aber keine
+      Reihengräber, und nennt für Rasengräber und muslimische Gräber keinen
+      eigenen Betrag. Welches Grab und welche Gebühr kommen in Frage? Das klärt
+      die Friedhofsverwaltung mit Ihnen.
+    affects: [grabplatz, gesamtbetrag]
+    applies_when: bestattungsart = "erde" and not mindestens_10_jahre_alt and erdgrab != "wahlgrab_erde"
+  - id: H2
+    legal_ref: § 14 Abs. 1
+    question: Rasenwahlgräber haben höchstens zwei Grabstellen. Welches Grab soll es sein?
+    affects: [grabplatz, gesamtbetrag]
+    applies_when: bestattungsart = "erde" and erdgrab = "rasenwahlgrab" and zahl_der_grabstellen > 2
+  - id: H3
+    legal_ref: § 37
+    question: Fällt auf einzelne Leistungen zusätzlich Umsatzsteuer an?
+    affects: [gesamtbetrag]
+    assumption: Es fällt keine Umsatzsteuer an.
+
+# ---------------------------------------------------------------------------
+tests:
+  - id: H01
+    title: Urnenreihengrab ohne Trauerfeier
+    channel: citizen
+    inputs: { bestattungsart: Urne, urnengrab: Urnenreihengrab, aussegnungshalle: false }
+    expected: { status: computed, gesamtbetrag: 1980, grabplatz: 1200, grabherstellung: 580 }
+  - id: H02
+    title: Urne am Gemeinschaftsbaum mit Trauerfeier
+    inputs: { bestattungsart: urne, urnengrab: gemeinschaftsbaum, aussegnungshalle: true }
+    expected: { status: computed, gesamtbetrag: 2290, weitere_leistungen: 350 }
+  - id: H03
+    title: Reihengrab mit Sarg
+    inputs: { bestattungsart: erde, mindestens_10_jahre_alt: true, erdgrab: reihengrab_erde, friedhof_heumaden: false, aussegnungshalle: true }
+    expected: { status: computed, gesamtbetrag: 3590, grabplatz: 1900, grabherstellung: 1140 }
+  - id: H04
+    title: Doppeltes Wahlgrab in Heumaden
+    inputs: { bestattungsart: erde, mindestens_10_jahre_alt: true, erdgrab: wahlgrab_erde, friedhof_heumaden: true, zahl_der_grabstellen: 2, aussegnungshalle: false }
+    expected: { status: computed, grabplatz: 6740, gesamtbetrag: 8080 }
+  - id: H05
+    title: Wahlgrab für ein Kind
+    inputs: { bestattungsart: erde, mindestens_10_jahre_alt: false, erdgrab: wahlgrab_erde, friedhof_heumaden: false, aussegnungshalle: false }
+    expected: { status: computed, grabplatz: 1390, grabherstellung: 620, gesamtbetrag: 2210 }
+  - id: H06
+    title: Alle weiteren Leistungen
+    inputs: { bestattungsart: urne, urnengrab: urnenwahlgrab, aussegnungshalle: true, leichenzelle: true, waschraum: true, bestattungsordner: true }
+    expected: { status: computed, weitere_leistungen: 950, gesamtbetrag: 3570 }
+  - id: H07
+    title: Muslimisches Grab
+    inputs: { bestattungsart: erde, mindestens_10_jahre_alt: true, erdgrab: muslimisches_grab, aussegnungshalle: false }
+    expected: { status: computed, grabplatz: 6750, gesamtbetrag: 8090 }
+  - id: H08
+    title: Kein Reihengrab für Kinder unter zehn Jahren
+    inputs: { bestattungsart: erde, mindestens_10_jahre_alt: false, erdgrab: reihengrab_erde, friedhof_heumaden: false, aussegnungshalle: false }
+    expected: { status: interpretation_open }
+  - id: H09
+    title: Rasenwahlgrab mit drei Stellen
+    inputs: { bestattungsart: erde, mindestens_10_jahre_alt: true, erdgrab: rasenwahlgrab, friedhof_heumaden: false, zahl_der_grabstellen: 3, aussegnungshalle: false }
+    expected: { status: interpretation_open }
+  - id: H10
+    title: Zuerst die Art der Bestattung
+    inputs: {}
+    expected: { status: inputs_missing, field: bestattungsart }

@@ -15,7 +15,7 @@ use crate::case_inputs::item_path;
 use crate::field_value::{field_question, list_question};
 use crate::records::{Entity, Records, provision_at};
 use crate::services::ServiceCatalog;
-use crate::tool_error::ToolError;
+use crate::tool_error::{ErrorCode, ToolError};
 
 pub(crate) const LIST: &str = "list_entities";
 pub(crate) const DESCRIBE: &str = "describe_entity";
@@ -26,7 +26,7 @@ const DEFAULT_LIMIT: usize = 10;
 const MAX_LIMIT: usize = 25;
 
 /// Identifiers named in a tool description; more would crowd the prompt.
-const MAX_NAMED_IDS: usize = 30;
+const MAX_NAMED_IDS: usize = 60;
 
 const LIST_DESCRIPTION: &str = "Nennt die Arten von Einträgen, über die dieser Server Auskunft gibt. \
 Selten nötig: Für die Liste der Leistungen oder Begriffe benutze gleich find_records.";
@@ -38,13 +38,16 @@ Gib danach answer_text wieder.";
 
 const EXPLAIN_DESCRIPTION: &str = "Erklärt einen Rechtsbegriff oder eine Leistung mit geprüftem Wortlaut und Fundstelle oder liefert den Gesetzestext einer Vorschrift. \
 Benutze es immer, wenn die Person fragt, was ein Wort bedeutet, wer oder was darunter fällt oder wo etwas geregelt ist. Erkläre nie aus eigenem Wissen. \
-Benutze es mit entity provision, wenn die Person den Gesetzestext sehen will oder nach einer Pflicht, Gebühr oder Regel fragt, die evaluate nicht berechnet; wähle die Vorschrift nach ihrer Überschrift. \
+Benutze es mit entity provision, wenn die Person den Gesetzestext sehen will oder nach einer Pflicht, Gebühr oder Regel fragt, die evaluate nicht berechnet; wähle die Vorschrift nach ihrer Überschrift oder suche sie mit find_records. \
 Benutze es nicht, um den Einzelfall der Person zu berechnen; dafür gibt es evaluate. \
 Gib danach answer_text mit Fundstelle wieder und ergänze nichts.";
 
 const FIND_DESCRIPTION: &str = "Sucht Leistungen, Begriffe oder Vorschriften. \
 Benutze es, wenn die Person wissen will, wobei du helfen kannst, oder wenn du die id für explain_entity nicht kennst. \
 Benutze es nicht vor evaluate. Danach rufe für den genauen Wortlaut explain_entity auf.";
+
+const ELSEWHERE: &str = "Unter dieser entity steht dazu nichts, aber unter einer anderen. \
+Rufe explain_entity mit entity und id des passenden Eintrags auf.";
 
 const FIND_CASES_DESCRIPTION: &str = " Mit entity case findest du gespeicherte Fälle der Person oder, \
 für die Sachbearbeitung, alle Fälle. Fälle, die auf eine Entscheidung warten: search human_decides.";
@@ -68,8 +71,16 @@ pub(crate) fn definitions(
     }
     let known = |entity: Entity| {
         let records = Records::new(services, entity, today);
-        let ids: Vec<String> = records.labels().take(MAX_NAMED_IDS).collect();
-        ids.join(", ")
+        let ids: Vec<String> = records.labels().collect();
+        // Part of a list would look like all there is.
+        if ids.len() > MAX_NAMED_IDS {
+            format!(
+                "zu viele, suche mit find_records und entity {}",
+                entity.name()
+            )
+        } else {
+            ids.join(", ")
+        }
     };
     let id = format!(
         "Das Wort der Person oder eine id. Begriffe: {}. Leistungen: {}. \
@@ -165,7 +176,25 @@ pub(crate) fn find(
     let search = input.search.as_deref().map(str::trim);
     let limit = input.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let records = Records::new(services, input.entity, today);
-    Ok(records.search(search.filter(|text| !text.is_empty()), limit))
+    let search = search.filter(|text| !text.is_empty());
+    let mut found = records.search(search, limit);
+    let is_empty = found.get("total") == Some(&json!(0));
+    if let (true, Some(search), Some(found)) = (is_empty, search, found.as_object_mut()) {
+        let leads = leads(services, input.entity, search, today);
+        if !leads.is_empty() {
+            found.insert("elsewhere".to_owned(), json!(leads));
+            found.insert("hint".to_owned(), json!(ELSEWHERE));
+        }
+    }
+    Ok(found)
+}
+
+/// Models often look among terms for what only a provision says.
+fn leads(services: &ServiceCatalog, not_in: Entity, search: &str, today: NaiveDate) -> Vec<Value> {
+    let others = Entity::ALL.into_iter().filter(|entity| *entity != not_in);
+    others
+        .flat_map(|entity| Records::new(services, entity, today).leads(search))
+        .collect()
 }
 
 pub(crate) fn explain(
@@ -191,8 +220,19 @@ fn explain_record(
     {
         return Ok(explanation);
     }
-    let (id, record) = records.get(id)?;
-    Ok(record.explanation(id, today))
+    match records.get(id) {
+        Ok((id, record)) => Ok(record.explanation(id, today)),
+        Err(error) => {
+            let leads = leads(services, entity, id, today);
+            if leads.is_empty() || !records.is_unknown(id) {
+                return Err(error);
+            }
+            Err(ToolError::new(ErrorCode::UnknownRecord, ELSEWHERE)
+                .field("id")
+                .expected(json!(leads).to_string())
+                .received(json!(id)))
+        }
+    }
 }
 
 pub(crate) fn describe(

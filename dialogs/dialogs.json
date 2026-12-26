@@ -1268,5 +1268,290 @@
     "then": [
       "Warum ist es genau dieser Betrag?"
     ]
+  },
+  {
+    "id": "kita",
+    "start": "Was kostet ein Kita-Platz für mein Kind?",
+    "told": [],
+    "replies": {
+      "geburtsdatum": [
+        "Am 10. Mai 2024."
+      ],
+      "monat": [
+        "Ab Januar 2027."
+      ],
+      "betreuungszeit": [
+        "30 Stunden."
+      ],
+      "kinder_im_haushalt": [
+        "Zwei."
+      ],
+      "einkommensstufe": [
+        "Zwischen 35.000 und 50.000 Euro."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "294.8"
+      ],
+      "inputs": {
+        "geburtsdatum": "2024-05-10",
+        "monat": "2027-01-01/2027-01-31",
+        "betreuungszeit": "30 Stunden",
+        "kinder_im_haushalt": 2,
+        "einkommensstufe": "Zwischen 35.000 und 50.000 Euro"
+      }
+    }
+  },
+  {
+    "id": "kita-geburtstag",
+    "start": "Meine Tochter ist am 3. März 2024 geboren und soll ab März 2027 mit 45 Stunden in die Kita. Was zahlen wir?",
+    "told": [
+      "geburtsdatum",
+      "monat",
+      "betreuungszeit"
+    ],
+    "replies": {
+      "geburtsdatum": [
+        "Am 3. März 2024."
+      ],
+      "monat": [
+        "Ab März 2027."
+      ],
+      "betreuungszeit": [
+        "45 Stunden."
+      ],
+      "kinder_im_haushalt": [
+        "Nur sie.",
+        "Eins."
+      ],
+      "einkommensstufe": [
+        "Das möchte ich nicht sagen."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "515.98",
+        "68"
+      ]
+    }
+  },
+  {
+    "id": "schulkind",
+    "start": "Mein Sohn soll nach der Grundschule an drei Tagen in die Nachmittagsbetreuung. Was kostet das?",
+    "told": [
+      "baustein",
+      "betreuungstage"
+    ],
+    "replies": {
+      "baustein": [
+        "Flexibel mit Nachmittagsbetreuung."
+      ],
+      "betreuungstage": [
+        "An drei Tagen."
+      ],
+      "verpflegungstage": [
+        "An allen drei Tagen."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "115"
+      ]
+    }
+  },
+  {
+    "id": "bewohnerparken",
+    "start": "Was kostet ein Bewohnerparkausweis?",
+    "told": [],
+    "replies": {
+      "hauptwohnsitz_im_gebiet": [
+        "Ja, ich wohne dort."
+      ],
+      "fahrzeug_zugelassen_oder_ueberlassen": [
+        "Ja, es ist auf mich zugelassen."
+      ],
+      "antragsweg": [
+        "Ich gehe lieber ins Rathaus."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "204"
+      ]
+    }
+  },
+  {
+    "id": "dartautomaten",
+    "start": "Ich stelle in meiner Kneipe zwei Dartautomaten auf. Was kostet das ab Januar 2027 an Steuer?",
+    "told": [
+      "art",
+      "ort",
+      "zahl_der_geraete",
+      "monat"
+    ],
+    "replies": {
+      "art": [
+        "Dartautomaten."
+      ],
+      "ort": [
+        "In meiner Kneipe."
+      ],
+      "zahl_der_geraete": [
+        "Zwei."
+      ],
+      "monat": [
+        "Januar 2027."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "54"
+      ]
+    }
+  },
+  {
+    "id": "geldspielgeraete-alte-fassung",
+    "start": "Wie viel Vergnügungssteuer fällt für Geldspielgeräte an?",
+    "told": [
+      "art"
+    ],
+    "replies": {
+      "art": [
+        "Geldspielgeräte."
+      ],
+      "monat": [
+        "Für November 2026."
+      ],
+      "einspielergebnis": [
+        "4.321,50 Euro."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "1080.38"
+      ]
+    }
+  },
+  {
+    "id": "abwasser",
+    "start": "Wir verbrauchen 120 Kubikmeter Wasser im Jahr. Was kostet uns das Abwasser?",
+    "told": [
+      "wasserverbrauch"
+    ],
+    "replies": {
+      "wasserverbrauch": [
+        "120 Kubikmeter."
+      ],
+      "flaechen": [
+        "Zwei, das Dach und der Hof."
+      ],
+      "flaechen[0].art": [
+        "Ein Ziegeldach."
+      ],
+      "flaechen[0].groesse": [
+        "100 m²."
+      ],
+      "flaechen[1].art": [
+        "Der Hof ist gepflastert."
+      ],
+      "flaechen[1].groesse": [
+        "50 Quadratmeter."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "463.2"
+      ]
+    }
+  },
+  {
+    "id": "urnengrab",
+    "start": "Mein Vater ist gestorben. Was kostet ein Urnengrab in Calw?",
+    "told": [
+      "bestattungsart"
+    ],
+    "replies": {
+      "bestattungsart": [
+        "Eine Urne."
+      ],
+      "urnengrab": [
+        "An einem Baum.",
+        "Am Gemeinschaftsbaum."
+      ],
+      "aussegnungshalle": [
+        "Ja, für die Trauerfeier."
+      ],
+      "annahmen": [
+        "Ja, genau."
+      ]
+    },
+    "expect": {
+      "tool": "evaluate",
+      "status": "computed",
+      "mentions": [
+        "2290"
+      ]
+    }
+  },
+  {
+    "id": "reihengrab-wahlgrab",
+    "start": "Was ist der Unterschied zwischen einem Reihengrab und einem Wahlgrab?",
+    "told": [],
+    "replies": {},
+    "expect": {
+      "tool": "explain_entity",
+      "mentions": [
+        "Reihengrab",
+        "Wahlgrab"
+      ]
+    }
+  },
+  {
+    "id": "kita-kuendigung",
+    "start": "Wie kann ich den Kita-Platz kündigen?",
+    "told": [],
+    "replies": {},
+    "expect": {
+      "tool": "explain_entity",
+      "mentions": [
+        "Monatsende"
+      ]
+    }
   }
 ]
