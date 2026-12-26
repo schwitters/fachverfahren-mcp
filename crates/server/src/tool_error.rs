@@ -47,6 +47,9 @@ pub(crate) struct Details {
     pub(crate) expected: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) received: Option<Value>,
+    /// What to ask the person now, for clients that show controls.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) next_question: Option<Value>,
 }
 
 impl ToolError {
@@ -80,6 +83,11 @@ impl ToolError {
 
     pub(crate) fn received(mut self, received: Value) -> Self {
         self.details.received = Some(received);
+        self
+    }
+
+    pub(crate) fn next_question(mut self, question: Value) -> Self {
+        self.details.next_question = Some(question);
         self
     }
 }

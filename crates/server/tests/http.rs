@@ -752,6 +752,36 @@ async fn unknown_and_ambiguous_records_name_the_candidates() {
 }
 
 #[tokio::test]
+async fn answers_belong_to_the_question_of_the_version_that_applies() {
+    let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
+    let load = |year| Ruleset::load(&doc.join(format!("markt-calw-regelsatz-{year}.yaml")));
+    let client = Client::with(vec![load(2025).unwrap(), load(2027).unwrap()]).await;
+    let message = "Was kostet ein Stand auf dem Weihnachtsmarkt?";
+    let start = json!({"service": "calw.markt", "message": message});
+    let (_, mut answer) = client.call("evaluate", start).await;
+    let case_id = answer["case_id"].clone();
+    // The version of 2027 asks for the kind of provider first.
+    for (field, said) in [
+        ("markttag", "10. Dezember 2026"),
+        ("angebot", "Speisen und Getränke"),
+        ("frontmeter", "3 Meter"),
+        ("anbieter", "Ich weiß nicht so recht"),
+        ("anbieter", "Verein"),
+        ("annahmen", "Ja"),
+    ] {
+        assert_eq!(answer["next_question"]["field"], field, "{answer}");
+        if field == "anbieter" {
+            assert_eq!(answer["next_question"]["options"][0], "gewerblich");
+        }
+        let arguments = json!({"service": "calw.markt", "case_id": case_id, "answer": said});
+        (_, answer) = client.call("evaluate", arguments).await;
+    }
+    assert_eq!(answer["status"], "computed", "{answer}");
+    assert_eq!(answer["version"], "calw.markt@2025-08-01");
+    assert!(answer["answer_text"].as_str().unwrap().contains("90 Euro"));
+}
+
+#[tokio::test]
 async fn a_search_that_names_a_service_stays_within_it() {
     let doc = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../doc");
     let load = |name| Ruleset::load(&doc.join(name)).unwrap();

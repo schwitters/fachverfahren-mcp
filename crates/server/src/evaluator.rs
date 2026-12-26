@@ -96,7 +96,11 @@ impl Evaluator {
             .services
             .newest(service)
             .ok_or_else(|| self.unknown_service(service))?;
-        let change = |case: &mut Case| apply(newest, case, request, today);
+        // The person answers what the version that applies to the case asked.
+        let change = |case: &mut Case| {
+            let current = self.version(newest, case, today).unwrap_or(newest);
+            apply(current, case, request, today)
+        };
         let updated = self
             .store
             .update(request.case_id, service, request.caller, now, change)
@@ -380,10 +384,10 @@ fn nothing_asked(answer: &Value) -> ToolError {
 }
 
 /// Applies one call to a case.
-fn apply(newest: &Ruleset, case: &mut Case, request: &Request<'_>, today: NaiveDate) -> Merged {
+fn apply(ruleset: &Ruleset, case: &mut Case, request: &Request<'_>, today: NaiveDate) -> Merged {
     case.as_of = request.as_of.or(case.as_of);
     let channel = request.caller.channel();
-    let asked = asked(newest, case, channel);
+    let asked = asked(ruleset, case, channel);
     let element = match &asked {
         Some(Asked::Input(missing)) => missing.element.as_ref(),
         Some(Asked::Assumptions) | None => None,
@@ -397,10 +401,10 @@ fn apply(newest: &Ruleset, case: &mut Case, request: &Request<'_>, today: NaiveD
             (None, [request.message, answer])
         }
     };
-    let before = labels(newest, case);
+    let before = labels(ruleset, case);
     let inputs = &mut case.inputs;
     let inputs_before = inputs.clone();
-    let mut merged = enter(newest, channel, inputs, request.changes, element, today);
+    let mut merged = enter(ruleset, channel, inputs, request.changes, element, today);
     // Whoever just says yes corrects nothing, whatever the model adds to it.
     let is_yes = channel == Channel::Citizen
         && matches!(asked, Some(Asked::Assumptions))
@@ -408,16 +412,16 @@ fn apply(newest: &Ruleset, case: &mut Case, request: &Request<'_>, today: NaiveD
         && answer
             .and_then(Value::as_str)
             .is_some_and(wording::is_plain_yes);
-    if is_yes && !labels(newest, case).is_superset(&before) {
+    if is_yes && !labels(ruleset, case).is_superset(&before) {
         case.inputs = inputs_before;
         merged.refused = None;
     }
     if channel == Channel::Citizen {
         for text in first.into_iter().flatten() {
-            understand(newest, case, text, false, today);
+            understand(ruleset, case, text, false, today);
         }
     }
-    let corrected = !labels(newest, case).is_superset(&before);
+    let corrected = !labels(ruleset, case).is_superset(&before);
     if corrected && !matches!(case.review, Review::Confirmed(_)) {
         case.review = Review::Open;
     }
@@ -426,18 +430,18 @@ fn apply(newest: &Ruleset, case: &mut Case, request: &Request<'_>, today: NaiveD
     if let Some(answer) = answer {
         let refused = match &asked {
             Some(Asked::Input(missing)) => {
-                take_answer(newest, (channel, today), case, missing, answer)
+                take_answer(ruleset, (channel, today), case, missing, answer)
             }
             // Their answer was about the assumption just corrected.
             Some(Asked::Assumptions) if corrected => None,
             Some(Asked::Assumptions) => {
                 let is_about_one = matches!(case.review, Review::Wrong(_));
                 let text = answer.as_str().filter(|_| !is_about_one);
-                if text.is_some_and(|text| understand(newest, case, text, true, today)) {
+                if text.is_some_and(|text| understand(ruleset, case, text, true, today)) {
                     case.review = Review::Open;
                     None
                 } else {
-                    review::take(newest, case, answer, today)
+                    review::take(ruleset, case, answer, today)
                 }
             }
             // Models send corrections in both arguments now and then.
@@ -578,6 +582,12 @@ fn unknown_wording(field: &Field, path: &str, text: &str) -> ToolError {
         .field(path)
         .expected("Text")
         .received(json!(text))
+        .next_question(field_value::field_question(
+            field,
+            Channel::Citizen,
+            path,
+            "",
+        ))
 }
 
 /// What the last question was about.

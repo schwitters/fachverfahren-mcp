@@ -365,6 +365,10 @@ fn refused(
     } else {
         ask
     };
+    let question = match input {
+        Input::Field(field) => field_value::field_question(field, channel, path, ""),
+        Input::List(list) => field_value::list_question(list),
+    };
     ToolError::new(
         code,
         format!("{ask} Rufe danach evaluate mit dieser case_id erneut auf. Die übrigen Angaben sind gespeichert."),
@@ -372,6 +376,7 @@ fn refused(
     .field(path)
     .expected(expected)
     .received(received.clone())
+    .next_question(question)
 }
 
 fn no_element(list: &str, received: &Value) -> ToolError {

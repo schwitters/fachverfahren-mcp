@@ -646,6 +646,8 @@ Jeder Fehler sagt dem Modell, wie es weitermachen soll. Ein Fehler ist nie ein S
 }
 ```
 
+Wird eine Angabe abgewiesen, liegt unter `next_question` die Frage bei, die jetzt zu stellen ist, mit `options` wie bei jeder Rückfrage. Eine Antwort gehört immer zu der Frage, die die Fassung des Falls gestellt hat, auch wenn eine neuere Fassung etwas anderes zuerst fragt.
+
 | Fehlercode | Wann | Hinweis an das Modell |
 | --- | --- | --- |
 | `invalid_format` | Wert passt nicht zum Typ | erwartetes Format nennen, nachfragen |
